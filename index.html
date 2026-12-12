@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Villa Wellsha · Private pool villa for events and stays in Quezon City</title>
+<meta name="description" content="A private pool villa in Novaliches, Quezon City: halls for up to 100 guests, day-use staycations and overnight rooms. Reserve online with a 50% GCash deposit.">
+<meta name="theme-color" content="#1A2E27">
+<meta property="og:title" content="Villa Wellsha · Private pool villa in Quezon City">
+<meta property="og:description" content="Halls for up to 100 guests, day-use staycations and overnight rooms with a garden pool.">
+<meta property="og:image" content="images/hero.webp">
+<link rel="preload" as="image" href="images/hero.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, hushed: a private retreat, not a party flyer
+   IDEA the villa's own welcome card: unhurried, photographic, every answer within one thumb-scroll
+   PICTURE the real dusk photo of the pool and veranda, full-bleed, title resting in its lower corner
+   COLOUR eucalyptus mist ground bands, deep garden-green ink, terracotta from the roof tiles as the one accent
+   TYPE Cormorant Garamond (the villa's brand display) + Jost text
+   LAYOUT phone: photo first screen with title and two paths, sticky date bar at the bottom; laptop: photo full width, paths beside title */
+:root{color-scheme:light dark;--bg:light-dark(#FBFAF7,#111816);--mist:light-dark(#E3ECE7,#18231F);--card:light-dark(#FFFFFF,#1B2622);--ink:light-dark(#1A2E27,#E6EEE9);--soft:light-dark(#4A5A53,#A9BAB2);--line:light-dark(#D3DED8,#2C3B35);--accent:light-dark(#A84B2A,#E08A63);--on-accent:light-dark(#FFFFFF,#1A120E)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Jost,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+img{display:block;width:100%;height:100%;object-fit:cover}
+a{color:inherit}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:500;line-height:1.05;letter-spacing:-.01em;margin:0}
+h2{font-size:clamp(34px,6vw,52px)}
+h3{font-size:26px;font-weight:600}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(56px,9vw,112px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.mist{background:var(--mist)}
+.lead{font-size:17px;color:var(--soft);max-width:36em;margin-top:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;text-decoration:none;font-weight:500;font-size:15px;border:1px solid transparent;transition:background .2s,transform .2s}
+.btn.solid{background:var(--accent);color:var(--on-accent)}
+.btn.solid:hover{filter:brightness(1.07)}
+.btn.ghost{border-color:currentColor}
+.btn:active{transform:scale(.98)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header{position:absolute;top:0;left:0;right:0;z-index:3;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 14px) max(5vw,16px,env(safe-area-inset-right,0px)) 14px max(5vw,16px,env(safe-area-inset-left,0px))}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.mark{font-family:"Cormorant Garamond",serif;font-size:26px;font-weight:600;text-decoration:none;line-height:1}
+.mark small{display:block;font-family:Jost,sans-serif;font-size:12px;font-weight:400;opacity:.85;margin-top:3px}
+nav{display:none;gap:28px;font-size:15px}
+nav a{text-decoration:none;opacity:.92}nav a:hover{opacity:1;text-decoration:underline}
+.hero{position:relative;min-height:min(92svh,860px);display:flex;align-items:flex-end;color:#fff;background:#1A2E27}
+.hero img{position:absolute;inset:0}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,16,13,.45) 0%,rgba(8,16,13,0) 22%,rgba(8,16,13,.25) 38%,rgba(8,16,13,.82) 100%)}
+.hero .in{position:relative;z-index:1;width:100%;padding:0 max(5vw,16px,env(safe-area-inset-right,0px)) 36px max(5vw,16px,env(safe-area-inset-left,0px))}
+.hero .wrap{display:grid;gap:28px;align-items:end}
+.hero h1{font-size:clamp(42px,9vw,72px);max-width:9em}
+.hero p{font-size:18px;max-width:30em;margin-top:14px;color:#EEF3F0}
+.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.path{display:block;text-decoration:none;padding:16px 18px;border-radius:18px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .2s}
+.path:hover{background:rgba(255,255,255,.24)}
+.path b{display:block;font-family:"Cormorant Garamond",serif;font-size:24px;font-weight:600;line-height:1.1}
+.path span{font-size:14px;color:#E6EEE9}
+.hero .cap{grid-column:1/-1;font-size:13px;color:#D9E3DE;margin:0}
+.hero h1{max-width:13em}
+@media(prefers-reduced-motion:no-preference){.hero img{animation:drift 26s ease-in-out infinite alternate}@keyframes drift{from{transform:scale(1)}to{transform:scale(1.06)}}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:28px 40px;margin-top:40px}
+.fact svg{width:32px;height:32px;stroke:var(--accent);fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.fact h3{font-size:24px;margin:12px 0 6px}
+.fact p{color:var(--soft)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px;margin-bottom:32px}
+.arrows{display:flex;gap:10px}
+.arrows button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+.arrows button:hover{border-color:var(--ink)}
+.rail{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:thin}
+.rail>*{scroll-snap-align:start;flex:0 0 min(84%,380px)}
+.room{background:var(--card);border-radius:22px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column}
+.ph{position:relative;overflow:hidden}
+.ph>img{position:absolute;inset:0}
+.room .ph{aspect-ratio:4/3}
+.room .body{padding:22px;display:flex;flex-direction:column;gap:8px;flex:1}
+.meta{font-size:14px;color:var(--soft)}
+.price{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;padding-top:16px;border-top:1px solid var(--line)}
+.price strong{font-family:"Cormorant Garamond",serif;font-size:28px;font-weight:600;white-space:nowrap}
+.price small{font-size:14px;color:var(--soft)}
+.price a{font-weight:500;font-size:15px;text-underline-offset:4px;padding:12px 0}
+.split{display:grid;gap:36px;align-items:center}
+.split .ph{border-radius:24px;overflow:hidden;aspect-ratio:4/5;max-height:640px}
+.halls{list-style:none;padding:0;margin:28px 0 0;border-top:1px solid var(--line)}
+.halls li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:18px 0;border-bottom:1px solid var(--line)}
+.halls b{font-family:"Cormorant Garamond",serif;font-size:24px;font-weight:600;line-height:1.2}
+.halls .meta{grid-column:1}
+.halls .amt{grid-row:1/3;grid-column:2;align-self:center;text-align:right;white-space:nowrap;font-weight:500}
+.halls .amt small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:36px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px}
+.step .ic{width:44px;height:44px;border-radius:50%;background:var(--mist);display:grid;place-items:center;margin-bottom:16px}
+.step svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.step h3{font-size:24px;margin-bottom:6px}
+.step p{color:var(--soft)}
+.gal>*{flex:0 0 min(72%,320px);aspect-ratio:3/4;border-radius:20px;overflow:hidden}
+.faq{max-width:780px}
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:16px;align-items:center;padding:20px 0;font-family:"Cormorant Garamond",serif;font-size:24px;font-weight:600;line-height:1.2;min-height:48px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:Jost,sans-serif;font-weight:400;font-size:24px;color:var(--accent);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding:0 0 22px;color:var(--soft);max-width:40em}
+.closing{position:relative;color:#fff;background:#1A2E27;overflow:hidden}
+.closing img{position:absolute;inset:0;opacity:.42}
+.closing .wrap{position:relative;display:grid;gap:32px}
+.closing p{color:#E3ECE7}
+.closing address{font-style:normal;color:#E3ECE7}
+.contact{display:grid;gap:6px;font-size:16px}
+footer{padding:28px max(5vw,16px,env(safe-area-inset-right,0px)) 32px max(5vw,16px,env(safe-area-inset-left,0px));font-size:14px;color:var(--soft)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(10,30,22,.08);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.dock form{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.dock label{display:flex;flex-direction:column;font-size:12px;color:var(--soft);gap:2px}
+.dock input,.dock select{font:16px Jost,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;height:44px;padding:0 10px;width:100%}
+.dock .btn{min-height:44px;padding:0 18px}
+.dock .full{display:none}
+@media(min-width:700px){.dock .full{display:inline}.dock .short{display:none}}
+@media(min-width:900px){
+nav{display:flex}
+.hero .wrap{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.paths{grid-template-columns:1fr}
+.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px}
+.closing .wrap{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end}
+.rail>*{flex-basis:calc((100% - 32px)/3)}
+.gal>*{flex-basis:calc((100% - 48px)/4)}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+<a class="mark" href="#top">Villa Wellsha<small>Events &amp; Staycation</small></a>
+<nav aria-label="Main">
+<a href="#stay">Stay</a>
+<a href="#celebrate">Celebrate</a>
+<a href="#how">How booking works</a>
+<a href="#faq">Questions</a>
+<a href="#visit">Visit</a>
+</nav>
+</div>
+</header>
+
+<main id="top">
+<section class="hero">
+<img src="images/hero.webp" alt="The villa at dusk: a lit garden pool, string lights over the lawn and an open veranda" fetchpriority="high">
+<div class="in"><div class="wrap">
+<div>
+<h1>Villa Wellsha: a private pool villa for your group in Quezon City.</h1>
+<p>Swim, celebrate and stay over without the long drive out of Metro Manila. A garden pool, halls for up to 100 guests and calm guest rooms, inside a gated subdivision in Novaliches. Now taking 2027 dates with a 50% GCash deposit.</p>
+</div>
+<div class="paths">
+<a class="path" href="#stay"><b>Stay</b><span>Overnight for 2 from ₱1,500</span></a>
+<a class="path" href="#celebrate"><b>Celebrate</b><span>6-hour events from ₱6,000</span></a>
+</div>
+<p class="cap">The garden pool at dusk, Villa Wellsha, Novaliches. Day guests swim until 10 PM.</p>
+</div></div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Quiet, private, and only yours</h2>
+<p class="lead">Villa Wellsha is a home turned retreat inside Villa Verde Homes, a gated subdivision. Warm wood, soft linen, arched doorways and a garden pool, with no hotel lobby and no strangers in the hallway.</p>
+<div class="facts">
+<div class="fact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg><h3>One group at a time</h3><p>Each hall hosts one celebration at a time, and we reset the space between every booking.</p></div>
+<div class="fact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M2 21c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M8 14V5a2 2 0 0 1 4 0M16 14V5a2 2 0 0 0-4 0M8 9h8"/></svg><h3>A garden pool</h3><p>A kidney-shaped pool with loungers, a few steps from the halls and rooms.</p></div>
+<div class="fact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V8M3 14h18v4M21 18v-4a3 3 0 0 0-3-3h-7v3"/><circle cx="7" cy="11" r="1.6"/></svg><h3>Rooms that rest</h3><p>Soft whites, linen and en-suite baths for getting ready or sleeping in.</p></div>
+<div class="fact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h16M6 21V11h12v10M3 11h18M9 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4"/></svg><h3>Bring your caterer</h3><p>Use a partner caterer or your own. The kitchen and breakfast bar are yours.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band mist" id="stay">
+<div class="wrap">
+<div class="head">
+<div><h2>Stay the night, or the whole day</h2><p class="lead">Rooms for two to four overnight, or the villa from 8 AM to 10 PM for your barkada.</p></div>
+<div class="arrows"><button type="button" aria-label="Previous stay" data-rail="stays" data-dir="-1">←</button><button type="button" aria-label="Next stay" data-rail="stays" data-dir="1">→</button></div>
+</div>
+<div class="rail" id="stays" tabindex="0" aria-label="Stays">
+<article class="room"><div class="ph"><img src="images/bedroom.webp" alt="Guest bedroom with white linen and a sage throw" loading="lazy"></div><div class="body"><h3>Overnight Room</h3><p class="meta">2–4 guests · check-in 2:00 PM, check-out 12:00 NN</p><p>A calm room with an en-suite bath for a quiet night away from the city.</p><div class="price"><span><strong>₱1,500</strong> <small>for 2</small></span><a href="https://villa-wellsha.vercel.app/packages/room">See room</a></div></div></article>
+<article class="room"><div class="ph"><img src="images/pool.webp" alt="Garden pool with two loungers under palms" loading="lazy"></div><div class="body"><h3>Staycation, 2 rooms</h3><p class="meta">15–20 guests · 8:00 AM–10:00 PM</p><p>Two guest rooms, the lounge and the garden pool for a full day together.</p><div class="price"><span><strong>₱200</strong> <small>per guest</small></span><a href="https://villa-wellsha.vercel.app/packages/stay2">See stay</a></div></div></article>
+<article class="room"><div class="ph"><img src="images/nook.webp" alt="Reading nook with an armchair beside a garden window" loading="lazy"></div><div class="body"><h3>Staycation, 1 room</h3><p class="meta">10–20 guests · 8:00 AM–10:00 PM</p><p>One guest room plus the shared spaces, for a smaller group's day by the pool.</p><div class="price"><span><strong>₱200</strong> <small>per guest</small></span><a href="https://villa-wellsha.vercel.app/packages/stay1">See stay</a></div></div></article>
+</div>
+</div>
+</section>
+
+<section class="band" id="celebrate">
+<div class="wrap split">
+<div class="ph"><img src="images/longtable.webp" alt="The long hall set for a reception with round tables, florals and chandeliers" loading="lazy"></div>
+<div>
+<h2>Celebrate without the crowd</h2>
+<p class="lead">Birthdays, intimate weddings, baptismals, reunions and team days. Every event includes six hours in your hall, rooms for getting ready and the garden pool.</p>
+<ul class="halls">
+<li><b>Function Room A</b><span class="meta">40–50 guests · 8 AM–2 PM or 4–10 PM</span><span class="amt">₱10,000<small>from</small></span></li>
+<li><b>Function Room B</b><span class="meta">20–30 guests · 8 AM–2 PM or 4–10 PM</span><span class="amt">₱6,000<small>from</small></span></li>
+<li><b>Corporate Day Meeting</b><span class="meta">20–50 guests · 8 AM–4 PM · WiFi and AV</span><span class="amt">₱360<small>per guest</small></span></li>
+</ul>
+<div class="cta-row">
+<a class="btn solid" href="https://villa-wellsha.vercel.app/availability">Check open dates</a>
+<a class="btn ghost" href="https://villa-wellsha.vercel.app/packages">Compare packages</a>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band mist" id="how">
+<div class="wrap">
+<h2>Booking takes a few minutes</h2>
+<p class="lead">Reserve online and pay by GCash. No calls needed, though we're happy to chat.</p>
+<div class="steps">
+<div class="step"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><h3>Pick a date and package</h3><p>See what's open on the calendar and choose your stay or hall.</p></div>
+<div class="step"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>We hold it for 2 hours</h3><p>Pay the 50% deposit by GCash and upload your screenshot.</p></div>
+<div class="step"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></div><h3>Get your confirmation</h3><p>Our team verifies it and sends your confirmation and billing statement.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" aria-labelledby="gal-h">
+<div class="wrap">
+<div class="head">
+<h2 id="gal-h">A look around</h2>
+<div class="arrows"><button type="button" aria-label="Previous photo" data-rail="gal" data-dir="-1">←</button><button type="button" aria-label="Next photo" data-rail="gal" data-dir="1">→</button></div>
+</div>
+<div class="rail gal" id="gal" tabindex="0" aria-label="Photo gallery">
+<div class="ph"><img src="images/lounge.webp" alt="The lounge dressed for a reception" loading="lazy"></div>
+<div class="ph"><img src="images/meeting.webp" alt="Lounge seating with a marble feature wall" loading="lazy"></div>
+<div class="ph"><img src="images/ensuite.webp" alt="En-suite bathroom in soft stone tones" loading="lazy"></div>
+<div class="ph"><img src="images/kitchen.webp" alt="Kitchen with breakfast bar and arched doorway" loading="lazy"></div>
+<div class="ph"><img src="images/doors.webp" alt="French doors opening onto the veranda" loading="lazy"></div>
+</div>
+<p class="meta" style="margin-top:12px">Photos shown are illustrative.</p>
+</div>
+</section>
+
+<section class="band mist" id="faq">
+<div class="wrap faq">
+<h2>Questions, answered</h2>
+<div style="margin-top:24px;border-top:1px solid var(--line)">
+<details><summary>When is the balance due?</summary><p>The remaining balance and the refundable damage deposit are due 24 hours before your booking starts. If you book within 3 days of your date, the full amount is needed to confirm.</p></details>
+<details><summary>Is the pool private?</summary><p>On most days only one group is on site. When two groups book at the same time, for example Function Room A and Function Room B, we tell both groups ahead of time and show it on your booking.</p></details>
+<details><summary>Can we bring our own food or caterer?</summary><p>Yes. Tell us when you book; a corkage fee may apply. Outside caterers coordinate with our team and clean their area.</p></details>
+<details><summary>What if we need to cancel?</summary><p>Cancel 30 or more days ahead and your deposit becomes a rebooking credit valid for 6 months. 7–29 days ahead, half the deposit is refunded. Under 7 days, the deposit is forfeited. Typhoon or government suspensions get free rebooking.</p></details>
+<details><summary>Can we stay longer?</summary><p>Extra hours can be added when the next booking and cleaning time allow. Ask our team on the day.</p></details>
+</div>
+</div>
+</section>
+
+<section class="band closing" id="visit">
+<img src="images/evening.webp" alt="" loading="lazy">
+<div class="wrap">
+<div>
+<h2>Come and slow down</h2>
+<p class="lead" style="color:#E3ECE7">Close enough for family from across Metro Manila, quiet enough to feel like a getaway.</p>
+<div class="cta-row">
+<a class="btn solid" href="https://villa-wellsha.vercel.app/availability">Check availability</a>
+<a class="btn ghost" href="https://villa-wellsha.vercel.app/contact">Get directions</a>
+</div>
+</div>
+<div class="contact">
+<address>Lot 8 Block 8, No. 107 Morena St., Villa Verde Homes, Novaliches, Quezon City</address>
+<span>Call or text <a href="tel:09682738715">0968 273 8715</a></span>
+<span>Email <a href="mailto:villawellsha@gmail.com">villawellsha@gmail.com</a></span>
+</div>
+</div>
+</section>
+</main>
+
+<footer><div class="wrap">
+<span>© 2026 Villa Wellsha Events and Staycation</span>
+<span><a href="https://villa-wellsha.vercel.app/rules">House rules</a> · <a href="https://villa-wellsha.vercel.app/privacy">Privacy notice</a></span>
+</div></footer>
+
+<div class="dock">
+<form id="dock" aria-label="Check availability">
+<label for="d-date">Date<input id="d-date" type="date"></label>
+<label for="d-pkg">Looking for<select id="d-pkg">
+<option value="">Anything</option>
+<option value="ROOM">Overnight room</option>
+<option value="STAY2">Staycation, 2 rooms</option>
+<option value="STAY1">Staycation, 1 room</option>
+<option value="FRA">Function Room A</option>
+<option value="FRB">Function Room B</option>
+<option value="CORP">Corporate day</option>
+</select></label>
+<a class="btn solid" id="d-go" href="https://villa-wellsha.vercel.app/availability"><span class="short">Check</span><span class="full">Check availability</span></a>
+</form>
+</div>
+
+<script>
+{
+const base="https://villa-wellsha.vercel.app/availability";
+const date=document.getElementById("d-date"),pkg=document.getElementById("d-pkg"),go=document.getElementById("d-go");
+const t=new Date(),pad=n=>String(n).padStart(2,"0");
+date.min=t.getFullYear()+"-"+pad(t.getMonth()+1)+"-"+pad(t.getDate());
+const sync=()=>{const q=new URLSearchParams();if(date.value)q.set("date",date.value);if(pkg.value)q.set("package",pkg.value);const s=q.toString();go.href=s?base+"?"+s:base};
+date.addEventListener("change",sync);pkg.addEventListener("change",sync);
+document.getElementById("dock").addEventListener("submit",e=>{e.preventDefault();go.click()});
+const move=(rail,dir)=>{const first=rail.firstElementChild;if(!first)return;const step=first.getBoundingClientRect().width+16;rail.scrollBy({left:dir*step,behavior:"smooth"})};
+document.querySelectorAll("[data-rail]").forEach(b=>b.addEventListener("click",()=>move(document.getElementById(b.dataset.rail),+b.dataset.dir)));
+document.querySelectorAll(".rail").forEach(r=>r.addEventListener("keydown",e=>{if(e.key==="ArrowRight"){e.preventDefault();move(r,1)}if(e.key==="ArrowLeft"){e.preventDefault();move(r,-1)}}));
+}
+</script>
+
+</body>
+</html>

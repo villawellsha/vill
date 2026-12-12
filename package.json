@@ -1,0 +1,8 @@
+{
+  "name": "villa-wellsha-landing",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "sharp": "0.34.4" },
+  "engines": { "node": ">=22" }
+}
