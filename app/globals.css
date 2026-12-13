@@ -5,21 +5,22 @@
    from this block, so a restyle happens here and nowhere else.
    ─────────────────────────────────────────────────────────────────────────── */
 @theme inline {
-  --color-bg: #faf8f5;          /* page background */
+  --color-bg: #f6f4ec;          /* page background */
   --color-surface: #ffffff;     /* cards and form fields */
-  --color-sunken: #f1ede6;      /* alternate bands */
-  --color-ink: #1f1b16;         /* headings and body text */
-  --color-muted: #5f574e;       /* secondary text */
-  --color-line: #ddd6cb;        /* hairlines and borders */
-  --color-accent: #7c4429;      /* buttons, links, the popular card */
-  --color-accent-strong: #643520; /* hover */
+  --color-sunken: #e6ead9;      /* alternate bands */
+  --color-ink: #1e2b24;         /* headings and body text */
+  --color-muted: #4f5b53;       /* secondary text */
+  --color-line: #d3d6c6;        /* hairlines and borders */
+  --color-accent: #2f5d46;      /* buttons, links, the popular card */
+  --color-accent-strong: #234835; /* hover */
   --color-on-accent: #ffffff;   /* text on accent */
-  --color-dark: #1f1b16;        /* footer band */
-  --color-on-dark: #f4f0ea;     /* text on the footer band */
-  --color-on-dark-muted: #c9c1b6;
+  --color-dark: #1e2b24;        /* footer band */
+  --color-on-dark: #f6f4ec;     /* text on the footer band */
+  --color-on-dark-muted: #c3cbbf;
+  --color-gold: #8a6420;        /* small labels above headings */
   --color-danger: #a3261b;      /* form errors */
 
-  --font-heading: var(--font-heading-face), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-heading-face), ui-serif, Georgia, serif;
   --font-body: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1rem;
@@ -72,10 +73,10 @@ html:has(dialog[open]) {
     @apply py-20 sm:py-28;
   }
   .eyebrow {
-    @apply text-sm font-semibold uppercase tracking-[0.18em] text-accent;
+    @apply text-sm font-bold uppercase tracking-[0.18em] text-gold;
   }
   .h2 {
-    @apply text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-5xl;
+    @apply text-4xl font-semibold leading-[1.1] sm:text-5xl lg:text-6xl;
   }
   .lede {
     @apply text-lg text-muted sm:text-xl;
