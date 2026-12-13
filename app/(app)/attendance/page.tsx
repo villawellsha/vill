@@ -122,7 +122,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                       <span className="text-muted-foreground">{schedule?.work_days.map(weekdayShort).join(" ")}</span>
                     </Td>
                     <AttendanceRowCells
-                      key={`${date}-${day.updated_at ?? "none"}`}
+                      key={date}
                       employeeId={e.id}
                       date={date}
                       name={`${e.first_name} ${e.last_name}`}

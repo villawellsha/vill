@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Td } from "@/components/ui/table";
@@ -21,6 +21,17 @@ export function AttendanceRowCells({ employeeId, date, name, timeIn, timeOut, ed
   const [state, action, pending] = useActionState(saveAttendanceAction, IDLE);
   const [, startTransition] = useTransition();
   const formId = `attendance-${employeeId}`;
+  // The row stays mounted after a save so its confirmation remains visible; when the
+  // saved times change underneath it (a CSV import, another tab) the inputs follow.
+  const saved = `${timeIn ?? ""}|${timeOut ?? ""}`;
+  const [seen, setSeen] = useState(saved);
+  const [inValue, setInValue] = useState(timeIn ?? "");
+  const [outValue, setOutValue] = useState(timeOut ?? "");
+  if (seen !== saved) {
+    setSeen(saved);
+    setInValue(timeIn ?? "");
+    setOutValue(timeOut ?? "");
+  }
 
   return (
     <>
@@ -29,7 +40,8 @@ export function AttendanceRowCells({ employeeId, date, name, timeIn, timeOut, ed
           form={formId}
           name="time_in"
           type="time"
-          defaultValue={timeIn ?? ""}
+          value={inValue}
+          onChange={(event) => setInValue(event.target.value)}
           aria-label={`Time in for ${name}`}
           disabled={!editable}
           className="h-9 w-[7.5rem] tabular"
@@ -40,7 +52,8 @@ export function AttendanceRowCells({ employeeId, date, name, timeIn, timeOut, ed
           form={formId}
           name="time_out"
           type="time"
-          defaultValue={timeOut ?? ""}
+          value={outValue}
+          onChange={(event) => setOutValue(event.target.value)}
           aria-label={`Time out for ${name}`}
           disabled={!editable}
           className="h-9 w-[7.5rem] tabular"
