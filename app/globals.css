@@ -1,26 +1,119 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* ───────────────────────────────────────────────────────────────────────────
+   Design tokens. The whole site takes its colours, fonts and corner radius
+   from this block, so a restyle happens here and nowhere else.
+   ─────────────────────────────────────────────────────────────────────────── */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: #faf8f5;          /* page background */
+  --color-surface: #ffffff;     /* cards and form fields */
+  --color-sunken: #f1ede6;      /* alternate bands */
+  --color-ink: #1f1b16;         /* headings and body text */
+  --color-muted: #5f574e;       /* secondary text */
+  --color-line: #ddd6cb;        /* hairlines and borders */
+  --color-accent: #7c4429;      /* buttons, links, the popular card */
+  --color-accent-strong: #643520; /* hover */
+  --color-on-accent: #ffffff;   /* text on accent */
+  --color-dark: #1f1b16;        /* footer band */
+  --color-on-dark: #f4f0ea;     /* text on the footer band */
+  --color-on-dark-muted: #c9c1b6;
+  --color-danger: #a3261b;      /* form errors */
+
+  --font-heading: var(--font-heading-face), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-padding-top: 5rem;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-heading);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* One visible focus style for everything interactive. */
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.on-accent :focus-visible,
+.on-dark :focus-visible {
+  outline-color: currentColor;
+}
+
+/* Stop the page scrolling behind the photo viewer. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+  .section {
+    @apply py-20 sm:py-28;
+  }
+  .eyebrow {
+    @apply text-sm font-semibold uppercase tracking-[0.18em] text-accent;
+  }
+  .h2 {
+    @apply text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-5xl;
+  }
+  .lede {
+    @apply text-lg text-muted sm:text-xl;
+  }
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-6 py-3 text-base font-semibold leading-tight no-underline transition-colors duration-200;
+  }
+  .btn-primary {
+    @apply bg-accent text-on-accent hover:bg-accent-strong;
+  }
+  .btn-secondary {
+    @apply border border-ink/25 bg-transparent text-ink hover:border-ink hover:bg-ink/5;
+  }
+  .btn-inverse {
+    @apply bg-surface text-ink hover:bg-sunken;
+  }
+  .link {
+    @apply font-semibold text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent;
+  }
+  .field {
+    @apply block min-h-12 w-full rounded-control border border-ink/30 bg-surface px-4 py-3 text-base text-ink placeholder:text-muted;
+  }
+  .field[aria-invalid="true"] {
+    @apply border-danger;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

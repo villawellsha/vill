@@ -1,12 +1,15 @@
 {
-  "name": "user",
+  "name": "wellsha",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "check:content": "node --no-warnings scripts/check-content.mjs",
+    "check": "npm run lint && npm run typecheck && npm run build && npm run check:content"
   },
   "dependencies": {
     "next": "16.5.1",
