@@ -1,0 +1,177 @@
+<title>Wellsha style directions</title>
+<meta name="claude:search" content="Three visual style directions for the Wellsha event place website, shown side by side. Each has a name, colour palette with hex values, heading and body fonts, and a rendered preview of the hero and one occasion card. Used to pick the look of the site.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;700&family=Inter:wght@400;500;600&family=Mulish:wght@400;600;700&family=Sora:wght@500;600&display=swap">
+<style>
+/* Layout: a short brief, then three full-width direction panels stacked for by-eye comparison. */
+:root {
+  --page: #f3f4f2; --panel: #ffffff; --fg: #1b1f1d; --soft: #5a625e; --rule: #d9dcd8;
+  --ui: "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page: #151816; --panel: #1e2220; --fg: #eceeec; --soft: #a9b0ac; --rule: #343a37; color-scheme: dark } }
+:root[data-theme="dark"] { --page: #151816; --panel: #1e2220; --fg: #eceeec; --soft: #a9b0ac; --rule: #343a37; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--page); color: var(--fg); font: 16px/1.55 var(--ui); }
+.wrap { max-width: 1100px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 40px; }
+.brief h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.15; margin: 0 0 8px; text-wrap: balance; letter-spacing: -0.01em }
+.brief p { margin: 0; color: var(--soft); max-width: 62ch }
+.dir { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column }
+.meta { padding: 24px; display: grid; gap: 20px; grid-template-columns: 1fr; }
+@media (min-width: 800px) { .meta { grid-template-columns: 1.1fr 1fr; align-items: start; padding: 28px 32px } }
+.meta > * { min-width: 0 }
+.tag { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); margin: 0 0 4px }
+.meta h2 { margin: 0 0 6px; font-size: 1.5rem; line-height: 1.2 }
+.meta p { margin: 0; color: var(--soft) }
+.fonts { margin-top: 12px !important; color: var(--fg) !important; font-size: 0.95rem }
+.sw { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+.sw li { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--soft); font-variant-numeric: tabular-nums }
+.sw i { display: block; height: 44px; border-radius: 8px; border: 1px solid var(--rule) }
+.sw b { color: var(--fg); font-weight: 600 }
+
+/* The preview: a slice of the real page, styled only by the direction's own tokens. */
+.site { background: var(--bg); color: var(--ink); font-family: var(--body); border-top: 1px solid var(--rule); container-type: inline-size }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px, 4cqw, 40px); border-bottom: 1px solid var(--line) }
+.logo { font-family: var(--head); font-weight: var(--hw); font-size: 1.5rem; letter-spacing: var(--ht) }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: var(--r); font-weight: 700; font-size: 1rem; white-space: nowrap }
+.b1 { background: var(--accent); color: var(--onaccent) }
+.b2 { border: 1.5px solid var(--ink); color: var(--ink) }
+.hero { padding: clamp(28px, 6cqw, 64px) clamp(16px, 4cqw, 40px) 0 }
+.eyebrow { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--kicker); margin: 0 0 14px }
+.hero h3 { font-family: var(--head); font-weight: var(--hw); letter-spacing: var(--ht); font-size: clamp(2.5rem, 8.5cqw, var(--hmax)); line-height: 1.02; margin: 0; text-wrap: balance }
+.hero h3 em { font-style: var(--emstyle); color: var(--emcolor) }
+.sub { font-size: clamp(1.05rem, 2.2cqw, 1.25rem); color: var(--muted); max-width: 54ch; margin: 18px 0 0 }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px }
+.photo { margin-top: clamp(28px, 5cqw, 48px); aspect-ratio: 21/9; min-height: 180px; background: var(--photo); border-radius: var(--pr); display: flex; align-items: flex-end; padding: 14px 18px; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--photoink) }
+.below { padding: clamp(28px, 5cqw, 56px) clamp(16px, 4cqw, 40px); display: grid; gap: 24px; grid-template-columns: 1fr }
+@container (min-width: 720px) { .below { grid-template-columns: 340px 1fr; align-items: center; gap: 48px } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--cr); overflow: hidden; box-shadow: var(--shadow) }
+.card .ph { aspect-ratio: 4/3; background: var(--photo2); display: flex; align-items: flex-end; padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--photoink) }
+.card div.tx { padding: 20px 22px 22px }
+.card h4 { font-family: var(--head); font-weight: var(--hw); letter-spacing: var(--ht); font-size: var(--cardh); line-height: 1.15; margin: 0 0 6px }
+.card p { margin: 0; color: var(--muted) }
+.card a { display: inline-block; margin-top: 14px; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 4px }
+.strip { display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.strip .eyebrow { margin: 0 }
+.strip h4 { font-family: var(--head); font-weight: var(--hw); letter-spacing: var(--ht); font-size: clamp(1.6rem, 4cqw, 2.4rem); line-height: 1.1; margin: 0; text-wrap: balance }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 0; list-style: none }
+.chips li { background: var(--chip); color: var(--chipink); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 0.95rem }
+
+.a { --bg:#F6F4EC; --surface:#FFFFFF; --ink:#1E2B24; --muted:#4F5C54; --line:#DADCCB; --accent:#2F5D46; --onaccent:#FFFFFF; --kicker:#8A6420; --link:#2F5D46; --chip:#E6EAD9; --chipink:#1E2B24;
+  --head:"Cormorant Garamond", Georgia, serif; --body:"Mulish", system-ui, sans-serif; --hw:600; --ht:-0.01em; --hmax:5.4rem; --cardh:1.7rem; --emstyle:italic; --emcolor:#2F5D46;
+  --r:999px; --cr:4px; --pr:0; --shadow:none;
+  --photo:linear-gradient(135deg,#C9D3BC,#8FA68C 60%,#5E7F69); --photo2:linear-gradient(160deg,#DDE3CF,#A9BBA0); --photoink:#1E2B24 }
+.b { --bg:#FFF8EA; --surface:#FFFFFF; --ink:#173B45; --muted:#47606A; --line:#F0DFBD; --accent:#C8402D; --onaccent:#FFFFFF; --kicker:#B5361F; --link:#B5361F; --chip:#F7C653; --chipink:#173B45;
+  --head:"Bricolage Grotesque", system-ui, sans-serif; --body:"DM Sans", system-ui, sans-serif; --hw:700; --ht:-0.03em; --hmax:5rem; --cardh:1.45rem; --emstyle:normal; --emcolor:#C8402D;
+  --r:14px; --cr:22px; --pr:28px 28px 0 0; --shadow:0 10px 0 -4px #F7C653;
+  --photo:linear-gradient(135deg,#F7C653,#F29F4B 55%,#E0694A); --photo2:linear-gradient(160deg,#FBE2A2,#F4B766); --photoink:#173B45 }
+.c { --bg:#F5F6F8; --surface:#FFFFFF; --ink:#14213D; --muted:#4A556B; --line:#D8DCE5; --accent:#14213D; --onaccent:#FFFFFF; --kicker:#9A5B12; --link:#14213D; --chip:#E4E8F0; --chipink:#14213D;
+  --head:"Sora", system-ui, sans-serif; --body:"Inter", system-ui, sans-serif; --hw:600; --ht:-0.035em; --hmax:4.4rem; --cardh:1.3rem; --emstyle:normal; --emcolor:#9A5B12;
+  --r:8px; --cr:12px; --pr:12px 12px 0 0; --shadow:0 1px 2px rgba(20,33,61,.06), 0 12px 32px -16px rgba(20,33,61,.25);
+  --photo:linear-gradient(135deg,#C8D0DF,#93A3BF 55%,#5C6F93); --photo2:linear-gradient(160deg,#DFE4EE,#AEB9CE); --photoink:#14213D }
+</style>
+
+<div class="wrap">
+  <header class="brief">
+    <h1>Three looks for Wellsha. Pick one.</h1>
+    <p>Each panel shows the same hero and the same Birthday parties card, with the real words from the site. Only the colours, fonts and shapes change. Photo areas are placeholders until your real photos arrive. Reply with A, B or C.</p>
+  </header>
+
+  <section class="dir" aria-labelledby="da">
+    <div class="meta">
+      <div>
+        <p class="tag">Direction A</p>
+        <h2 id="da">Garden Reception</h2>
+        <p>Graceful and unhurried, like a well-dressed reception table: it leans toward weddings and baptisms and makes the place feel special.</p>
+        <p class="fonts"><b>Headings:</b> Cormorant Garamond · <b>Body:</b> Mulish</p>
+      </div>
+      <ul class="sw">
+        <li><i style="background:#F6F4EC"></i><b>Ivory</b>#F6F4EC</li>
+        <li><i style="background:#1E2B24"></i><b>Pine ink</b>#1E2B24</li>
+        <li><i style="background:#2F5D46"></i><b>Garden green</b>#2F5D46</li>
+        <li><i style="background:#8A6420"></i><b>Brass</b>#8A6420</li>
+        <li><i style="background:#E6EAD9"></i><b>Sage</b>#E6EAD9</li>
+        <li><i style="background:#DADCCB"></i><b>Line</b>#DADCCB</li>
+      </ul>
+    </div>
+    <div class="site a">
+      <div class="bar"><span class="logo">Wellsha</span><span class="btn b1">Check your date</span></div>
+      <div class="hero">
+        <p class="eyebrow">Event place and Airbnb stay · Novaliches, Quezon City</p>
+        <h3>Celebrate here. <em>Stay the night.</em></h3>
+        <p class="sub">Wellsha is an event place and Airbnb stay in Novaliches, Quezon City. Hold the party, then stay the night.</p>
+        <div class="cta"><span class="btn b1">Check your date</span><span class="btn b2">See the space</span></div>
+        <div class="photo">Your hero photo</div>
+      </div>
+      <div class="below">
+        <div class="card"><div class="ph">Your photo</div><div class="tx"><h4>Birthday parties</h4><p>A place for the candles, the games and the long table of food.</p><a>Check a date →</a></div></div>
+        <div class="strip"><p class="eyebrow">What our guests tell us about the stay</p><h4>One address for the days that matter</h4><ul class="chips"><li>Cozy</li><li>Clean</li><li>Quiet</li><li>Fast Wi-Fi</li><li>Host replies within minutes</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dir" aria-labelledby="db">
+    <div class="meta">
+      <div>
+        <p class="tag">Direction B</p>
+        <h2 id="db">Handaan</h2>
+        <p>Bright, warm and friendly, like a family handaan in full swing: it leans toward birthdays and reunions and feels easy to message.</p>
+        <p class="fonts"><b>Headings:</b> Bricolage Grotesque · <b>Body:</b> DM Sans</p>
+      </div>
+      <ul class="sw">
+        <li><i style="background:#FFF8EA"></i><b>Rice cream</b>#FFF8EA</li>
+        <li><i style="background:#173B45"></i><b>Deep teal ink</b>#173B45</li>
+        <li><i style="background:#C8402D"></i><b>Fiesta red</b>#C8402D</li>
+        <li><i style="background:#F7C653"></i><b>Mango</b>#F7C653</li>
+        <li><i style="background:#F29F4B"></i><b>Sunset</b>#F29F4B</li>
+        <li><i style="background:#F0DFBD"></i><b>Line</b>#F0DFBD</li>
+      </ul>
+    </div>
+    <div class="site b">
+      <div class="bar"><span class="logo">Wellsha</span><span class="btn b1">Check your date</span></div>
+      <div class="hero">
+        <p class="eyebrow">Event place and Airbnb stay · Novaliches, Quezon City</p>
+        <h3>Celebrate here. <em>Stay the night.</em></h3>
+        <p class="sub">Wellsha is an event place and Airbnb stay in Novaliches, Quezon City. Hold the party, then stay the night.</p>
+        <div class="cta"><span class="btn b1">Check your date</span><span class="btn b2">See the space</span></div>
+        <div class="photo">Your hero photo</div>
+      </div>
+      <div class="below">
+        <div class="card"><div class="ph">Your photo</div><div class="tx"><h4>Birthday parties</h4><p>A place for the candles, the games and the long table of food.</p><a>Check a date →</a></div></div>
+        <div class="strip"><p class="eyebrow">What our guests tell us about the stay</p><h4>One address for the days that matter</h4><ul class="chips"><li>Cozy</li><li>Clean</li><li>Quiet</li><li>Fast Wi-Fi</li><li>Host replies within minutes</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dir" aria-labelledby="dc">
+    <div class="meta">
+      <div>
+        <p class="tag">Direction C</p>
+        <h2 id="dc">Quiet House</h2>
+        <p>Calm, clean and modern, like a boutique stay: it leans toward the Airbnb side and company bookings and feels dependable.</p>
+        <p class="fonts"><b>Headings:</b> Sora · <b>Body:</b> Inter</p>
+      </div>
+      <ul class="sw">
+        <li><i style="background:#F5F6F8"></i><b>Mist</b>#F5F6F8</li>
+        <li><i style="background:#14213D"></i><b>Midnight</b>#14213D</li>
+        <li><i style="background:#9A5B12"></i><b>Lamp amber</b>#9A5B12</li>
+        <li><i style="background:#E4E8F0"></i><b>Linen blue</b>#E4E8F0</li>
+        <li><i style="background:#93A3BF"></i><b>Dusk</b>#93A3BF</li>
+        <li><i style="background:#D8DCE5"></i><b>Line</b>#D8DCE5</li>
+      </ul>
+    </div>
+    <div class="site c">
+      <div class="bar"><span class="logo">Wellsha</span><span class="btn b1">Check your date</span></div>
+      <div class="hero">
+        <p class="eyebrow">Event place and Airbnb stay · Novaliches, Quezon City</p>
+        <h3>Celebrate here. <em>Stay the night.</em></h3>
+        <p class="sub">Wellsha is an event place and Airbnb stay in Novaliches, Quezon City. Hold the party, then stay the night.</p>
+        <div class="cta"><span class="btn b1">Check your date</span><span class="btn b2">See the space</span></div>
+        <div class="photo">Your hero photo</div>
+      </div>
+      <div class="below">
+        <div class="card"><div class="ph">Your photo</div><div class="tx"><h4>Birthday parties</h4><p>A place for the candles, the games and the long table of food.</p><a>Check a date →</a></div></div>
+        <div class="strip"><p class="eyebrow">What our guests tell us about the stay</p><h4>One address for the days that matter</h4><ul class="chips"><li>Cozy</li><li>Clean</li><li>Quiet</li><li>Fast Wi-Fi</li><li>Host replies within minutes</li></ul></div>
+      </div>
+    </div>
+  </section>
+</div>
