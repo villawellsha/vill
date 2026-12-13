@@ -52,9 +52,9 @@ export const site: SiteContent = {
 
   // ── The first thing visitors see ──────────────────────────────────────────
   hero: {
-    headline: "Celebrate here. Stay the night.",
+    headline: "Hold your celebration at Wellsha in Novaliches, then stay the night.",
     subline:
-      "Wellsha is an event place and Airbnb stay in Novaliches, Quezon City. Hold the party, then stay the night.",
+      "Wellsha is an event place and an Airbnb stay in Novaliches, Quezon City. Send us your date and occasion, and we'll tell you if it is open.",
     primaryCta: "Check your date",
     secondaryCta: "See the space",
     image: {
