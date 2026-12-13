@@ -27,7 +27,8 @@ export function ActionForm({
   messageClassName?: string;
   children: React.ReactNode;
 }) {
-  const [state, formAction] = useActionState(action, IDLE);
+  const [state, formAction, pending] = useActionState(action, IDLE);
+  const [, startTransition] = React.useTransition();
   const ref = React.useRef<HTMLFormElement>(null);
 
   React.useEffect(() => {
@@ -37,17 +38,23 @@ export function ActionForm({
   return (
     <form
       ref={ref}
-      action={formAction}
       className={className}
       onSubmit={(event) => {
-        if (confirm && !window.confirm(confirm)) event.preventDefault();
+        // Submitted by hand so that a failed save keeps what was typed.
+        event.preventDefault();
+        if (confirm && !window.confirm(confirm)) return;
+        const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        const data = new FormData(event.currentTarget, submitter);
+        startTransition(() => formAction(data));
       }}
     >
-      {children}
+      <PendingContext.Provider value={pending}>{children}</PendingContext.Provider>
       <FormMessage state={state} className={messageClassName} />
     </form>
   );
 }
+
+const PendingContext = React.createContext(false);
 
 export function FormMessage({ state, className }: { state: ActionResult; className?: string }) {
   return (
@@ -79,9 +86,10 @@ export function FormMessage({ state, className }: { state: ActionResult; classNa
 }
 
 export function SubmitButton({ children, pendingText = "Saving…", ...props }: ButtonProps & { pendingText?: string }) {
-  const { pending } = useFormStatus();
+  const status = useFormStatus();
+  const pending = React.useContext(PendingContext) || status.pending;
   return (
-    <Button type="submit" disabled={pending || props.disabled} {...props}>
+    <Button type="submit" {...props} disabled={pending || props.disabled}>
       {pending ? pendingText : children}
     </Button>
   );
