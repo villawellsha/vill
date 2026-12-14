@@ -99,7 +99,7 @@ describe("prices in bookings", () => {
     const a = await book(db, "fra", "Day", "2026-12-12");
     const before = await db.get("select * from bookings where id = $1", [a.id]);
     await db.run("update packages set name = 'Grand Hall', price = 99999, damage_deposit = 1, rooms_needed = 0 where code = 'fra'");
-    await db.run("update package_slots set label = 'Morning', start_time = '09:00' where package_id = $1", [(await pkg(db, "fra")).id]);
+    await db.run("update package_slots set label = 'Morning', start_time = '09:00' where package_id = $1 and label = 'Day'", [(await pkg(db, "fra")).id]);
     const after = await db.get<Record<string, unknown>>("select * from bookings where id = $1", [a.id]);
     expect(after).toEqual(before);
     expect(after).toMatchObject({ package_snapshot: "Function Room A", slot_snapshot: "Day, 8:00 AM–2:00 PM", price_total: 10000, deposit_due: 5000, damage_deposit: 5000, rooms_needed: 2, start_at: "2026-12-12 08:00" });

@@ -1,4 +1,9 @@
+import { createBlock } from "./blocks";
+import { cancelBooking, completeBooking, createBooking } from "./bookings";
+import { addDays, manilaToday } from "./dates";
 import { insertId, resetSchema, writeTx, type Db } from "./db-core";
+import { bookingMoney, loadPayments, recordPayment, rejectPayment, submitGuestPayment, verifyPayment } from "./payments";
+import type { Booking, Package, Slot } from "./types";
 import { DEFAULT_SETTINGS, setSetting } from "./settings";
 
 // ── Spaces (spec assumption 1) ────────────────────────────────────────────
@@ -188,10 +193,129 @@ export async function seedBase(db: Db): Promise<{ halls: Record<string, number> 
 /** Wipes this app's schema and loads the villa's data with sample bookings. */
 export async function seed(db: Db, now: Date = new Date()): Promise<{ packages: number; bookings: number; blocks: number }> {
   await resetSchema(db);
-  await writeTx(db, async (t) => {
-    await seedBase(t);
-  });
-  void now;
+  const { halls } = await writeTx(db, (t) => seedBase(t));
+  await seedBookings(db, halls, now);
   const count = async (table: string) => (await db.get<{ n: number }>(`select count(*)::int as n from ${table}`))!.n;
   return { packages: await count("packages"), bookings: await count("bookings"), blocks: await count("blocks") };
+}
+
+// ── Sample bookings: fictional guests, made through the real booking rules ──
+
+type Sample = {
+  day: number; // event date, in days from today
+  made: number; // days before the event that it was booked
+  code: string;
+  slot?: string;
+  guests: number;
+  source: "online" | "staff";
+  cash?: boolean;
+  occasion?: string;
+  /** What happened after it was booked. */
+  story: "waiting" | "deposit" | "paid" | "paid_damage" | "done" | "done_kept" | "rejected" | "cancelled_refund" | "balance_waiting";
+};
+
+// Every status, every package, both sources, payments in every state.
+const SAMPLES: Sample[] = [
+  { day: -30, made: 15, code: "fra", slot: "Day", guests: 45, source: "staff", cash: true, occasion: "Birthday", story: "done" },
+  { day: -26, made: 20, code: "frb", slot: "Night", guests: 25, source: "online", occasion: "Anniversary", story: "done_kept" },
+  { day: -21, made: 12, code: "corp", guests: 25, source: "online", occasion: "Company event", story: "done" },
+  { day: -17, made: 9, code: "stay2", guests: 16, source: "staff", occasion: "Reunion", story: "done" },
+  { day: -12, made: 6, code: "room", guests: 2, source: "online", story: "done" },
+  { day: -9, made: 14, code: "stay1", guests: 12, source: "online", occasion: "Staycation", story: "cancelled_refund" },
+  { day: -6, made: 10, code: "fra", slot: "Night", guests: 40, source: "online", occasion: "Birthday", story: "rejected" },
+  { day: -3, made: 4, code: "room", guests: 3, source: "staff", cash: true, story: "done" },
+  { day: 0, made: 10, code: "frb", slot: "Day", guests: 28, source: "staff", occasion: "Christening", story: "paid_damage" },
+  { day: 1, made: 14, code: "corp", guests: 20, source: "online", occasion: "Company event", story: "deposit" }, // balance overdue
+  { day: 1, made: 6, code: "room", guests: 2, source: "online", story: "paid_damage" },
+  { day: 4, made: 5, code: "fra", slot: "Day", guests: 50, source: "online", occasion: "Wedding", story: "waiting" },
+  { day: 6, made: 6, code: "frb", slot: "Night", guests: 20, source: "online", occasion: "Birthday", story: "waiting" },
+  { day: 9, made: 12, code: "stay2", guests: 18, source: "online", occasion: "Reunion", story: "balance_waiting" },
+  { day: 14, made: 20, code: "fra", slot: "Night", guests: 42, source: "online", occasion: "Anniversary", story: "deposit" },
+  { day: 14, made: 18, code: "frb", slot: "Day", guests: 30, source: "staff", occasion: "Christening", story: "paid" },
+  { day: 21, made: 25, code: "stay1", guests: 15, source: "staff", occasion: "Staycation", story: "deposit" },
+  { day: 45, made: 50, code: "corp", guests: 40, source: "online", occasion: "Company event", story: "deposit" },
+];
+
+// Obviously made-up people.
+const FIRST = ["Juana", "Pedro", "Maria", "Jose", "Ana", "Andres", "Liza", "Ramon", "Carmen"];
+const LAST = ["Sample", "Halimbawa", "Demo", "Pagsubok", "Example", "Placeholder"];
+
+export async function seedBookings(db: Db, halls: Record<string, number>, now: Date = new Date()): Promise<void> {
+  const today = manilaToday(now);
+  let refs = 0;
+  const ref = () => `SAMPLE${String(++refs).padStart(6, "0")}`;
+  const at = (daysFromNow: number) => new Date(now.getTime() + daysFromNow * 86400000);
+
+  for (const [index, s] of SAMPLES.entries()) {
+    const pkg = (await db.get<Package>("select * from packages where code = $1", [s.code]))!;
+    const slots = await db.all<Slot>("select * from package_slots where package_id = $1 order by id", [pkg.id]);
+    const slot = s.slot ? slots.find((x) => x.label === s.slot)! : slots[0];
+    const madeAt = at(s.day - s.made);
+    const result = await createBooking(
+      db,
+      {
+        packageId: pkg.id,
+        slotId: slot.id,
+        date: addDays(today, s.day),
+        guests: s.guests,
+        name: `${FIRST[index % FIRST.length]} ${LAST[index % LAST.length]}`,
+        mobile: `0917000${String(index + 1).padStart(4, "0")}`,
+        email: index % 3 === 0 ? `guest${index + 1}@example.com` : "",
+        occasion: s.occasion ?? "",
+        notes: index % 5 === 0 ? "Sample booking from the seed." : "",
+        idempotencyKey: `seed-${index + 1}-${madeAt.getTime()}`,
+        source: s.source,
+        paymentMethod: s.cash ? "cash" : "gcash",
+        reference: s.cash ? "" : ref(),
+        agree: true,
+      },
+      madeAt,
+    );
+    const id = result.id;
+    const first = (await loadPayments(db, id))[0];
+    const booking = (await db.get<Booking>("select * from bookings where id = $1", [id]))!;
+    const soon = at(s.day - s.made + 1);
+    const settle = async () => {
+      const money = bookingMoney(booking, await loadPayments(db, id));
+      if (money.balance > 0) {
+        await recordPayment(db, id, { kind: "balance", amount: money.balance, method: s.cash ? "cash" : "gcash", reference: s.cash ? "" : ref(), note: "" }, at(s.day - 2));
+      }
+    };
+    const damage = () =>
+      recordPayment(db, id, { kind: "damage_deposit", amount: booking.damage_deposit, method: s.cash ? "cash" : "gcash", reference: s.cash ? "" : ref(), note: "" }, at(s.day - 2));
+
+    if (s.story === "waiting") continue;
+    if (s.story === "rejected") {
+      await rejectPayment(db, first.id, soon);
+      continue;
+    }
+    if (first.status === "submitted") await verifyPayment(db, first.id, soon);
+
+    if (s.story === "cancelled_refund") {
+      await cancelBooking(db, id, "Guest asked to cancel.", at(s.day - 4));
+      await recordPayment(db, id, { kind: "refund", amount: first.amount, method: "gcash", reference: ref(), note: "Deposit refunded, as agreed with the guest." }, at(s.day - 3));
+    } else if (s.story === "balance_waiting") {
+      await submitGuestPayment(db, id, "balance", ref(), at(-1));
+    } else if (s.story === "paid") {
+      await settle();
+    } else if (s.story === "paid_damage") {
+      await settle();
+      await damage();
+    } else if (s.story === "done" || s.story === "done_kept") {
+      await settle();
+      await damage();
+      await completeBooking(db, id, at(s.day + 1));
+      const kept = s.story === "done_kept" ? 500 : 0;
+      await recordPayment(
+        db, id,
+        { kind: "damage_refund", amount: booking.damage_deposit - kept, method: s.cash ? "cash" : "gcash", reference: s.cash ? "" : ref(), note: kept ? "Kept ₱500 for a broken glass." : "Returned in full." },
+        at(s.day + 1),
+      );
+    }
+  }
+
+  // Two blocks: one hall maintenance day and one whole-villa day.
+  const day = (n: number) => addDays(today, n);
+  await createBlock(db, { hallId: halls.lounge, startAt: `${day(11)} 00:00`, endAt: `${day(11)} 23:59`, reason: "Maintenance: Lounge / Living Hall" }, now);
+  await createBlock(db, { hallId: null, startAt: `${day(25)} 00:00`, endAt: `${day(25)} 23:59`, reason: "Private use" }, now);
 }
