@@ -67,17 +67,26 @@ export async function featuredProducts(db: Db, limit = 8): Promise<ProductCard[]
 
 export type Category = { name: string; count: number; image: string | null };
 
-/** Categories that have something on sale, with a picture borrowed from their first product. */
+/**
+ * Categories that have something on sale, each with a picture borrowed from
+ * one of its products: preferably one that is not already in the best-sellers row.
+ */
 export async function listCategories(db: Db): Promise<Category[]> {
-  const rows = await db.all<{ category: string; images: unknown }>("select category, images from products where active order by sort_order, name");
-  const byName = new Map<string, Category>();
+  const rows = await db.all<{ category: string; images: unknown; featured: boolean }>(
+    "select category, images, featured from products where active order by sort_order, name",
+  );
+  const byName = new Map<string, Category & { borrowedFromFeatured: boolean }>();
   for (const row of rows) {
-    const entry = byName.get(row.category) ?? { name: row.category, count: 0, image: null };
+    const entry = byName.get(row.category) ?? { name: row.category, count: 0, image: null, borrowedFromFeatured: false };
     entry.count += 1;
-    entry.image ??= imageList(row.images)[0] ?? null;
+    const image = imageList(row.images)[0] ?? null;
+    if (image && (entry.image === null || (entry.borrowedFromFeatured && !row.featured))) {
+      entry.image = image;
+      entry.borrowedFromFeatured = row.featured;
+    }
     byName.set(row.category, entry);
   }
-  return [...byName.values()];
+  return [...byName.values()].map(({ name, count, image }) => ({ name, count, image }));
 }
 
 export type ProductDetail = {

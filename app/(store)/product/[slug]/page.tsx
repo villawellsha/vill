@@ -67,7 +67,7 @@ export default async function ProductPage({ params }: Props) {
             ))}
           </div>
 
-          <div className="px-5 pt-6 sm:px-6 lg:px-0 lg:pt-2">
+          <div className="px-5 pt-6 sm:px-6 lg:sticky lg:top-24 lg:self-start lg:px-0 lg:pt-2">
             <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
               <Link href="/shop" className="inline-block py-1 underline-offset-4 hover:underline">
                 Shop

@@ -53,6 +53,16 @@ export default async function HomePage() {
         </section>
       )}
 
+      <div className="border-b border-border bg-card">
+        <ul className="mx-auto grid max-w-6xl grid-cols-3 divide-x divide-border px-2 text-center text-[0.7rem] font-semibold uppercase leading-snug tracking-[0.12em] sm:text-xs">
+          {["Made in small batches", "Cash on delivery or GCash", `Free shipping from ${peso(settings.freeShippingThreshold)}`].map((point) => (
+            <li key={point} className="flex items-center justify-center px-2 py-4">
+              {point}
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <section aria-labelledby="best-sellers" className="mx-auto max-w-6xl px-5 pt-16 sm:px-6 lg:pt-24">
         <div className="flex items-end justify-between gap-4">
           <div>
