@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge, type Tone } from "@/components/ui/badge";
 import type { MovementView } from "@/lib/movements";
 import { withUnit } from "@/lib/qty";
-import { purposeLabel } from "@/lib/stock";
+import { purposeLabel } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<string, Tone> = { Receive: "green", Use: "amber", Adjust: "grey", "Count variance": "grey", "Cost correction": "blue" };
