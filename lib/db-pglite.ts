@@ -1,5 +1,5 @@
 import { PGlite, type Transaction } from "@electric-sql/pglite";
-import { schemaName, type Db } from "./db-core";
+import { ensureSchemaExists, schemaName, type Db } from "./db-core";
 
 // PGlite: real Postgres compiled to WASM, no server. Used by the tests
 // (in memory) and by local development when DATABASE_URL is unset (data/pg/).
@@ -30,7 +30,7 @@ export async function openPglite(dataDir?: string): Promise<Db & { close(): Prom
   const pg = new PGlite(dataDir);
   await pg.waitReady;
   const schema = schemaName();
-  await pg.query(`create schema if not exists ${schema}`);
+  await ensureSchemaExists(wrap(pg, null), schema);
   // One session, so a session-level search_path is safe here.
   await pg.query(`set search_path to ${schema}`);
   const db = wrap(pg, (fn) => pg.transaction((tx) => fn(wrap(tx, null))) as Promise<never>);

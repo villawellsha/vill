@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { schemaName, type Db } from "./db-core";
+import { ensureSchemaExists, schemaName, type Db } from "./db-core";
 
 // postgres.js, for the hosted database (Supabase transaction pooler).
 
@@ -37,6 +37,8 @@ export async function openPostgres(url: string): Promise<Db & { close(): Promise
     connection: { search_path: schema },
     onnotice: () => {},
   });
-  await sql.unsafe(`create schema if not exists ${schema}`);
-  return { ...wrap(sql, sql), close: () => sql.end({ timeout: 5 }) };
+  const db = wrap(sql, sql);
+  // Checks pg_namespace and creates the schema only when it is missing.
+  await ensureSchemaExists(db, schema);
+  return { ...db, close: () => sql.end({ timeout: 5 }) };
 }

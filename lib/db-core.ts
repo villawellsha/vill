@@ -82,10 +82,34 @@ export async function insertMany(db: Db, table: string, columns: string[], rows:
   }
 }
 
-/** Drops and recreates the app's own schema only. Used by db:reset, db:empty and tests. */
+/**
+ * Makes sure the app's schema exists. Never `create schema if not exists`: on
+ * the hosted database the schema already exists and the app's login has no
+ * CREATE right on the database, and Postgres checks that right before it checks
+ * existence. So look first, and create only when it is really missing.
+ */
+export async function ensureSchemaExists(db: Pick<Db, "get" | "run">, schema: string = schemaName()): Promise<void> {
+  const found = await db.get("select 1 as found from pg_namespace where nspname = $1", [schema]);
+  if (!found) await db.run(`create schema ${schema}`);
+}
+
+/**
+ * Empties the app's own schema by dropping every table and function inside it,
+ * then builds it again. It never drops the schema itself (the hosted login
+ * could not create it again) and never touches another schema. Used by
+ * db:reset and db:empty.
+ */
 export async function resetSchema(db: Db): Promise<void> {
   const schema = schemaName();
-  await db.run(`drop schema if exists ${schema} cascade`);
-  await db.run(`create schema ${schema}`);
+  await writeTx(db, async (t) => {
+    const tables = await t.all<{ name: string }>("select quote_ident(tablename) as name from pg_tables where schemaname = $1", [schema]);
+    for (const { name } of tables) await t.run(`drop table if exists ${schema}.${name} cascade`);
+    const functions = await t.all<{ signature: string }>(
+      `select quote_ident(p.proname) || '(' || pg_get_function_identity_arguments(p.oid) || ')' as signature
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1`,
+      [schema],
+    );
+    for (const { signature } of functions) await t.run(`drop function if exists ${schema}.${signature} cascade`);
+  });
   await ensureSchema(db);
 }
