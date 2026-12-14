@@ -14,7 +14,7 @@ export function NamedList({ kind, rows, noun, emptyHint }: { kind: "category" | 
     <div>
       {rows.length === 0 ? (
         <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-          <span className="block font-medium text-foreground">No {noun}s yet</span>
+          <span className="block font-medium text-foreground">No {noun === "category" ? "categories" : `${noun}s`} yet</span>
           {emptyHint}
         </p>
       ) : (
