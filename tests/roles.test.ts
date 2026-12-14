@@ -14,6 +14,7 @@ const holder: { db: Db | null } = { db: null };
 vi.mock("@/lib/db", () => ({ getDb: async () => holder.db }));
 
 import * as entryActions from "@/app/(app)/entry/actions";
+import * as metricActions from "@/app/(app)/metrics/actions";
 
 const WEEK = weekOfInstant();
 
@@ -32,6 +33,13 @@ const ACTIONS: Record<string, () => Promise<Result>> = {
   "entry/saveWeekAction": () => entryActions.saveWeekAction(IDLE, form({ week: WEEK, note: "viewer was here", "v:revenue": "123" })),
   "entry/previewImportAction": () => entryActions.previewImportAction(CSV),
   "entry/commitImportAction": () => entryActions.commitImportAction(CSV),
+  "metrics/createMetricAction": () =>
+    metricActions.createMetricAction(IDLE, form({ key: "pool_parties", name: "Pool parties", help: "", unit: "count", direction: "up", category: "ops", aggregation: "sum", placement: "none", target: "", alarm_weeks: "", sort: "500" })),
+  "metrics/updateMetricAction": () =>
+    metricActions.updateMetricAction(IDLE, form({ id: "1", name: "Renamed", help: "", unit: "peso", direction: "up", category: "revenue", aggregation: "sum", placement: "scorecard", target: "1", alarm_weeks: "", sort: "10", active: "on" })),
+  "metrics/deleteMetricAction": () => metricActions.deleteMetricAction(IDLE, form({ id: "18" })),
+  "metrics/saveOverrideAction": () => metricActions.saveOverrideAction(IDLE, form({ metric_id: "1", week: WEEK, target: "99999" })),
+  "metrics/removeOverrideAction": () => metricActions.removeOverrideAction(IDLE, form({ metric_id: "1", week: WEEK })),
 };
 
 async function signIn(role: Role | null) {
@@ -65,6 +73,7 @@ describe("roles", () => {
     expect(Object.keys(ACTIONS).sort()).toEqual(exported.sort());
     // And every exported function is really what we call.
     expect(Object.keys({ ...entryActions }).sort()).toEqual(exported.filter((e) => e.startsWith("entry/")).map((e) => e.split("/")[1]).sort());
+    expect(Object.keys({ ...metricActions }).sort()).toEqual(exported.filter((e) => e.startsWith("metrics/")).map((e) => e.split("/")[1]).sort());
   });
 
   for (const name of Object.keys(ACTIONS)) {
@@ -94,5 +103,9 @@ describe("roles", () => {
     }
     expect(await snapshot(holder.db!)).not.toEqual(before);
     expect(await holder.db!.get("select value from entries e join metrics m on m.id = e.metric_id where m.key = 'revenue' and e.week_start = $1", [WEEK])).toEqual({ value: 123 });
+    expect(await holder.db!.get("select name from metrics where id = 1")).toEqual({ name: "Renamed" });
+    // Created, then deleted again (it had no data); the override was added, then removed.
+    expect(await holder.db!.all("select 1 from metrics where key = 'pool_parties'")).toHaveLength(0);
+    expect(await holder.db!.all("select 1 from targets_override where week_start = $1", [WEEK])).toHaveLength(0);
   });
 });
