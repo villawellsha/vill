@@ -29,7 +29,7 @@ const TONE: Record<DayState, string> = {
 
 export function dayCellClass(state: DayState, selected: boolean): string {
   return cn(
-    "flex aspect-square min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-lg border text-sm font-semibold tabular",
+    "flex aspect-square min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-lg border text-sm font-semibold tabular md:aspect-auto md:h-16",
     TONE[state],
     selected && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
   );

@@ -66,15 +66,15 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             const dayBookings = bookings.filter((b) => touchesDate(b, date));
             const dayBlocks = blocks.filter((k) => touchesDate(k, date));
             return (
-              <li key={date} className="min-h-16 border-b border-r border-border md:min-h-24">
+              <li key={date} className="min-h-16 min-w-0 border-b border-r border-border md:min-h-24">
                 <Link
                   href={`/admin/calendar?month=${month}&day=${date}#day`}
-                  className={cn("flex h-full flex-col gap-0.5 p-1 hover:bg-muted/60", date === day && "bg-secondary ring-2 ring-inset ring-primary")}
+                  className={cn("flex h-full min-w-0 flex-col gap-0.5 overflow-hidden p-1 hover:bg-muted/60", date === day && "bg-secondary ring-2 ring-inset ring-primary")}
                   aria-current={date === day ? "date" : undefined}
                 >
                   <span className={cn("tabular text-xs font-semibold", date === today && "inline-flex h-5 w-5 items-center justify-center self-start rounded-full bg-primary text-primary-foreground")}>{Number(date.slice(8))}</span>
                   <span className="sr-only">{formatDate(date)}: {dayBookings.length} booking{dayBookings.length === 1 ? "" : "s"}{dayBlocks.length ? `, ${dayBlocks.length} block${dayBlocks.length === 1 ? "" : "s"}` : ""}</span>
-                  <span className="flex flex-wrap gap-0.5 md:flex-col" aria-hidden="true">
+                  <span className="flex min-w-0 flex-wrap gap-0.5 md:flex-col md:flex-nowrap" aria-hidden="true">
                     {dayBlocks.map((k) => (
                       <span key={`k${k.id}`} className={cn("truncate rounded border px-1 text-[0.65rem] font-medium leading-4", BLOCK_STYLE)}>
                         <span className="md:hidden">✕</span><span className="hidden md:inline">Blocked: {k.reason}</span>

@@ -210,7 +210,7 @@ export function BookingForm({ packages, terms, gcash, today, occasions, idempote
         <p className="pt-1 text-xs text-muted-foreground">
           {price?.fullPayment ? "The damage deposit is" : "The balance and the damage deposit are"} due{" "}
           {dueAt ? <>by <span className="font-semibold text-foreground">{formatDateTime(dueAt)}</span></> : "24 hours before your booking starts"}.
-          {date && price?.fullPayment && price.total > 0 ? " Bookings within 2 days of the date are paid in full." : ""}
+          {date && price?.fullPayment && price.total > 0 ? ` Bookings within ${terms.fullPaymentDays} days of the date are paid in full.` : ""}
         </p>
       )}
     </dl>
@@ -424,7 +424,7 @@ export function BookingForm({ packages, terms, gcash, today, occasions, idempote
                 <li>
                   <p className="text-sm opacity-85">1. Send exactly</p>
                   <p className="tabular display text-4xl">{peso(price.depositDue)}</p>
-                  <p className="text-sm opacity-85">{price.fullPayment ? "the full amount, because your date is within 2 days" : `the ${terms.depositPercent}% deposit`}</p>
+                  <p className="text-sm opacity-85">{price.fullPayment ? `the full amount, because your date is within ${terms.fullPaymentDays} days` : `the ${terms.depositPercent}% deposit`}</p>
                 </li>
                 <li>
                   <p className="text-sm opacity-85">2. To this GCash number</p>
