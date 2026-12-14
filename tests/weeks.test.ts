@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openDatabase, run } from "@/lib/db-core";
+import { freshDb, metricId } from "./helpers";
 import { addWeeks, assertMonday, isMonday, manilaDate, mondayOf, monthOfWeek, weekOfInstant, weekRangeLabel, weeksEndingAt } from "@/lib/kpi/weeks";
 
 describe("weeks", () => {
@@ -53,12 +53,13 @@ describe("weeks", () => {
     expect(() => assertMonday("2026-12-07")).not.toThrow();
   });
 
-  it("the database refuses a non-Monday week_start too", () => {
-    const db = openDatabase(":memory:");
-    const id = Number((db.prepare("SELECT id FROM metrics WHERE key = 'revenue'").get() as { id: number }).id);
-    expect(() => run(db, "INSERT INTO entries (metric_id, week_start, value, source, updated_at) VALUES (?, '2026-12-08', 1, 'manual', 'now')", id)).toThrow();
-    expect(() => run(db, "INSERT INTO notes (week_start, text, updated_at) VALUES ('2026-12-08', 'x', 'now')")).toThrow();
-    expect(() => run(db, "INSERT INTO targets_override (metric_id, week_start, target) VALUES (?, '2026-12-08', 1)", id)).toThrow();
-    expect(() => run(db, "INSERT INTO entries (metric_id, week_start, value, source, updated_at) VALUES (?, '2026-12-07', 1, 'manual', 'now')", id)).not.toThrow();
+  it("the database refuses a non-Monday week_start too", async () => {
+    const db = await freshDb();
+    const id = await metricId(db, "revenue");
+    await expect(db.run("insert into entries (metric_id, week_start, value, source) values ($1, '2026-12-08', 1, 'manual')", [id])).rejects.toThrow();
+    await expect(db.run("insert into entries (metric_id, week_start, value, source) values ($1, '2026-02-30', 1, 'manual')", [id])).rejects.toThrow();
+    await expect(db.run("insert into notes (week_start, text) values ('2026-12-08', 'x')")).rejects.toThrow();
+    await expect(db.run("insert into targets_override (metric_id, week_start, target) values ($1, '2026-12-08', 1)", [id])).rejects.toThrow();
+    await expect(db.run("insert into entries (metric_id, week_start, value, source) values ($1, '2026-12-07', 1, 'manual')", [id])).resolves.toEqual({ rowCount: 1 });
   });
 });

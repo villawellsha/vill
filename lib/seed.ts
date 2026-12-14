@@ -1,4 +1,4 @@
-import { all, run, transaction, type Db } from "./db-core";
+import { insertMany, writeTx, type Db } from "./db-core";
 import { addWeeks, manilaDate, mondayOf } from "./kpi/weeks";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -100,48 +100,45 @@ export type SeedResult = { weeks: string[] };
 
 /**
  * Loads the placeholder data. The 26 weeks end at the last completed week
- * before `today` (a Manila date). Throws if the data breaks its own promises.
+ * before `today` (a Manila date). Throws, writing nothing, if the data breaks
+ * its own promises.
  */
-export function seed(db: Db, today: string = manilaDate()): SeedResult {
+export async function seed(db: Db, today: string = manilaDate()): Promise<SeedResult> {
   const last = addWeeks(mondayOf(today), -1);
   const weeks = Array.from({ length: SEED_WEEKS }, (_, i) => addWeeks(last, i - (SEED_WEEKS - 1)));
   const rows = seedRows();
-  const metrics = new Map(all<{ id: number; key: string; kind: string }>(db, "SELECT id, key, kind FROM metrics").map((m) => [m.key, m]));
-  const id = (key: string) => {
-    const metric = metrics.get(key);
-    if (!metric || metric.kind !== "entered") throw new Error(`Seed: "${key}" is not an entered metric.`);
-    return metric.id;
-  };
 
-  transaction(db, () => {
-    const now = new Date().toISOString();
-    const insert = db.prepare("INSERT INTO entries (metric_id, week_start, value, source, updated_at) VALUES (?, ?, ?, 'manual', ?)");
+  await writeTx(db, async (t) => {
+    const metrics = new Map((await t.all<{ id: number; key: string; kind: string }>("select id, key, kind from metrics")).map((m) => [m.key, m]));
+    const id = (key: string) => {
+      const metric = metrics.get(key);
+      if (!metric || metric.kind !== "entered") throw new Error(`Seed: "${key}" is not an entered metric.`);
+      return metric.id;
+    };
+    const entries: unknown[][] = [];
     rows.forEach((row, i) => {
       for (const [key, value] of Object.entries(row)) {
-        if (value !== null) insert.run(id(key), weeks[i], value, now);
+        if (value !== null) entries.push([id(key), weeks[i], value, "manual"]);
       }
     });
-    for (const [i, target] of Object.entries(REVENUE_OVERRIDES)) {
-      run(db, "INSERT INTO targets_override (metric_id, week_start, target) VALUES (?, ?, ?)", id("revenue"), weeks[Number(i)], target);
-    }
-    for (const [i, text] of Object.entries(NOTES)) {
-      run(db, "INSERT INTO notes (week_start, text, updated_at) VALUES (?, ?, ?)", weeks[Number(i)], text, now);
-    }
-    verifySeed(db, weeks);
+    await insertMany(t, "entries", ["metric_id", "week_start", "value", "source"], entries);
+    await insertMany(t, "targets_override", ["metric_id", "week_start", "target"], Object.entries(REVENUE_OVERRIDES).map(([i, target]) => [id("revenue"), weeks[Number(i)], target]));
+    await insertMany(t, "notes", ["week_start", "text"], Object.entries(NOTES).map(([i, text]) => [weeks[Number(i)], text]));
+    await t.run("update app_meta set seeded = true where id = 1");
+    await verifySeed(t, weeks);
   });
   return { weeks };
 }
 
 /** The seed checks its own promises and fails loudly (rolling back) if one does not hold. */
-export function verifySeed(db: Db, weeks: string[]): void {
+export async function verifySeed(db: Db, weeks: string[]): Promise<void> {
   const fail = (message: string): never => {
     throw new Error(`Seed self-check failed: ${message}`);
   };
 
-  const funnel = all<{ week_start: string; key: string; value: number }>(
-    db,
-    `SELECT e.week_start, m.key, e.value FROM entries e JOIN metrics m ON m.id = e.metric_id
-     WHERE m.key IN ('enquiries','reservations','confirmed')`,
+  const funnel = await db.all<{ week_start: string; key: string; value: number }>(
+    `select e.week_start, m.key, e.value from entries e join metrics m on m.id = e.metric_id
+     where m.key in ('enquiries','reservations','confirmed')`,
   );
   const byWeek = new Map<string, Record<string, number>>();
   for (const r of funnel) byWeek.set(r.week_start, { ...byWeek.get(r.week_start), [r.key]: r.value });
@@ -152,9 +149,6 @@ export function verifySeed(db: Db, weeks: string[]): void {
     }
   }
 
-  const gaps = all<{ n: number }>(
-    db,
-    `SELECT COUNT(*) AS n FROM entries e JOIN metrics m ON m.id = e.metric_id WHERE m.key = 'weekend_slots_pct'`,
-  )[0].n;
-  if (gaps !== weeks.length - 1) fail(`expected exactly one week without weekend slots, found ${weeks.length - gaps}.`);
+  const slots = (await db.get<{ n: number }>("select count(*)::int as n from entries e join metrics m on m.id = e.metric_id where m.key = 'weekend_slots_pct'"))?.n ?? 0;
+  if (slots !== weeks.length - 1) fail(`expected exactly one week without weekend slots, found ${weeks.length - slots}.`);
 }
