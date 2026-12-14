@@ -29,7 +29,7 @@ async function html(el: Promise<ReactElement> | ReactElement) {
   return renderToStaticMarkup(await el);
 }
 
-beforeAll(() => {
+beforeAll(async () => {
   process.env.DATABASE_PATH = ":memory:";
   process.env.SEED_DEMO = "0";
 });
@@ -38,8 +38,8 @@ describe("back office on an empty database", () => {
   it("has no data at all", async () => {
     const { listBookings } = await import("@/lib/repo/bookings");
     const { listPackages } = await import("@/lib/repo/packages");
-    expect(listBookings()).toEqual([]);
-    expect(listPackages()).toEqual([]);
+    expect(await listBookings()).toEqual([]);
+    expect(await listPackages()).toEqual([]);
   });
 
   it("dashboard shows empty states", async () => {
@@ -135,12 +135,12 @@ describe("admin server actions", () => {
       }),
     );
     expect(good.ok).toBe(true);
-    expect(getSettings()).toMatchObject({ deposit_percent: 30, buffer_hours: 3, weekend_days: [6, 0], rates_are_placeholder: false, gcash_number: "0917 000 0000" });
+    expect(await getSettings()).toMatchObject({ deposit_percent: 30, buffer_hours: 3, weekend_days: [6, 0], rates_are_placeholder: false, gcash_number: "0917 000 0000" });
 
     // Row lists: blank "add" row is skipped, ticked rows are removed, flags follow the row index.
     const stats = await actions.saveStatsAction({}, form({ value: ["120+", "5", ""], label: ["events hosted", "years open", ""], placeholder: ["1"], remove: ["0"] }));
     expect(stats.ok).toBe(true);
-    expect(getContent("stats")).toEqual([{ value: "5", label: "years open", is_placeholder: true }]);
+    expect(await getContent("stats")).toEqual([{ value: "5", label: "years open", is_placeholder: true }]);
     expect((await actions.saveFaqsAction({}, form({ q: ["Only a question"], a: [""] }))).ok).toBe(false);
 
     // Package: validation, slug uniqueness, then a blackout over nothing is fine.
@@ -153,7 +153,7 @@ describe("admin server actions", () => {
     expect(Object.keys(wrong.errors ?? {})).toEqual(expect.arrayContaining(["max_pax", "end_time"]));
     await expect(actions.savePackageAction({}, form(pkg))).rejects.toThrow(/REDIRECT \/admin\/packages\/\d+/);
     const { getPackageBySlug } = await import("@/lib/repo/packages");
-    const saved = getPackageBySlug("test-event")!;
+    const saved = (await getPackageBySlug("test-event"))!;
     expect(saved).toMatchObject({ inclusions: ["A", "B"], occasions: ["birthday", "corporate"], active: true, base_rate: 5000 });
     const dupe = await actions.savePackageAction({}, form(pkg));
     expect(dupe.errors?.slug).toMatch(/already uses/);
@@ -165,7 +165,7 @@ describe("admin server actions", () => {
     };
     await expect(actions.createBookingAction({}, form(booking))).rejects.toThrow(/REDIRECT \/admin\/bookings\/\d+/);
     const { listBookings } = await import("@/lib/repo/bookings");
-    const made = listBookings()[0];
+    const made = (await listBookings())[0];
     expect(made).toMatchObject({ mobile: "+639184232041", status: "confirmed", total: 6000 + 2 * 100, source: "phone" });
     const clash = await actions.createBookingAction({}, form({ ...booking, guest_name: "Second" }));
     expect(clash.ok).toBe(false);
@@ -180,7 +180,7 @@ describe("admin server actions", () => {
     expect((await actions.cancelBookingAction({}, form({ id: String(made.id), reason: "" }))).errors?.reason).toBeTruthy();
     expect((await actions.recordPaymentAction({}, form({ id: String(made.id), kind: "deposit", amount: "1000", method: "gcash", ref: "", received_at: "2031-05-01T10:00" }))).ok).toBe(true);
     const { getBooking } = await import("@/lib/repo/bookings");
-    expect(getBooking(made.id)!.paid).toBe(1000);
+    expect((await getBooking(made.id))!.paid).toBe(1000);
 
     // The booking detail page renders for a real booking.
     const detail = (await import("@/app/admin/(panel)/bookings/[id]/page")).default;
@@ -190,6 +190,6 @@ describe("admin server actions", () => {
 
     // A package with bookings cannot be deleted.
     await actions.deletePackageAction(form({ id: String(saved.id) }));
-    expect(getPackageBySlug("test-event")).not.toBeNull();
+    expect(await getPackageBySlug("test-event")).not.toBeNull();
   });
 });

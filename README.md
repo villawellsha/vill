@@ -14,7 +14,7 @@ npm run dev
 ```
 
 Open http://localhost:3000. The database is created and filled with demo data on
-first start (`data/villa.db`). The back office is at `/admin`; in development the
+first start (`data/pg`, an embedded Postgres). The back office is at `/admin`; in development the
 password is `villa-admin`.
 
 To start again from fresh demo data, stop the server and delete the `data` folder.
@@ -38,8 +38,9 @@ Copy `.env.example` to `.env.local`. None are needed for development.
 | `SITE_URL` | Production | Public address, used in the sitemap and share previews |
 | `RESEND_API_KEY` | Optional | Emails villawellsha@gmail.com on each new inquiry and booking |
 | `RESEND_FROM` | Optional | Verified sender address for those emails |
-| `DATABASE_PATH` | Optional | Where the SQLite file lives (default `./data/villa.db`) |
-| `SEED_DEMO=0` | Optional | Start with an empty database instead of demo data |
+| `DATABASE_URL` | Production | Postgres connection string. On Vercel + Supabase use the transaction pooler URL (port 6543). When empty, the app runs on PGlite (embedded Postgres) locally |
+| `DATABASE_PATH` | Optional, local | Folder for the PGlite files (default `./data/pg`), or `:memory:` |
+| `SEED_DEMO` | Optional | What a brand-new database starts with: unset or `1` = demo data; `base` = packages, content and settings only (use for the real site); `0` = empty |
 
 In production nobody can sign in until `ADMIN_PASSWORD` and `SESSION_SECRET` are set.
 
@@ -88,12 +89,17 @@ the owner to replace in `/admin`:
 
 ## Deploying
 
-SQLite writes to a local file. **Do not deploy this build to Vercel as it is**:
-Vercel's filesystem does not persist, so bookings would be lost. Choose one:
+The owner chose Vercel, so storage is Postgres (see DECISIONS.md 30–33). To deploy:
 
-- **(a)** Host on a server with a persistent disk and keep SQLite, or
-- **(b)** Replace the internals of `lib/db.ts` and `lib/repo/*` with Supabase
-  Postgres, then deploy to Vercel.
+1. Create a Postgres database (for Supabase: a dedicated schema and login role
+   whose `search_path` is that schema) and copy its **transaction pooler**
+   connection string.
+2. In the Vercel project set `DATABASE_URL`, `ADMIN_PASSWORD`, `SESSION_SECRET`,
+   `SITE_URL` and `SEED_DEMO=base` (so the live site starts with packages,
+   content and settings but no demo bookings).
+3. Deploy. Tables are created and seeded on the first request.
+
+Any host with Node 24 and a Postgres URL works the same way.
 
 After launch:
 

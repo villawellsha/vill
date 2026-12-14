@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { one, query } from "@/lib/db";
 import type { Review } from "@/lib/types";
 
 type Row = Record<string, unknown>;
@@ -12,27 +12,29 @@ const toReview = (r: Row): Review => ({
   is_placeholder: Boolean(r.is_placeholder),
 });
 
-export function listReviews(): Review[] {
-  return (getDb().prepare("SELECT * FROM reviews ORDER BY id").all() as Row[]).map(toReview);
+export async function listReviews(): Promise<Review[]> {
+  return (await query("SELECT * FROM reviews ORDER BY id")).map(toReview);
 }
 
-export function insertReview(r: Omit<Review, "id">): number {
-  const res = getDb()
-    .prepare("INSERT INTO reviews (guest_name, occasion, text, rating, published, is_placeholder) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(r.guest_name, r.occasion, r.text, r.rating, r.published ? 1 : 0, r.is_placeholder ? 1 : 0);
-  return Number(res.lastInsertRowid);
+export async function insertReview(r: Omit<Review, "id">): Promise<number> {
+  const row = await one(
+    "INSERT INTO reviews (guest_name, occasion, text, rating, published, is_placeholder) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+    [r.guest_name, r.occasion, r.text, r.rating, r.published ? 1 : 0, r.is_placeholder ? 1 : 0],
+  );
+  return Number(row!.id);
 }
 
-export function updateReview(id: number, r: Omit<Review, "id">): void {
-  getDb()
-    .prepare("UPDATE reviews SET guest_name = ?, occasion = ?, text = ?, rating = ?, published = ?, is_placeholder = ? WHERE id = ?")
-    .run(r.guest_name, r.occasion, r.text, r.rating, r.published ? 1 : 0, r.is_placeholder ? 1 : 0, id);
+export async function updateReview(id: number, r: Omit<Review, "id">): Promise<void> {
+  await query(
+    "UPDATE reviews SET guest_name = ?, occasion = ?, text = ?, rating = ?, published = ?, is_placeholder = ? WHERE id = ?",
+    [r.guest_name, r.occasion, r.text, r.rating, r.published ? 1 : 0, r.is_placeholder ? 1 : 0, id],
+  );
 }
 
-export function setReviewPublished(id: number, published: boolean): void {
-  getDb().prepare("UPDATE reviews SET published = ? WHERE id = ?").run(published ? 1 : 0, id);
+export async function setReviewPublished(id: number, published: boolean): Promise<void> {
+  await query("UPDATE reviews SET published = ? WHERE id = ?", [published ? 1 : 0, id]);
 }
 
-export function deleteReview(id: number): void {
-  getDb().prepare("DELETE FROM reviews WHERE id = ?").run(id);
+export async function deleteReview(id: number): Promise<void> {
+  await query("DELETE FROM reviews WHERE id = ?", [id]);
 }

@@ -77,8 +77,8 @@ export default async function CalendarPage({
   const month = typeof sp.month === "string" && isValidMonth(sp.month) ? sp.month : monthOf(today);
   const from = `${month}-01`;
   const to = `${addMonths(month, 1)}-01`;
-  const bookings = listBookings({ from, to }).filter((b) => b.status !== "declined" && b.status !== "cancelled");
-  const blackouts = listBlackouts({ from, to });
+  const bookings = (await listBookings({ from, to })).filter((b) => b.status !== "declined" && b.status !== "cancelled");
+  const blackouts = await listBlackouts({ from, to });
   const weeks = monthGrid(month);
   const days = weeks.flat().filter((d): d is string => d !== null);
   const busyDays = days.filter((d) => bookings.some((b) => touches(b, d)) || blackouts.some((k) => touches(k, d)));

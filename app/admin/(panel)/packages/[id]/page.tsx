@@ -19,10 +19,10 @@ export default async function EditPackagePage({
   const { id: rawId } = await params;
   const sp = await searchParams;
   const id = Number(rawId);
-  const pkg = Number.isInteger(id) ? getPackage(id) : null;
+  const pkg = Number.isInteger(id) ? await getPackage(id) : null;
   if (!pkg) notFound();
-  const used = countBookingsForPackage(pkg.id);
-  const settings = getSettings();
+  const used = await countBookingsForPackage(pkg.id);
+  const settings = await getSettings();
   const sampleInclusions = pkg.inclusions.filter((i) => i.startsWith("[Sample]")).length;
   const placeholderPhotos = pkg.photos.filter((src) => src.includes("-placeholder.")).length;
 

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
-  const newInquiries = countNewInquiries();
+  const newInquiries = await countNewInquiries();
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-muted/40 lg:flex-row">
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-card focus:p-3">

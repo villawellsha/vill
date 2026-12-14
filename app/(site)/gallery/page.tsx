@@ -16,8 +16,8 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION },
 };
 
-export default function GalleryPage() {
-  const images = getContent("gallery").filter((g) => g.src);
+export default async function GalleryPage() {
+  const images = (await getContent("gallery")).filter((g) => g.src);
   const allPlaceholder = images.length > 0 && images.every((g) => g.is_placeholder);
   return (
     <>

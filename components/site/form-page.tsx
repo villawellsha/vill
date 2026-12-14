@@ -6,8 +6,8 @@ import { getSettings } from "@/lib/site";
 import { todayManila } from "@/lib/time";
 import type { InquiryType } from "@/lib/types";
 
-export function FormPage({ type, eyebrow, title, lead, asideTitle }: { type: InquiryType; eyebrow: string; title: string; lead: string; asideTitle: string }) {
-  const settings = getSettings();
+export async function FormPage({ type, eyebrow, title, lead, asideTitle }: { type: InquiryType; eyebrow: string; title: string; lead: string; asideTitle: string }) {
+  const settings = await getSettings();
   return (
     <>
       <PageHeader eyebrow={eyebrow} title={title} lead={lead} />

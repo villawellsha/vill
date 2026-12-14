@@ -23,10 +23,10 @@ export default async function PackagesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const packages = listPackages();
-  const settings = getSettings();
+  const packages = await listPackages();
+  const settings = await getSettings();
   const now = nowManila();
-  const blackouts = listBlackouts();
+  const blackouts = await listBlackouts();
   const upcoming = blackouts.filter((k) => k.end_at >= now);
   const past = blackouts.length - upcoming.length;
   const preset = typeof sp.blackout_date === "string" && isValidDate(sp.blackout_date) ? sp.blackout_date : null;

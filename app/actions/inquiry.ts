@@ -40,10 +40,10 @@ export async function submitInquiry(_prev: InquiryState, formData: FormData): Pr
   }
 
   const ip = await clientIp();
-  if (isLimited("inquiry", ip, MAX_PER_WINDOW, WINDOW_MS)) {
+  if (await isLimited("inquiry", ip, MAX_PER_WINDOW, WINDOW_MS)) {
     return { status: "error", message: "You have sent several messages in a few minutes. Please call or message us on Facebook instead." };
   }
-  hit("inquiry", ip);
+  await hit("inquiry", ip);
 
   const message = [d.preferred_time ? `Preferred time: ${d.preferred_time}` : null, d.message].filter(Boolean).join("\n");
   const inquiry = {
@@ -60,7 +60,7 @@ export async function submitInquiry(_prev: InquiryState, formData: FormData): Pr
     notes: "",
     created_at: nowManila(),
   };
-  insertInquiry(inquiry);
+  await insertInquiry(inquiry);
   await notifyInquiry(inquiry);
   return { status: "ok" };
 }

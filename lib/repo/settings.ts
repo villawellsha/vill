@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { query } from "@/lib/db";
 import type { Settings } from "@/lib/types";
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,11 +18,8 @@ export const DEFAULT_SETTINGS: Settings = {
   rates_are_placeholder: true,
 };
 
-export function getSettings(): Settings {
-  const rows = getDb().prepare("SELECT key, value FROM settings").all() as {
-    key: string;
-    value: string;
-  }[];
+export async function getSettings(): Promise<Settings> {
+  const rows = await query<{ key: string; value: string }>("SELECT key, value FROM settings");
   const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
   for (const { key, value } of rows) {
     if (!(key in DEFAULT_SETTINGS)) continue;
@@ -35,11 +32,12 @@ export function getSettings(): Settings {
   return out as unknown as Settings;
 }
 
-export function saveSettings(patch: Partial<Settings>): void {
-  const stmt = getDb().prepare(
-    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-  );
+export async function saveSettings(patch: Partial<Settings>): Promise<void> {
   for (const [key, value] of Object.entries(patch)) {
-    if (key in DEFAULT_SETTINGS) stmt.run(key, JSON.stringify(value));
+    if (!(key in DEFAULT_SETTINGS)) continue;
+    await query("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [
+      key,
+      JSON.stringify(value),
+    ]);
   }
 }

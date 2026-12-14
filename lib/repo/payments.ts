@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { one, query } from "@/lib/db";
 import type { Payment, PaymentKind, PaymentMethod } from "@/lib/types";
 
 type Row = Record<string, unknown>;
@@ -12,16 +12,15 @@ const toPayment = (r: Row): Payment => ({
   received_at: String(r.received_at),
 });
 
-export function listPayments(bookingId: number): Payment[] {
-  const rows = getDb()
-    .prepare("SELECT * FROM payments WHERE booking_id = ? ORDER BY received_at, id")
-    .all(bookingId) as Row[];
+export async function listPayments(bookingId: number): Promise<Payment[]> {
+  const rows = await query("SELECT * FROM payments WHERE booking_id = ? ORDER BY received_at, id", [bookingId]);
   return rows.map(toPayment);
 }
 
-export function insertPayment(p: Omit<Payment, "id">): number {
-  const res = getDb()
-    .prepare("INSERT INTO payments (booking_id, kind, amount, method, ref, received_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(p.booking_id, p.kind, p.amount, p.method, p.ref, p.received_at);
-  return Number(res.lastInsertRowid);
+export async function insertPayment(p: Omit<Payment, "id">): Promise<number> {
+  const r = await one(
+    "INSERT INTO payments (booking_id, kind, amount, method, ref, received_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+    [p.booking_id, p.kind, p.amount, p.method, p.ref, p.received_at],
+  );
+  return Number(r!.id);
 }

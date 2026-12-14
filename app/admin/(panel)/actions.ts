@@ -75,7 +75,7 @@ export async function confirmBookingAction(_prev: FormState, fd: FormData): Prom
   await requireAdmin();
   const parsed = idSchema.safeParse({ id: str(fd, "id") });
   if (!parsed.success) return { ok: false, message: "Booking not found." };
-  const res = confirmBooking(parsed.data.id);
+  const res = await confirmBooking(parsed.data.id);
   if (!res.ok) return { ok: false, message: res.message };
   refreshBookings(parsed.data.id);
   return { ok: true, message: "Confirmed. The date is now held for this guest." };
@@ -85,7 +85,7 @@ async function withReason(fd: FormData, to: "declined" | "cancelled"): Promise<F
   await requireAdmin();
   const parsed = reasonSchema.safeParse({ id: str(fd, "id"), reason: str(fd, "reason") });
   if (!parsed.success) return invalid(parsed.error, fd);
-  const res = changeStatus(parsed.data.id, to, parsed.data.reason);
+  const res = await changeStatus(parsed.data.id, to, parsed.data.reason);
   if (!res.ok) return refused(res.message, fd);
   refreshBookings(parsed.data.id);
   return { ok: true, message: to === "declined" ? "Request declined." : "Booking cancelled." };
@@ -103,7 +103,7 @@ export async function moveBookingAction(_prev: FormState, fd: FormData): Promise
   await requireAdmin();
   const parsed = statusChangeSchema.safeParse({ id: str(fd, "id"), to: str(fd, "to") });
   if (!parsed.success) return { ok: false, message: "That status change is not allowed." };
-  const res = changeStatus(parsed.data.id, parsed.data.to);
+  const res = await changeStatus(parsed.data.id, parsed.data.to);
   if (!res.ok) return { ok: false, message: res.message };
   refreshBookings(parsed.data.id);
   return { ok: true, message: parsed.data.to === "ongoing" ? "Marked as started." : "Marked as completed." };
@@ -121,7 +121,7 @@ export async function recordPaymentAction(_prev: FormState, fd: FormData): Promi
   });
   if (!parsed.success) return invalid(parsed.error, fd);
   const { id, ...payment } = parsed.data;
-  const res = recordPayment(id, payment);
+  const res = await recordPayment(id, payment);
   if (!res.ok) return refused(res.message, fd);
   refreshBookings(id);
   return { ok: true, message: "Payment recorded." };
@@ -148,10 +148,10 @@ export async function createBookingAction(_prev: FormState, fd: FormData): Promi
   });
   if (!parsed.success) return invalid(parsed.error, fd);
   const v = parsed.data;
-  const pkg = getPackage(v.package_id);
+  const pkg = await getPackage(v.package_id);
   if (!pkg) return refused("Package not found.", fd);
   if (pkg.kind !== v.kind) return refused("Pick the dates again for this package.", fd);
-  const res = createAdminBooking({
+  const res = await createAdminBooking({
     packageId: pkg.id,
     sel: pkg.kind === "stay" ? { checkIn: v.check_in!, checkOut: v.check_out! } : { date: v.date! },
     source: v.source,
@@ -169,10 +169,10 @@ export async function createBookingAction(_prev: FormState, fd: FormData): Promi
   // Converting an inquiry: mark it won.
   const inquiryId = Number(str(fd, "inquiry"));
   if (Number.isInteger(inquiryId) && inquiryId > 0) {
-    const inquiry = getInquiry(inquiryId);
+    const inquiry = await getInquiry(inquiryId);
     if (inquiry) {
       const note = `Converted to booking ${res.booking.code}.`;
-      updateInquiry(inquiryId, { status: "won", notes: inquiry.notes ? `${inquiry.notes}\n${note}` : note });
+      await updateInquiry(inquiryId, { status: "won", notes: inquiry.notes ? `${inquiry.notes}\n${note}` : note });
     }
   }
   refreshBookings();
@@ -185,8 +185,8 @@ export async function updateInquiryAction(_prev: FormState, fd: FormData): Promi
   await requireAdmin();
   const parsed = inquiryUpdateSchema.safeParse({ id: str(fd, "id"), status: str(fd, "status"), notes: str(fd, "notes") });
   if (!parsed.success) return invalid(parsed.error, fd);
-  if (!getInquiry(parsed.data.id)) return refused("Inquiry not found.", fd);
-  updateInquiry(parsed.data.id, { status: parsed.data.status, notes: parsed.data.notes });
+  if (!await getInquiry(parsed.data.id)) return refused("Inquiry not found.", fd);
+  await updateInquiry(parsed.data.id, { status: parsed.data.status, notes: parsed.data.notes });
   revalidatePath("/admin", "layout");
   return { ok: true, message: "Saved." };
 }
@@ -218,17 +218,17 @@ export async function savePackageAction(_prev: FormState, fd: FormData): Promise
   if (!parsed.success) return invalid(parsed.error, fd);
   const rawId = str(fd, "id");
   const id = rawId ? Number(rawId) : null;
-  const clash = getPackageBySlug(parsed.data.slug);
+  const clash = await getPackageBySlug(parsed.data.slug);
   if (clash && clash.id !== id) {
     return { ok: false, errors: { slug: "Another package already uses this slug." }, values: echo(fd) };
   }
   if (id) {
-    if (!getPackage(id)) return refused("Package not found.", fd);
-    updatePackage(id, parsed.data);
+    if (!await getPackage(id)) return refused("Package not found.", fd);
+    await updatePackage(id, parsed.data);
     revalidatePath("/", "layout");
     return { ok: true, message: "Saved. Existing bookings keep the price they were quoted." };
   }
-  const newId = createPackage(parsed.data);
+  const newId = await createPackage(parsed.data);
   revalidatePath("/", "layout");
   redirect(`/admin/packages/${newId}?created=1`);
 }
@@ -238,8 +238,8 @@ export async function deletePackageAction(fd: FormData): Promise<void> {
   const parsed = idSchema.safeParse({ id: str(fd, "id") });
   if (!parsed.success) return;
   // Packages with bookings are kept (deactivate them instead).
-  if (countBookingsForPackage(parsed.data.id) > 0) return;
-  deletePackage(parsed.data.id);
+  if (await countBookingsForPackage(parsed.data.id) > 0) return;
+  await deletePackage(parsed.data.id);
   revalidatePath("/", "layout");
   redirect("/admin/packages");
 }
@@ -253,7 +253,7 @@ export async function createBlackoutAction(_prev: FormState, fd: FormData): Prom
     source: str(fd, "source"),
   });
   if (!parsed.success) return invalid(parsed.error, fd);
-  const res = createBlackout(parsed.data);
+  const res = await createBlackout(parsed.data);
   if (!res.ok) return refused(res.message, fd);
   revalidatePath("/", "layout");
   return { ok: true, message: "Blackout saved. Those dates are now closed on the website." };
@@ -263,7 +263,7 @@ export async function deleteBlackoutAction(fd: FormData): Promise<void> {
   await requireAdmin();
   const parsed = idSchema.safeParse({ id: str(fd, "id") });
   if (!parsed.success) return;
-  deleteBlackout(parsed.data.id);
+  await deleteBlackout(parsed.data.id);
   revalidatePath("/", "layout");
 }
 
@@ -283,10 +283,10 @@ export async function saveReviewAction(_prev: FormState, fd: FormData): Promise<
   const rawId = str(fd, "id");
   if (rawId) {
     const id = Number(rawId);
-    if (!listReviews().some((r) => r.id === id)) return refused("Review not found.", fd);
-    updateReview(id, parsed.data);
+    if (!(await listReviews()).some((r) => r.id === id)) return refused("Review not found.", fd);
+    await updateReview(id, parsed.data);
   } else {
-    insertReview(parsed.data);
+    await insertReview(parsed.data);
   }
   revalidatePath("/", "layout");
   return { ok: true, message: rawId ? "Review saved." : "Review added." };
@@ -296,9 +296,9 @@ export async function toggleReviewAction(fd: FormData): Promise<void> {
   await requireAdmin();
   const parsed = idSchema.safeParse({ id: str(fd, "id") });
   if (!parsed.success) return;
-  const review = listReviews().find((r) => r.id === parsed.data.id);
+  const review = (await listReviews()).find((r) => r.id === parsed.data.id);
   if (!review) return;
-  setReviewPublished(review.id, !review.published);
+  await setReviewPublished(review.id, !review.published);
   revalidatePath("/", "layout");
 }
 
@@ -306,7 +306,7 @@ export async function deleteReviewAction(fd: FormData): Promise<void> {
   await requireAdmin();
   const parsed = idSchema.safeParse({ id: str(fd, "id") });
   if (!parsed.success) return;
-  deleteReview(parsed.data.id);
+  await deleteReview(parsed.data.id);
   revalidatePath("/", "layout");
 }
 
@@ -320,7 +320,7 @@ export async function saveAboutAction(_prev: FormState, fd: FormData): Promise<F
     is_placeholder: fd.get("is_placeholder") === "on",
   });
   if (!parsed.success) return invalid(parsed.error, fd);
-  setContent("about", parsed.data);
+  await setContent("about", parsed.data);
   revalidatePath("/", "layout");
   return { ok: true, message: "About section saved." };
 }
@@ -333,7 +333,7 @@ export async function saveLocationAction(_prev: FormState, fd: FormData): Promis
     map_query: str(fd, "map_query"),
   });
   if (!parsed.success) return invalid(parsed.error, fd);
-  setContent("location", parsed.data);
+  await setContent("location", parsed.data);
   revalidatePath("/", "layout");
   return { ok: true, message: "Location notes saved." };
 }
@@ -345,7 +345,7 @@ export async function saveBadgesAction(_prev: FormState, fd: FormData): Promise<
     .map((s) => s.trim().slice(0, 60))
     .filter(Boolean)
     .slice(0, 8);
-  setContent("badges", badges);
+  await setContent("badges", badges);
   revalidatePath("/", "layout");
   return { ok: true, message: "Trust badges saved." };
 }
@@ -354,7 +354,7 @@ export async function saveHeroAction(_prev: FormState, fd: FormData): Promise<Fo
   await requireAdmin();
   const parsed = imagePathSchema.safeParse(str(fd, "hero_image"));
   if (!parsed.success) return { ok: false, errors: { hero_image: parsed.error.issues[0].message }, values: echo(fd) };
-  setContent("hero_image", parsed.data);
+  await setContent("hero_image", parsed.data);
   revalidatePath("/", "layout");
   return { ok: true, message: "Hero image saved." };
 }
@@ -381,7 +381,7 @@ export async function saveFaqsAction(_prev: FormState, fd: FormData): Promise<Fo
     if (!parsed.success) return refused(`Question ${r.i + 1}: fill in both the question and the answer.`, fd);
     out.push(parsed.data);
   }
-  setContent("faqs", out);
+  await setContent("faqs", out);
   revalidatePath("/", "layout");
   return { ok: true, message: "FAQs saved." };
 }
@@ -394,7 +394,7 @@ export async function saveStatsAction(_prev: FormState, fd: FormData): Promise<F
     if (!parsed.success) return refused(`Stat ${r.i + 1}: fill in both the number and the label.`, fd);
     out.push(parsed.data);
   }
-  setContent("stats", out);
+  await setContent("stats", out);
   revalidatePath("/", "layout");
   return { ok: true, message: "Stats saved." };
 }
@@ -407,7 +407,7 @@ export async function saveGalleryAction(_prev: FormState, fd: FormData): Promise
     if (!parsed.success) return refused(`Image ${r.i + 1}: ${parsed.error.issues[0].message}`, fd);
     out.push(parsed.data);
   }
-  setContent("gallery", out);
+  await setContent("gallery", out);
   revalidatePath("/", "layout");
   return { ok: true, message: "Gallery saved." };
 }
@@ -432,7 +432,7 @@ export async function saveSettingsAction(_prev: FormState, fd: FormData): Promis
     rates_are_placeholder: fd.get("rates_are_placeholder") === "on",
   });
   if (!parsed.success) return invalid(parsed.error, fd);
-  saveSettings(parsed.data);
+  await saveSettings(parsed.data);
   revalidatePath("/", "layout");
   return { ok: true, message: "Settings saved." };
 }

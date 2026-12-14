@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { one, query } from "@/lib/db";
 import type { Package, PackageInput, PackageKind } from "@/lib/types";
 
 type Row = Record<string, unknown>;
@@ -36,19 +36,19 @@ function toPackage(r: Row): Package {
   };
 }
 
-export function listPackages(opts: { activeOnly?: boolean } = {}): Package[] {
+export async function listPackages(opts: { activeOnly?: boolean } = {}): Promise<Package[]> {
   const where = opts.activeOnly ? "WHERE active = 1" : "";
-  const rows = getDb().prepare(`SELECT * FROM packages ${where} ORDER BY sort, id`).all() as Row[];
+  const rows = await query(`SELECT * FROM packages ${where} ORDER BY sort, id`);
   return rows.map(toPackage);
 }
 
-export function getPackage(id: number): Package | null {
-  const r = getDb().prepare("SELECT * FROM packages WHERE id = ?").get(id) as Row | undefined;
+export async function getPackage(id: number): Promise<Package | null> {
+  const r = await one("SELECT * FROM packages WHERE id = ?", [id]);
   return r ? toPackage(r) : null;
 }
 
-export function getPackageBySlug(slug: string): Package | null {
-  const r = getDb().prepare("SELECT * FROM packages WHERE slug = ?").get(slug) as Row | undefined;
+export async function getPackageBySlug(slug: string): Promise<Package | null> {
+  const r = await one("SELECT * FROM packages WHERE slug = ?", [slug]);
   return r ? toPackage(r) : null;
 }
 
@@ -66,25 +66,24 @@ function values(p: PackageInput) {
   ];
 }
 
-export function createPackage(p: PackageInput): number {
-  const res = getDb()
-    .prepare(`INSERT INTO packages (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map(() => "?").join(", ")})`)
-    .run(...values(p));
-  return Number(res.lastInsertRowid);
+export async function createPackage(p: PackageInput): Promise<number> {
+  const r = await one(
+    `INSERT INTO packages (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map(() => "?").join(", ")}) RETURNING id`,
+    values(p),
+  );
+  return Number(r!.id);
 }
 
-export function updatePackage(id: number, p: PackageInput): void {
-  getDb()
-    .prepare(`UPDATE packages SET ${COLUMNS.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
-    .run(...values(p), id);
+export async function updatePackage(id: number, p: PackageInput): Promise<void> {
+  await query(`UPDATE packages SET ${COLUMNS.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`, [...values(p), id]);
 }
 
-export function countBookingsForPackage(id: number): number {
-  const r = getDb().prepare("SELECT COUNT(*) AS n FROM bookings WHERE package_id = ?").get(id) as { n: number };
-  return Number(r.n);
+export async function countBookingsForPackage(id: number): Promise<number> {
+  const r = await one<{ n: number }>("SELECT COUNT(*)::int AS n FROM bookings WHERE package_id = ?", [id]);
+  return Number(r?.n ?? 0);
 }
 
 /** Only packages that no booking refers to can be removed; others are deactivated. */
-export function deletePackage(id: number): void {
-  getDb().prepare("DELETE FROM packages WHERE id = ?").run(id);
+export async function deletePackage(id: number): Promise<void> {
+  await query("DELETE FROM packages WHERE id = ?", [id]);
 }

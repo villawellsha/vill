@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { one, query } from "@/lib/db";
 import {
   BLOCKING_STATUSES,
   type Booking,
@@ -43,7 +43,7 @@ function toBooking(r: Row): BookingRow {
 
 const SELECT = `
   SELECT b.*, p.name AS package_name,
-         (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE booking_id = b.id) AS paid
+         (SELECT COALESCE(SUM(amount), 0)::int FROM payments WHERE booking_id = b.id) AS paid
   FROM bookings b LEFT JOIN packages p ON p.id = b.package_id`;
 
 const BLOCKING_SQL = BLOCKING_STATUSES.map((s) => `'${s}'`).join(", ");
@@ -57,7 +57,7 @@ export interface BookingFilter {
   search?: string;
 }
 
-export function listBookings(f: BookingFilter = {}): BookingRow[] {
+export async function listBookings(f: BookingFilter = {}): Promise<BookingRow[]> {
   const where: string[] = [];
   const args: string[] = [];
   if (f.status) {
@@ -77,74 +77,74 @@ export function listBookings(f: BookingFilter = {}): BookingRow[] {
     args.push(f.to);
   }
   if (f.search) {
-    where.push("(b.code LIKE ? OR b.guest_name LIKE ? OR b.mobile LIKE ?)");
+    where.push("(b.code ILIKE ? OR b.guest_name ILIKE ? OR b.mobile ILIKE ?)");
     const q = `%${f.search}%`;
     args.push(q, q, q);
   }
   const sql = `${SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY b.start_at, b.id`;
-  return (getDb().prepare(sql).all(...args) as Row[]).map(toBooking);
+  return (await query(sql, args)).map(toBooking);
 }
 
-export function getBooking(id: number): BookingRow | null {
-  const r = getDb().prepare(`${SELECT} WHERE b.id = ?`).get(id) as Row | undefined;
+export async function getBooking(id: number): Promise<BookingRow | null> {
+  const r = await one(`${SELECT} WHERE b.id = ?`, [id]);
   return r ? toBooking(r) : null;
 }
 
-export function getBookingByCode(code: string): BookingRow | null {
-  const r = getDb().prepare(`${SELECT} WHERE b.code = ?`).get(code) as Row | undefined;
+export async function getBookingByCode(code: string): Promise<BookingRow | null> {
+  const r = await one(`${SELECT} WHERE b.code = ?`, [code]);
   return r ? toBooking(r) : null;
 }
 
 /** Every booking that holds the venue (confirmed / ongoing / completed) and ends after `from`. */
-export function listBlockingBookings(opts: { from?: string; excludeId?: number } = {}): BookingRow[] {
-  const rows = getDb()
-    .prepare(`${SELECT} WHERE b.status IN (${BLOCKING_SQL}) AND b.end_at >= ? AND b.id != ? ORDER BY b.start_at`)
-    .all(opts.from ?? "0000", opts.excludeId ?? -1) as Row[];
+export async function listBlockingBookings(opts: { from?: string; excludeId?: number } = {}): Promise<BookingRow[]> {
+  const rows = await query(
+    `${SELECT} WHERE b.status IN (${BLOCKING_SQL}) AND b.end_at >= ? AND b.id != ? ORDER BY b.start_at`,
+    [opts.from ?? "0000", opts.excludeId ?? -1],
+  );
   return rows.map(toBooking);
 }
 
 /** Pending bookings whose window touches [startAt, endAt), other than `excludeId`. */
-export function listPendingTouching(startAt: string, endAt: string, excludeId: number): BookingRow[] {
-  const rows = getDb()
-    .prepare(`${SELECT} WHERE b.status = 'pending' AND b.start_at < ? AND b.end_at > ? AND b.id != ? ORDER BY b.created_at`)
-    .all(endAt, startAt, excludeId) as Row[];
+export async function listPendingTouching(startAt: string, endAt: string, excludeId: number): Promise<BookingRow[]> {
+  const rows = await query(
+    `${SELECT} WHERE b.status = 'pending' AND b.start_at < ? AND b.end_at > ? AND b.id != ? ORDER BY b.created_at`,
+    [endAt, startAt, excludeId],
+  );
   return rows.map(toBooking);
 }
 
 /** Next free booking code for a month prefix such as "VW-2612-". */
-export function nextBookingCode(prefix: string): string {
-  const r = getDb()
-    .prepare("SELECT MAX(code) AS code FROM bookings WHERE code LIKE ?")
-    .get(`${prefix}%`) as { code: string | null };
-  const last = r.code ? Number(r.code.slice(prefix.length)) : 0;
+export async function nextBookingCode(prefix: string): Promise<string> {
+  const r = await one<{ code: string | null }>("SELECT MAX(code) AS code FROM bookings WHERE code LIKE ?", [
+    `${prefix}%`,
+  ]);
+  const last = r?.code ? Number(r.code.slice(prefix.length)) : 0;
   return `${prefix}${String(last + 1).padStart(4, "0")}`;
 }
 
-export function insertBooking(b: Omit<Booking, "id">): number {
-  const res = getDb()
-    .prepare(
-      `INSERT INTO bookings (code, package_id, kind, occasion, guest_name, mobile, email, pax, requests,
+export async function insertBooking(b: Omit<Booking, "id">): Promise<number> {
+  const r = await one(
+    `INSERT INTO bookings (code, package_id, kind, occasion, guest_name, mobile, email, pax, requests,
          start_at, end_at, units, subtotal, extra_pax_total, total, price_override_note, deposit_due,
          status, status_reason, source, created_at, decided_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    [
       b.code, b.package_id, b.kind, b.occasion, b.guest_name, b.mobile, b.email, b.pax, b.requests,
       b.start_at, b.end_at, b.units, b.subtotal, b.extra_pax_total, b.total, b.price_override_note,
       b.deposit_due, b.status, b.status_reason, b.source, b.created_at, b.decided_at,
-    );
-  return Number(res.lastInsertRowid);
+    ],
+  );
+  return Number(r!.id);
 }
 
-export function setBookingStatus(
+export async function setBookingStatus(
   id: number,
   status: BookingStatus,
   reason: string | null,
   decidedAt: string | null,
-): void {
-  getDb()
-    .prepare(
-      "UPDATE bookings SET status = ?, status_reason = COALESCE(?, status_reason), decided_at = COALESCE(?, decided_at) WHERE id = ?",
-    )
-    .run(status, reason, decidedAt, id);
+): Promise<void> {
+  await query(
+    "UPDATE bookings SET status = ?, status_reason = COALESCE(?, status_reason), decided_at = COALESCE(?, decided_at) WHERE id = ?",
+    [status, reason, decidedAt, id],
+  );
 }

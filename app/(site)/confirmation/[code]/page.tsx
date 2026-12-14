@@ -21,9 +21,9 @@ const STATUS_COPY: Record<string, { title: string; lead: string }> = {
 export default async function ConfirmationPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   if (!/^VW-\d{4}-\d{4,}$/.test(code)) notFound();
-  const booking = getBookingByCode(code);
+  const booking = await getBookingByCode(code);
   if (!booking) notFound();
-  const settings = getSettings();
+  const settings = await getSettings();
   const copy = STATUS_COPY[booking.status];
   const firstName = booking.guest_name.trim().split(/\s+/)[0];
   const row = "flex items-baseline justify-between gap-4 py-3";

@@ -159,9 +159,9 @@ export function nextMonday(date: string): string {
   return d;
 }
 
-function seedContent(): void {
-  setContent("hero_image", "/images/hero-placeholder.svg");
-  setContent("about", {
+async function seedContent(): Promise<void> {
+  await setContent("hero_image", "/images/hero-placeholder.svg");
+  await setContent("about", {
     heading: "One venue. One booking at a time.",
     body:
       "Villa Wellsha is a private event place and Airbnb-style stay inside Villa Verde Subdivision, Novaliches. When you book, the whole place is yours: no other party is scheduled alongside you.\n\nPlaceholder: describe the spaces, the pool or garden, and what makes the villa special.",
@@ -173,7 +173,7 @@ function seedContent(): void {
     ],
     is_placeholder: true,
   });
-  setContent("faqs", [
+  await setContent("faqs", [
     {
       q: "How do I secure my date, and what if I cancel?",
       a: "Send a booking request online. We reply within 24 hours, and a deposit by GCash secures the date; the exact amount is shown before you submit. Your date is not held until the deposit is received. We will explain the cancellation terms for your booking before you pay.",
@@ -195,13 +195,13 @@ function seedContent(): void {
       a: "Yes, we are in a subdivision with neighbours, so events end at the time shown on your package and sound is kept at a considerate level. Ask us for the exact rules for your date.",
     },
   ]);
-  setContent("stats", [
+  await setContent("stats", [
     { value: "000", label: "events hosted (placeholder)", is_placeholder: true },
     { value: "0.0★", label: "average guest rating (placeholder)", is_placeholder: true },
     { value: "00", label: "repeat families (placeholder)", is_placeholder: true },
   ]);
-  setContent("badges", ["One booking at a time", "You deal directly with the host", "Pay the deposit by GCash"]);
-  setContent(
+  await setContent("badges", ["One booking at a time", "You deal directly with the host", "Pay the deposit by GCash"]);
+  await setContent(
     "gallery",
     Array.from({ length: 12 }, (_, i) => ({
       src: `/images/gallery-${String(i + 1).padStart(2, "0")}-placeholder.svg`,
@@ -209,7 +209,7 @@ function seedContent(): void {
       is_placeholder: true,
     })),
   );
-  setContent("location", {
+  await setContent("location", {
     directions:
       "We are inside Villa Verde Subdivision in Novaliches, Quezon City. Search “Villa Wellsha” or the address in Google Maps or Waze. Placeholder: add the nearest landmark and which gate to use.",
     parking: "Placeholder: say how many cars fit inside and where the rest should park.",
@@ -217,7 +217,7 @@ function seedContent(): void {
   });
 }
 
-function seedReviews(): void {
+async function seedReviews(): Promise<void> {
   const samples = [
     ["Placeholder Guest A", "birthday", "Placeholder review. Replace with a real guest's words about their birthday party."],
     ["Placeholder Guest B", "baptism", "Placeholder review. Replace with a real guest's words about their baptism reception."],
@@ -226,11 +226,11 @@ function seedReviews(): void {
     ["Placeholder Guest E", "stay", "Placeholder review. Replace with a real guest's words about their overnight stay."],
   ];
   for (const [guest_name, occasion, text] of samples) {
-    insertReview({ guest_name, occasion, text, rating: 5, published: true, is_placeholder: true });
+    await insertReview({ guest_name, occasion, text, rating: 5, published: true, is_placeholder: true });
   }
 }
 
-function seedInquiries(): void {
+async function seedInquiries(): Promise<void> {
   const now = nowManila();
   const today = todayManila();
   const rows = [
@@ -242,7 +242,7 @@ function seedInquiries(): void {
     { type: "consultation", name: "Demo: Grace Tan", mobile: "+639171110006", occasion: "reunion", preferred_date: addDays(today, 9), message: "Call me after 6pm please.", status: "lost", notes: "Chose a date we could not offer.", hoursAgo: 200 },
   ] as const;
   for (const r of rows) {
-    insertInquiry({
+    await insertInquiry({
       type: r.type,
       name: r.name,
       mobile: r.mobile,
@@ -259,12 +259,12 @@ function seedInquiries(): void {
   }
 }
 
-function seedBlackouts(): void {
+async function seedBlackouts(): Promise<void> {
   const w0 = nextMonday(todayManila());
   const w3 = addDays(w0, 21);
   const w4 = addDays(w0, 28);
-  insertBlackout({ start_at: `${w3}T14:00`, end_at: `${addDays(w3, 2)}T12:00`, reason: "Booked on Airbnb", source: "airbnb" });
-  insertBlackout({ start_at: `${addDays(w4, 1)}T08:00`, end_at: `${addDays(w4, 1)}T17:00`, reason: "Maintenance", source: "maintenance" });
+  await insertBlackout({ start_at: `${w3}T14:00`, end_at: `${addDays(w3, 2)}T12:00`, reason: "Booked on Airbnb", source: "airbnb" });
+  await insertBlackout({ start_at: `${addDays(w4, 1)}T08:00`, end_at: `${addDays(w4, 1)}T17:00`, reason: "Maintenance", source: "maintenance" });
 }
 
 interface SeedBooking {
@@ -288,7 +288,7 @@ interface SeedBooking {
  * 18 demo bookings relative to today. Blocking bookings never conflict with
  * each other or with the two blackouts. Week numbers count from next Monday.
  */
-function seedBookings(): void {
+async function seedBookings(): Promise<void> {
   const today = todayManila();
   const now = nowManila();
   const w = (week: number, dayFromMonday: number) => addDays(nextMonday(today), week * 7 + dayFromMonday);
@@ -318,8 +318,8 @@ function seedBookings(): void {
   ];
   const opts = { weekendDays: DEFAULT_SETTINGS.weekend_days, depositPercent: DEFAULT_SETTINGS.deposit_percent };
   const prefix = `VW-${now.slice(2, 4)}${now.slice(5, 7)}-`;
-  rows.forEach((r, i) => {
-    const pkg = getPackageBySlug(r.pkg)!;
+  for (const [i, r] of rows.entries()) {
+    const pkg = (await getPackageBySlug(r.pkg))!;
     const window = deriveWindow(
       pkg,
       pkg.kind === "stay" ? { checkIn: r.date, checkOut: addDays(r.date, r.nights ?? 1) } : { date: r.date },
@@ -327,7 +327,7 @@ function seedBookings(): void {
     const q = quote(pkg, r.date, window.units, r.pax, opts);
     const created = addHours(now, -r.createdHoursAgo);
     const decided = r.status === "pending" ? null : addHours(created, 6);
-    const id = insertBooking({
+    const id = await insertBooking({
       code: `${prefix}${String(i + 1).padStart(4, "0")}`,
       package_id: pkg.id,
       kind: pkg.kind,
@@ -352,20 +352,22 @@ function seedBookings(): void {
       decided_at: decided,
     });
     if (r.paid) {
-      insertPayment({ booking_id: id, kind: "deposit", amount: q.deposit_due, method: "gcash", ref: `DEMO-${1000 + i}`, received_at: addHours(created, 8) });
+      await insertPayment({ booking_id: id, kind: "deposit", amount: q.deposit_due, method: "gcash", ref: `DEMO-${1000 + i}`, received_at: addHours(created, 8) });
     }
     if (r.paid === "full") {
-      insertPayment({ booking_id: id, kind: "balance", amount: q.total - q.deposit_due, method: "cash", ref: null, received_at: addHours(created, 30) });
+      await insertPayment({ booking_id: id, kind: "balance", amount: q.total - q.deposit_due, method: "cash", ref: null, received_at: addHours(created, 30) });
     }
-  });
+  }
 }
 
-export function seedDatabase(): void {
-  saveSettings(DEFAULT_SETTINGS);
-  for (const p of SEED_PACKAGES) createPackage(p);
-  seedContent();
-  seedReviews();
-  seedInquiries();
-  seedBlackouts();
-  seedBookings();
+/** "base" = what a real site needs to open (settings, packages, content); "demo" adds sample activity. */
+export async function seedDatabase(mode: "demo" | "base" = "demo"): Promise<void> {
+  await saveSettings(DEFAULT_SETTINGS);
+  for (const p of SEED_PACKAGES) await createPackage(p);
+  await seedContent();
+  if (mode === "base") return;
+  await seedReviews();
+  await seedInquiries();
+  await seedBlackouts();
+  await seedBookings();
 }

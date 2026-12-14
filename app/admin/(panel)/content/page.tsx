@@ -76,14 +76,14 @@ function ReviewFields({ review }: { review?: Review }) {
 }
 
 export default async function ContentPage() {
-  const reviews = listReviews();
-  const stats = getContent("stats");
-  const badges = getContent("badges");
-  const about = getContent("about");
-  const faqs = getContent("faqs");
-  const gallery = getContent("gallery");
-  const location = getContent("location");
-  const hero = getContent("hero_image");
+  const reviews = await listReviews();
+  const stats = await getContent("stats");
+  const badges = await getContent("badges");
+  const about = await getContent("about");
+  const faqs = await getContent("faqs");
+  const gallery = await getContent("gallery");
+  const location = await getContent("location");
+  const hero = await getContent("hero_image");
 
   return (
     <>

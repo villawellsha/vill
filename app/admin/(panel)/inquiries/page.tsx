@@ -35,7 +35,7 @@ export default async function InquiriesPage({
   const one = (k: string) => (typeof sp[k] === "string" && sp[k] !== "" ? (sp[k] as string) : undefined);
   const f = inquiryFilterSchema.parse({ type: one("type"), status: one("status") });
   const filtered = Boolean(f.type || f.status);
-  const inquiries = listInquiries(f);
+  const inquiries = await listInquiries(f);
 
   return (
     <>

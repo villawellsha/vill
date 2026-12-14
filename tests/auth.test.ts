@@ -2,18 +2,18 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { SESSION_TTL_SECONDS, checkPassword, createSessionToken, verifySessionToken } from "@/lib/auth";
 import { normalizeMobile, mobileSchema, guestDetailsSchema } from "@/lib/validation";
 
-beforeAll(() => {
+beforeAll(async () => {
   process.env.ADMIN_PASSWORD = "correct horse";
   process.env.SESSION_SECRET = "test-secret";
 });
 
 describe("admin session", () => {
-  it("accepts only the right password", () => {
+  it("accepts only the right password", async () => {
     expect(checkPassword("correct horse")).toBe(true);
     expect(checkPassword("correct hors")).toBe(false);
     expect(checkPassword("")).toBe(false);
   });
-  it("verifies a fresh token and rejects tampered, expired or missing ones", () => {
+  it("verifies a fresh token and rejects tampered, expired or missing ones", async () => {
     const now = 1_800_000_000_000;
     const token = createSessionToken(now);
     expect(verifySessionToken(token, now)).toBe(true);
@@ -24,7 +24,7 @@ describe("admin session", () => {
     expect(verifySessionToken(undefined, now)).toBe(false);
     expect(verifySessionToken("garbage", now)).toBe(false);
   });
-  it("a token signed with another secret is rejected", () => {
+  it("a token signed with another secret is rejected", async () => {
     const token = createSessionToken();
     process.env.SESSION_SECRET = "other";
     expect(verifySessionToken(token)).toBe(false);
@@ -33,18 +33,18 @@ describe("admin session", () => {
 });
 
 describe("PH mobile numbers", () => {
-  it("09184232041 and +639184232041 both store as +639184232041", () => {
+  it("09184232041 and +639184232041 both store as +639184232041", async () => {
     expect(normalizeMobile("09184232041")).toBe("+639184232041");
     expect(normalizeMobile("+639184232041")).toBe("+639184232041");
     expect(mobileSchema.parse("0918 423 2041")).toBe("+639184232041");
   });
-  it("1234 and other shapes fail", () => {
+  it("1234 and other shapes fail", async () => {
     for (const bad of ["1234", "9184232041", "639184232041", "0918423204", "091842320411", "+6391842320", "08184232041", ""]) {
       expect(normalizeMobile(bad)).toBeNull();
       expect(mobileSchema.safeParse(bad).success).toBe(false);
     }
   });
-  it("guest details: email is optional, occasion must be known", () => {
+  it("guest details: email is optional, occasion must be known", async () => {
     const ok = guestDetailsSchema.safeParse({ guest_name: "Ana", mobile: "09184232041", email: "", occasion: "birthday" });
     expect(ok.success && ok.data).toMatchObject({ mobile: "+639184232041", email: null, requests: "" });
     expect(guestDetailsSchema.safeParse({ guest_name: "Ana", mobile: "09184232041", email: "nope", occasion: "birthday" }).success).toBe(false);

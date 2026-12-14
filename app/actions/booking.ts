@@ -25,11 +25,11 @@ export async function submitBooking(payload: unknown): Promise<BookingState> {
   const { selection, details } = parsed.data;
 
   const ip = await clientIp();
-  if (isLimited("booking", ip, MAX_PER_HOUR, 3600_000)) {
+  if (await isLimited("booking", ip, MAX_PER_HOUR, 3600_000)) {
     return { message: "You have sent several booking requests in the last hour. Please call or message us on Facebook to continue." };
   }
 
-  const result = createPublicBooking({
+  const result = await createPublicBooking({
     packageSlug: selection.pkg,
     sel: selection.kind === "stay" ? { checkIn: selection.check_in, checkOut: selection.check_out } : { date: selection.date },
     pax: selection.pax,
@@ -37,7 +37,7 @@ export async function submitBooking(payload: unknown): Promise<BookingState> {
   });
   if (!result.ok) return { message: result.message, unavailable: true };
 
-  hit("booking", ip);
+  await hit("booking", ip);
   await notifyBooking(result.booking);
   redirect(`/confirmation/${result.booking.code}`);
 }

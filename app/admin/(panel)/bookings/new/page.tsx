@@ -15,11 +15,11 @@ export default async function NewBookingPage({
 }) {
   const sp = await searchParams;
   const one = (k: string, max = 200) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string).slice(0, max) : undefined);
-  const packages = listPackages();
+  const packages = await listPackages();
   const date = one("date");
   const occasion = one("occasion");
   const inquiryId = Number(one("inquiry"));
-  const inquiry = Number.isInteger(inquiryId) && inquiryId > 0 ? getInquiry(inquiryId) : null;
+  const inquiry = Number.isInteger(inquiryId) && inquiryId > 0 ? await getInquiry(inquiryId) : null;
   const prefill: Prefill = {
     date: date && isValidDate(date) ? date : undefined,
     name: one("name", 80),

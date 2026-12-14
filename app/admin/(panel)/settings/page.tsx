@@ -19,7 +19,7 @@ function Group({ title, description, children }: { title: string; description?: 
 }
 
 export default async function SettingsPage() {
-  const s = getSettings();
+  const s = await getSettings();
   const gcashUnset = /set me|X{2,}/i.test(s.gcash_number);
   return (
     <>
