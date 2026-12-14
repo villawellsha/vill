@@ -3,10 +3,11 @@ import postgres from "postgres";
 import type { Db } from "./db-core";
 import type { OpenDb } from "./db-pglite";
 
-type Runner = { unsafe: (text: string, params?: never[]) => Promise<unknown[] & { count: number | null }> };
+type Rows = unknown[] & { count: number | null };
+type Runner = { unsafe: (text: string, params?: never[]) => Promise<Rows> };
+type Begin = <T>(fn: (db: Db) => Promise<T>) => Promise<T>;
 
-function wrap(q: Runner, begin: (<T>(fn: (db: Db) => Promise<T>) => Promise<T>) | null): Db {
-  const exec = (sql: string, params: unknown[]) => q.unsafe(sql, params as never[]);
+function wrap(exec: (sql: string, params: unknown[]) => Promise<Rows>, begin: Begin | null): Db {
   const db: Db = {
     async all<T>(sql: string, params: unknown[] = []) {
       return [...(await exec(sql, params))] as T[];
@@ -24,10 +25,11 @@ function wrap(q: Runner, begin: (<T>(fn: (db: Db) => Promise<T>) => Promise<T>) 
   return db;
 }
 
+/** `schema` must already be a checked identifier (see schemaName()). */
 export function openPostgres(url: string, schema: string): OpenDb {
   const sql = postgres(url, {
     // The pooler keeps no session: no prepared statements, and the
-    // search_path travels with every connection instead of a SET.
+    // search_path travels with every connection instead of a session SET.
     prepare: false,
     max: 3,
     idle_timeout: 20,
@@ -35,6 +37,32 @@ export function openPostgres(url: string, schema: string): OpenDb {
     connection: { search_path: schema },
     onnotice: () => {},
   });
-  const db = wrap(sql as unknown as Runner, (fn) => sql.begin((tx) => fn(wrap(tx as unknown as Runner, null))) as Promise<never>);
-  return { db, close: () => sql.end({ timeout: 5 }) };
+  const direct = (q: Runner) => (text: string, params: unknown[]) => q.unsafe(text, params as never[]);
+
+  // Belt and braces: some poolers drop connection parameters. Check once that
+  // the search_path really arrived; if it did not, every statement runs in a
+  // transaction that sets it locally, so the public schema is never touched.
+  let honoured: Promise<boolean> | undefined;
+  const searchPathHonoured = () =>
+    (honoured ??= sql.unsafe("show search_path").then(
+      (rows) => String((rows[0] as { search_path?: string } | undefined)?.search_path ?? "").split(",")[0].trim().replace(/"/g, "") === schema,
+    ));
+
+  const begin: Begin = async (fn) => {
+    const pinned = !(await searchPathHonoured());
+    return sql.begin(async (tx) => {
+      const runner = tx as unknown as Runner;
+      if (pinned) await runner.unsafe(`set local search_path to ${schema}`);
+      return fn(wrap(direct(runner), null));
+    }) as Promise<never>;
+  };
+  const exec = async (text: string, params: unknown[]): Promise<Rows> => {
+    if (await searchPathHonoured()) return direct(sql as unknown as Runner)(text, params);
+    return sql.begin(async (tx) => {
+      const runner = tx as unknown as Runner;
+      await runner.unsafe(`set local search_path to ${schema}`);
+      return runner.unsafe(text, params as never[]);
+    }) as Promise<Rows>;
+  };
+  return { db: wrap(exec, begin), close: () => sql.end({ timeout: 5 }) };
 }
