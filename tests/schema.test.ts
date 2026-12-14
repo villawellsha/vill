@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openDatabase, run } from "@/lib/db-core";
+import { fixture } from "./helpers";
 import { formatCentavos, formatQty, parseCost, parseQty, parseSignedQty, qtyPlain, valueCentavos, withUnit } from "@/lib/qty";
 
 describe("quantities are whole thousandths", () => {
@@ -35,10 +35,11 @@ describe("quantities are whole thousandths", () => {
 });
 
 describe("schema", () => {
-  it("refuses a negative cached quantity", () => {
-    const db = openDatabase(":memory:");
-    run(db, "INSERT INTO categories (name) VALUES ('A')");
-    run(db, "INSERT INTO units (name) VALUES ('pc')");
-    expect(() => run(db, "INSERT INTO items (sku, name, category_id, unit_id, kind, qty, created_at) VALUES ('X', 'X', 1, 1, 'consumable', -1, 'now')")).toThrow();
+  it("refuses a negative cached quantity, and keeps to its own schema", async () => {
+    const f = await fixture();
+    const id = await f.addItem();
+    await expect(f.db.run("update items set qty = -1 where id = $1", [id])).rejects.toThrow();
+    const tables = await f.db.all<{ table_schema: string }>("select table_schema from information_schema.tables where table_name in ('items', 'movements')");
+    expect(tables.map((t) => t.table_schema)).toEqual(["stock", "stock"]);
   });
 });

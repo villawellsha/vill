@@ -1,104 +1,118 @@
-// Quantities are INTEGER thousandths. Costs are REAL pesos rounded to 4 decimals.
-// Timestamps are ISO 8601 UTC text.
+// Postgres. Quantities are integer thousandths. Costs are double precision
+// pesos rounded to 4 decimals. Timestamps are ISO 8601 UTC text, as the spec
+// defines them, so they sort and compare as text.
+// Everything is created inside the app's own schema (see lib/db-core.ts).
 export const SCHEMA = `
-CREATE TABLE IF NOT EXISTS categories (
-  id   INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE
+create table if not exists app_meta (
+  key   text primary key,
+  value text not null
 );
-CREATE TABLE IF NOT EXISTS units (
-  id   INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE
+create table if not exists categories (
+  id   integer generated always as identity primary key,
+  name text not null
 );
-CREATE TABLE IF NOT EXISTS suppliers (
-  id      INTEGER PRIMARY KEY,
-  name    TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  contact TEXT NOT NULL DEFAULT '',
-  active  INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+create unique index if not exists categories_name on categories (lower(name));
+create table if not exists units (
+  id   integer generated always as identity primary key,
+  name text not null
 );
-CREATE TABLE IF NOT EXISTS items (
-  id           INTEGER PRIMARY KEY,
-  sku          TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  name         TEXT NOT NULL,
-  category_id  INTEGER NOT NULL REFERENCES categories(id),
-  unit_id      INTEGER NOT NULL REFERENCES units(id),
-  kind         TEXT NOT NULL CHECK (kind IN ('consumable', 'reusable')),
-  qty          INTEGER NOT NULL DEFAULT 0 CHECK (qty >= 0),
-  avg_cost     REAL NOT NULL DEFAULT 0 CHECK (avg_cost >= 0),
-  min_on_hand  INTEGER NOT NULL DEFAULT 0 CHECK (min_on_hand >= 0),
-  storage_note TEXT,
-  active       INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
-  created_at   TEXT NOT NULL
+create unique index if not exists units_name on units (lower(name));
+create table if not exists suppliers (
+  id      integer generated always as identity primary key,
+  name    text not null,
+  contact text not null default '',
+  active  boolean not null default true
 );
-CREATE TABLE IF NOT EXISTS movements (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  item_id      INTEGER NOT NULL REFERENCES items(id),
-  type         TEXT NOT NULL CHECK (type IN ('receive', 'use', 'adjust')),
-  qty_delta    INTEGER NOT NULL,
-  unit_cost    REAL,
-  doc_no       TEXT NOT NULL,
-  ref_no       TEXT,
-  supplier_id  INTEGER REFERENCES suppliers(id),
-  purpose      TEXT CHECK (purpose IS NULL OR purpose IN ('guest_rooms', 'event', 'pool', 'kitchen', 'cleaning', 'other')),
-  purpose_text TEXT,
-  reason       TEXT,
-  note         TEXT,
-  actor        TEXT NOT NULL CHECK (actor IN ('owner', 'staff')),
-  actor_name   TEXT NOT NULL,
-  created_at   TEXT NOT NULL
+create unique index if not exists suppliers_name on suppliers (lower(name));
+create table if not exists items (
+  id           integer generated always as identity primary key,
+  sku          text not null,
+  name         text not null,
+  category_id  integer not null references categories(id),
+  unit_id      integer not null references units(id),
+  kind         text not null check (kind in ('consumable', 'reusable')),
+  qty          integer not null default 0 check (qty >= 0),
+  avg_cost     double precision not null default 0 check (avg_cost >= 0),
+  min_on_hand  integer not null default 0 check (min_on_hand >= 0),
+  storage_note text,
+  active       boolean not null default true,
+  created_at   text not null
 );
-CREATE TABLE IF NOT EXISTS count_sessions (
-  id          INTEGER PRIMARY KEY,
-  doc_no      TEXT NOT NULL UNIQUE,
-  scope       TEXT NOT NULL CHECK (scope IN ('all', 'category')),
-  category_id INTEGER REFERENCES categories(id),
-  status      TEXT NOT NULL CHECK (status IN ('open', 'posted', 'discarded')),
-  started_at  TEXT NOT NULL,
-  started_by  TEXT NOT NULL,
-  posted_at   TEXT,
-  posted_by   TEXT
+create unique index if not exists items_sku on items (upper(sku));
+create table if not exists movements (
+  id           integer generated always as identity primary key,
+  item_id      integer not null references items(id),
+  type         text not null check (type in ('receive', 'use', 'adjust')),
+  qty_delta    integer not null,
+  unit_cost    double precision,
+  doc_no       text not null,
+  ref_no       text,
+  supplier_id  integer references suppliers(id),
+  purpose      text check (purpose is null or purpose in ('guest_rooms', 'event', 'pool', 'kitchen', 'cleaning', 'other')),
+  purpose_text text,
+  reason       text,
+  note         text,
+  actor        text not null check (actor in ('owner', 'staff')),
+  actor_name   text not null,
+  created_at   text not null
 );
-CREATE TABLE IF NOT EXISTS count_lines (
-  id         INTEGER PRIMARY KEY,
-  session_id INTEGER NOT NULL REFERENCES count_sessions(id),
-  item_id    INTEGER NOT NULL REFERENCES items(id),
-  expected   INTEGER NOT NULL,
-  actual     INTEGER CHECK (actual IS NULL OR actual >= 0),
-  variance   INTEGER,
-  UNIQUE (session_id, item_id)
+create table if not exists count_sessions (
+  id          integer generated always as identity primary key,
+  doc_no      text not null unique,
+  scope       text not null check (scope in ('all', 'category')),
+  category_id integer references categories(id),
+  status      text not null check (status in ('open', 'posted', 'discarded')),
+  started_at  text not null,
+  started_by  text not null,
+  posted_at   text,
+  posted_by   text
 );
-CREATE TABLE IF NOT EXISTS doc_counters (
-  prefix  TEXT NOT NULL,
-  period  TEXT NOT NULL,
-  last_no INTEGER NOT NULL,
-  PRIMARY KEY (prefix, period)
+create table if not exists count_lines (
+  id         integer generated always as identity primary key,
+  session_id integer not null references count_sessions(id),
+  item_id    integer not null references items(id),
+  expected   integer not null,
+  actual     integer check (actual is null or actual >= 0),
+  variance   integer,
+  unique (session_id, item_id)
 );
-CREATE TABLE IF NOT EXISTS posted_keys (
-  form_key   TEXT PRIMARY KEY,
-  doc_no     TEXT NOT NULL,
-  created_at TEXT NOT NULL
+create table if not exists doc_counters (
+  prefix  text not null,
+  period  text not null,
+  last_no integer not null,
+  primary key (prefix, period)
 );
--- Not in the spec's model: one flag that says the placeholder seed is loaded,
--- so the app can label the sample data as sample data.
-CREATE TABLE IF NOT EXISTS app_meta (
-  key   TEXT PRIMARY KEY,
-  value TEXT NOT NULL
+create table if not exists posted_keys (
+  form_key   text primary key,
+  doc_no     text not null,
+  created_at text not null
+);
+-- Login lockout lives in the database because a serverless host runs several
+-- short-lived copies of the app. Times are epoch milliseconds.
+create table if not exists login_attempts (
+  ip           text primary key,
+  failures     integer not null default 0,
+  locked_until bigint not null default 0
 );
 
-CREATE INDEX IF NOT EXISTS movements_item_id ON movements (item_id, id);
-CREATE INDEX IF NOT EXISTS movements_created ON movements (created_at);
-CREATE INDEX IF NOT EXISTS movements_type_created ON movements (type, created_at);
-CREATE INDEX IF NOT EXISTS movements_doc ON movements (doc_no);
-CREATE INDEX IF NOT EXISTS items_category ON items (category_id);
+create index if not exists movements_item_id on movements (item_id, id);
+create index if not exists movements_created on movements (created_at);
+create index if not exists movements_type_created on movements (type, created_at);
+create index if not exists movements_doc on movements (doc_no);
+create index if not exists items_category on items (category_id);
 -- Only one count session can be open at a time.
-CREATE UNIQUE INDEX IF NOT EXISTS count_one_open ON count_sessions (status) WHERE status = 'open';
+create unique index if not exists count_one_open on count_sessions (status) where status = 'open';
 
 -- Movements are immutable: the ledger can only grow.
-CREATE TRIGGER IF NOT EXISTS movements_no_update BEFORE UPDATE ON movements
-BEGIN
-  SELECT RAISE(ABORT, 'Movements are immutable and cannot be changed.');
-END;
-CREATE TRIGGER IF NOT EXISTS movements_no_delete BEFORE DELETE ON movements
-BEGIN
-  SELECT RAISE(ABORT, 'Movements are immutable and cannot be deleted.');
-END;
+create or replace function movements_immutable() returns trigger language plpgsql as $fn$
+begin
+  raise exception 'Movements are immutable and cannot be changed or deleted.';
+end
+$fn$;
+drop trigger if exists movements_no_change on movements;
+create trigger movements_no_change before update or delete on movements
+  for each row execute function movements_immutable();
+drop trigger if exists movements_no_truncate on movements;
+create trigger movements_no_truncate before truncate on movements
+  for each statement execute function movements_immutable();
 `;
