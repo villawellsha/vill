@@ -2,7 +2,6 @@ import { statusGrid } from "./attendance";
 import { toCsv, type CsvCell } from "./csv";
 import { all, type Db } from "./db-core";
 import { eachDate, monthRange } from "./dates";
-import { salaryOn } from "./employees";
 
 export const NUMERIC_COLUMNS = [
   "working_days",
@@ -57,9 +56,9 @@ export type ReportRow = {
  * yesterday. For every row: present + absent + paid leave + unpaid leave =
  * working days.
  */
-export function monthlyReport(db: Db, month: string, today: string): ReportRow[] {
+export async function monthlyReport(db: Db, month: string, today: string): Promise<ReportRow[]> {
   const { from, to } = monthRange(month);
-  const employees = all<{
+  const employees = await all<{
     id: number;
     employee_no: string;
     last_name: string;
@@ -72,14 +71,24 @@ export function monthlyReport(db: Db, month: string, today: string): ReportRow[]
     db,
     `SELECT e.id, e.employee_no, e.last_name, e.first_name, d.name AS department, p.title AS position, e.employment_status, e.base_monthly_salary
      FROM employees e JOIN departments d ON d.id = e.department_id JOIN positions p ON p.id = e.position_id
-     WHERE e.date_hired <= ? AND (e.date_separated IS NULL OR e.date_separated >= ?)`,
+     WHERE e.date_hired <= $1 AND (e.date_separated IS NULL OR e.date_separated >= $2)`,
     to,
     from,
   );
-  const grid = statusGrid(db, { from, to, today, employeeIds: employees.map((e) => e.id) });
+  // The salary in effect on the last day of the month, for everyone in one query (newest entry first).
+  const salaryAt = new Map<number, number>();
+  for (const s of await all<{ employee_id: number; monthly_salary: number }>(
+    db,
+    "SELECT employee_id, monthly_salary FROM salary_history WHERE effective_date <= $1 ORDER BY employee_id, effective_date DESC, id DESC",
+    to,
+  )) {
+    if (!salaryAt.has(s.employee_id)) salaryAt.set(s.employee_id, s.monthly_salary);
+  }
+  const grid = await statusGrid(db, { from, to, today, employeeIds: employees.map((e) => e.id) });
   const dates = eachDate(from, to).filter((d) => d < today);
 
-  const rows = employees.map((e) => {
+  const rows: ReportRow[] = [];
+  for (const e of employees) {
     const row: ReportRow = {
       employee_id: e.id,
       employee_no: e.employee_no,
@@ -88,7 +97,7 @@ export function monthlyReport(db: Db, month: string, today: string): ReportRow[]
       department: e.department,
       position: e.position,
       employment_status: e.employment_status,
-      base_monthly_salary: salaryOn(db, e.id, to) ?? e.base_monthly_salary,
+      base_monthly_salary: salaryAt.get(e.id) ?? e.base_monthly_salary,
       working_days: 0,
       days_present: 0,
       days_absent: 0,
@@ -128,8 +137,8 @@ export function monthlyReport(db: Db, month: string, today: string): ReportRow[]
         row.days_absent++;
       }
     }
-    return row;
-  });
+    rows.push(row);
+  }
 
   return rows.sort((a, b) => a.department.localeCompare(b.department) || a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name));
 }

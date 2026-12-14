@@ -12,7 +12,7 @@ export const metadata = { title: "Log in" };
 export default async function LoginPage() {
   if (await isLoggedIn()) redirect("/dashboard");
   const config = authConfig();
-  const company = getSetting(getDb(), "company_name", "Your Company");
+  const company = await getSetting(await getDb(), "company_name", "Your Company");
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
       <div className="w-full max-w-sm">

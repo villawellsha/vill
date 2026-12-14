@@ -100,13 +100,17 @@ function ScheduleFields({ prefix, schedule }: { prefix: string; schedule?: { nam
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const db = getDb();
+  const db = await getDb();
   const today = manilaToday();
   const year = Number(sp.year) || Number(today.slice(0, 4));
-  const schedules = schedulesWithUse(db);
-  const leaveTypes = leaveTypesWithUse(db);
-  const holidays = listHolidays(db, year);
-  const log = recentAudit(db);
+  const companyName = await getSetting(db, "company_name");
+  const grace = await graceMins(db);
+  const departments = await listDepartments(db);
+  const positions = await listPositions(db);
+  const schedules = await schedulesWithUse(db);
+  const leaveTypes = await leaveTypesWithUse(db);
+  const holidays = await listHolidays(db, year);
+  const log = await recentAudit(db);
 
   return (
     <>
@@ -119,10 +123,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <CardContent>
             <ActionForm action={saveGeneralAction} className="grid gap-4 sm:grid-cols-[1fr_14rem_auto] sm:items-start">
               <Field label="Company name" htmlFor="company_name">
-                <Input id="company_name" name="company_name" defaultValue={getSetting(db, "company_name")} required maxLength={100} />
+                <Input id="company_name" name="company_name" defaultValue={companyName} required maxLength={100} />
               </Field>
               <Field label="Lateness grace period (minutes)" htmlFor="late_grace_mins" hint="Arriving this many minutes late or less counts as on time.">
-                <Input id="late_grace_mins" name="late_grace_mins" type="number" min={0} max={120} step={1} defaultValue={graceMins(db)} required className="tabular" />
+                <Input id="late_grace_mins" name="late_grace_mins" type="number" min={0} max={120} step={1} defaultValue={grace} required className="tabular" />
               </Field>
               <div className="sm:pt-6">
                 <SubmitButton>Save</SubmitButton>
@@ -132,8 +136,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </Card>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <NamedList kind="department" title="Departments" rows={listDepartments(db)} />
-          <NamedList kind="position" title="Positions" rows={listPositions(db)} />
+          <NamedList kind="department" title="Departments" rows={departments} />
+          <NamedList kind="position" title="Positions" rows={positions} />
         </div>
 
         <Card id="schedules">

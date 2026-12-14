@@ -1,7 +1,7 @@
 import "server-only";
 import { ZodError } from "zod";
 import { requireSession } from "./auth";
-import { RuleError } from "./db-core";
+import { DbError, RuleError } from "./db-core";
 import type { ActionResult } from "./utils";
 
 /**
@@ -18,7 +18,8 @@ export async function guarded(fn: () => ActionResult | Promise<ActionResult>): P
     if (error instanceof ZodError) return { ok: false, message: error.issues.map((i) => i.message).join(" ") };
     // Redirects and not-found are control flow in Next.js: let them through.
     if (error && typeof error === "object" && "digest" in error) throw error;
-    console.error(`Server action failed: ${error instanceof Error ? error.name : "unknown error"}`);
+    // A DbError message is only an error code; nothing else is safe to print.
+    console.error(`Server action failed: ${error instanceof DbError ? error.message : error instanceof Error ? error.name : "unknown error"}`);
     return { ok: false, message: "Something went wrong on the server. Nothing was changed; please try again." };
   }
 }

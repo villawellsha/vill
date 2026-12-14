@@ -1,55 +1,74 @@
-import type { DatabaseSync, SQLInputValue } from "node:sqlite";
-import { BASE_SETTINGS, SCHEMA } from "./schema";
-
-export type Db = DatabaseSync;
-
-/** Opens a database file (or ":memory:") and makes sure the schema exists. */
-export function openDatabase(file: string): Db {
-  // Loaded through process.getBuiltinModule so bundlers leave it alone.
-  const sqlite = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
-  const db = new sqlite.DatabaseSync(file);
-  if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  db.exec(SCHEMA);
-  db.exec(BASE_SETTINGS);
-  return db;
+/**
+ * The whole data layer goes through this small async interface. Production
+ * talks to Postgres (postgres.js); tests and local development use PGlite.
+ * Both are opened in `db-open.ts`. SQL is Postgres SQL with $1, $2 placeholders.
+ */
+export interface Db {
+  all<T>(sql: string, params?: unknown[]): Promise<T[]>;
+  get<T>(sql: string, params?: unknown[]): Promise<T | undefined>;
+  run(sql: string, params?: unknown[]): Promise<{ rowCount: number }>;
+  /** BEGIN ... COMMIT, ROLLBACK on throw. A nested call reuses the outer transaction. */
+  tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
 }
 
-type Params = SQLInputValue[];
-
-export function all<T>(db: Db, sql: string, ...params: Params): T[] {
-  return db.prepare(sql).all(...params) as T[];
+export function all<T>(db: Db, sql: string, ...params: unknown[]): Promise<T[]> {
+  return db.all<T>(sql, params);
 }
 
-export function get<T>(db: Db, sql: string, ...params: Params): T | undefined {
-  return db.prepare(sql).get(...params) as T | undefined;
+export function get<T>(db: Db, sql: string, ...params: unknown[]): Promise<T | undefined> {
+  return db.get<T>(sql, params);
 }
 
-export function run(db: Db, sql: string, ...params: Params): { id: number; changes: number } {
-  const result = db.prepare(sql).run(...params);
-  return { id: Number(result.lastInsertRowid), changes: Number(result.changes) };
+export async function run(db: Db, sql: string, ...params: unknown[]): Promise<{ changes: number }> {
+  return { changes: (await db.run(sql, params)).rowCount };
 }
 
-/** Runs `fn` in one transaction; everything is rolled back if it throws. */
-export function transaction<T>(db: Db, fn: () => T): T {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const result = fn();
-    db.exec("COMMIT");
-    return result;
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+/** Runs an INSERT that ends in `RETURNING id` and gives back the new id. */
+export async function insert(db: Db, sql: string, ...params: unknown[]): Promise<number> {
+  const row = await db.get<{ id: number }>(sql, params);
+  if (!row) throw new Error("Insert returned no id");
+  return Number(row.id);
+}
+
+/** One fixed number for this app: every writer takes this lock first, so writers take turns. */
+export const WRITE_LOCK = 47120031;
+
+const locked = new WeakSet<Db>();
+
+/**
+ * Runs `fn` in one write transaction; everything is rolled back if it throws.
+ * The first statement takes the app's advisory lock, which is released at
+ * COMMIT or ROLLBACK. Use the `db` handed to `fn` for every statement inside.
+ */
+export function transaction<T>(db: Db, fn: (db: Db) => Promise<T>): Promise<T> {
+  if (locked.has(db)) return fn(db);
+  return db.tx(async (tx) => {
+    if (!locked.has(tx)) {
+      await tx.run(`SELECT pg_advisory_xact_lock(${WRITE_LOCK})`);
+      locked.add(tx);
+    }
+    return fn(tx);
+  });
 }
 
 /** A problem the person using the app can fix; its message is shown to them. */
 export class RuleError extends Error {}
 
-export function audit(db: Db, action: string, entity: string, entityId: number | string | null, summary: string) {
-  run(
+/**
+ * A database failure with the details removed: driver messages can quote the
+ * values of a row (salaries, ID numbers), so only the error code is kept.
+ */
+export class DbError extends Error {
+  constructor(public readonly code: string) {
+    super(`Database error (${code})`);
+    this.name = "DbError";
+  }
+}
+
+export async function audit(db: Db, action: string, entity: string, entityId: number | string | null, summary: string): Promise<void> {
+  await run(
     db,
-    "INSERT INTO audit_log (at, action, entity, entity_id, summary) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO audit_log (at, action, entity, entity_id, summary) VALUES ($1, $2, $3, $4, $5)",
     new Date().toISOString(),
     action,
     entity,
@@ -58,19 +77,19 @@ export function audit(db: Db, action: string, entity: string, entityId: number |
   );
 }
 
-export function getSetting(db: Db, key: string, fallback = ""): string {
-  return get<{ value: string }>(db, "SELECT value FROM settings WHERE key = ?", key)?.value ?? fallback;
+export async function getSetting(db: Db, key: string, fallback = ""): Promise<string> {
+  return (await get<{ value: string }>(db, "SELECT value FROM settings WHERE key = $1", key))?.value ?? fallback;
 }
 
-export function setSetting(db: Db, key: string, value: string) {
-  run(db, "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
+export async function setSetting(db: Db, key: string, value: string): Promise<void> {
+  await run(db, "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value);
 }
 
-export const graceMins = (db: Db) => Number(getSetting(db, "late_grace_mins", "0")) || 0;
+export const graceMins = async (db: Db) => Number(await getSetting(db, "late_grace_mins", "0")) || 0;
 
-export function holidaySet(db: Db, from?: string, to?: string): Set<string> {
+export async function holidaySet(db: Db, from?: string, to?: string): Promise<Set<string>> {
   const rows = from && to
-    ? all<{ date: string }>(db, "SELECT date FROM holidays WHERE date BETWEEN ? AND ?", from, to)
-    : all<{ date: string }>(db, "SELECT date FROM holidays");
+    ? await all<{ date: string }>(db, "SELECT date FROM holidays WHERE date BETWEEN $1 AND $2", from, to)
+    : await all<{ date: string }>(db, "SELECT date FROM holidays");
   return new Set(rows.map((r) => r.date));
 }

@@ -9,7 +9,7 @@ import { addMonths, dayOfWeek, eachDate, formatMonth, isMonth, manilaToday, mont
 import { getDb } from "@/lib/db";
 import { listEmployees } from "@/lib/employees";
 import { fullName } from "@/lib/format";
-import { balancesForEmployee, listLeaveTypes, listRequests, type LeaveStatus } from "@/lib/leave";
+import { balancesForAll, listLeaveTypes, listRequests, type LeaveStatus } from "@/lib/leave";
 import { cn } from "@/lib/utils";
 import { FileLeaveForm } from "./file-form";
 
@@ -55,11 +55,11 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   );
 }
 
-function RequestsView({ status, today }: { status?: LeaveStatus; today: string }) {
-  const db = getDb();
-  const requests = listRequests(db, { status });
-  const employees = listEmployees(db).map((e) => ({ id: e.id, label: `${fullName(e)} (${e.employee_no})` }));
-  const types = listLeaveTypes(db, true).map((t) => ({ id: t.id, label: `${t.name}${t.paid ? "" : " (unpaid)"}` }));
+async function RequestsView({ status, today }: { status?: LeaveStatus; today: string }) {
+  const db = await getDb();
+  const requests = await listRequests(db, { status });
+  const employees = (await listEmployees(db)).map((e) => ({ id: e.id, label: `${fullName(e)} (${e.employee_no})` }));
+  const types = (await listLeaveTypes(db, true)).map((t) => ({ id: t.id, label: `${t.name}${t.paid ? "" : " (unpaid)"}` }));
   const canFile = employees.length > 0 && types.length > 0;
 
   return (
@@ -116,10 +116,11 @@ function RequestsView({ status, today }: { status?: LeaveStatus; today: string }
   );
 }
 
-function BalancesView({ year }: { year: number }) {
-  const db = getDb();
-  const types = listLeaveTypes(db).filter((t) => t.active);
-  const employees = listEmployees(db);
+async function BalancesView({ year }: { year: number }) {
+  const db = await getDb();
+  const types = (await listLeaveTypes(db)).filter((t) => t.active);
+  const employees = await listEmployees(db);
+  const allBalances = await balancesForAll(db, year, types);
   return (
     <Card>
       <CardHeader>
@@ -160,7 +161,7 @@ function BalancesView({ year }: { year: number }) {
           </thead>
           <tbody>
             {employees.map((e) => {
-              const balances = balancesForEmployee(db, e.id, year, types);
+              const balances = allBalances.get(e.id) ?? [];
               return (
                 <tr key={e.id}>
                   <Td sticky>
@@ -207,11 +208,11 @@ function BalanceCells({ credits, used, remaining, overridden }: { credits: numbe
   );
 }
 
-function CalendarView({ month, today }: { month: string; today: string }) {
-  const db = getDb();
+async function CalendarView({ month, today }: { month: string; today: string }) {
+  const db = await getDb();
   const { from, to } = monthRange(month);
-  const employees = listEmployees(db, { status: "all" });
-  const grid = statusGrid(db, { from, to, today });
+  const employees = await listEmployees(db, { status: "all" });
+  const grid = await statusGrid(db, { from, to, today });
   const dates = eachDate(from, to);
   const byDate = new Map(
     dates.map((date) => {

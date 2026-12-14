@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { all, audit, get, graceMins, RuleError, type Db } from "./db-core";
+import { all, audit, get, graceMins, run, RuleError, transaction, type Db } from "./db-core";
 import { dayOfWeek, eachDate, toMinutes } from "./dates";
 import { dateField, optionalText, optionalTime } from "./zod-helpers";
 
@@ -62,14 +62,14 @@ export function parseWorkDays(json: string): number[] {
   }
 }
 
-export function listSchedules(db: Db): Schedule[] {
-  return all<Omit<Schedule, "work_days"> & { work_days: string }>(db, "SELECT * FROM schedules ORDER BY is_default DESC, name COLLATE NOCASE").map((s) => ({
+export async function listSchedules(db: Db): Promise<Schedule[]> {
+  return (await all<Omit<Schedule, "work_days"> & { work_days: string }>(db, "SELECT * FROM schedules ORDER BY is_default DESC, lower(name), id")).map((s) => ({
     ...s,
     work_days: parseWorkDays(s.work_days),
   }));
 }
 
-export const scheduleMap = (db: Db) => new Map(listSchedules(db).map((s) => [s.id, s]));
+export const scheduleMap = async (db: Db) => new Map((await listSchedules(db)).map((s) => [s.id, s]));
 
 // ── The status grid: every employee, every date in a range ──────────────────
 
@@ -98,31 +98,31 @@ type GridEmployee = { id: number; schedule_id: number; date_hired: string; date_
  * One source of truth for statuses, used by the attendance grid, the profile,
  * the dashboard and the monthly report.
  */
-export function statusGrid(
+export async function statusGrid(
   db: Db,
   range: { from: string; to: string; today: string; employeeIds?: number[] },
-): Map<number, Map<string, DayInfo>> {
+): Promise<Map<number, Map<string, DayInfo>>> {
   const { from, to, today } = range;
-  let employees = all<GridEmployee>(db, "SELECT id, schedule_id, date_hired, date_separated FROM employees");
+  let employees = await all<GridEmployee>(db, "SELECT id, schedule_id, date_hired, date_separated FROM employees ORDER BY id");
   if (range.employeeIds) {
     const wanted = new Set(range.employeeIds);
     employees = employees.filter((e) => wanted.has(e.id));
   }
-  const schedules = scheduleMap(db);
-  const holidays = new Map(all<{ date: string; name: string }>(db, "SELECT date, name FROM holidays WHERE date BETWEEN ? AND ?", from, to).map((h) => [h.date, h.name]));
+  const schedules = await scheduleMap(db);
+  const holidays = new Map((await all<{ date: string; name: string }>(db, "SELECT date, name FROM holidays WHERE date BETWEEN $1 AND $2", from, to)).map((h) => [h.date, h.name]));
 
   type Rec = { employee_id: number; date: string; time_in: string | null; time_out: string | null; late_mins: number; undertime_mins: number | null; note: string | null; updated_at: string };
   const records = new Map<string, Rec>();
-  for (const r of all<Rec>(db, "SELECT employee_id, date, time_in, time_out, late_mins, undertime_mins, note, updated_at FROM attendance WHERE date BETWEEN ? AND ?", from, to)) {
+  for (const r of await all<Rec>(db, "SELECT employee_id, date, time_in, time_out, late_mins, undertime_mins, note, updated_at FROM attendance WHERE date BETWEEN $1 AND $2", from, to)) {
     records.set(`${r.employee_id}|${r.date}`, r);
   }
 
   type Leave = { employee_id: number; date_from: string; date_to: string; status: string; name: string; paid: number };
   const leaves = new Map<number, Leave[]>();
-  for (const l of all<Leave>(
+  for (const l of await all<Leave>(
     db,
     `SELECT l.employee_id, l.date_from, l.date_to, l.status, t.name, t.paid FROM leave_requests l JOIN leave_types t ON t.id = l.leave_type_id
-     WHERE l.status IN ('approved', 'pending') AND l.date_from <= ? AND l.date_to >= ?`,
+     WHERE l.status IN ('approved', 'pending') AND l.date_from <= $1 AND l.date_to >= $2`,
     to,
     from,
   )) {
@@ -198,44 +198,62 @@ export function employmentProblem(e: Pick<EmployeeDates, "date_hired" | "date_se
  * are worked out now, from the employee's schedule, and stored. Clearing both
  * times removes the record.
  */
-export function saveAttendance(
-  db: Db,
-  input: AttendanceInput,
-  options: { today: string; source?: "manual" | "csv" },
-): { late_mins: number; undertime_mins: number | null; removed: boolean } {
-  const employee = get<EmployeeDates>(db, "SELECT id, employee_no, schedule_id, date_hired, date_separated FROM employees WHERE id = ?", input.employee_id);
+export type SavedAttendance = { late_mins: number; undertime_mins: number | null; removed: boolean };
+
+export function saveAttendance(db: Db, input: AttendanceInput, options: { today: string; source?: "manual" | "csv" }): Promise<SavedAttendance> {
+  return transaction(db, (db) => saveAttendanceIn(db, input, options));
+}
+
+async function saveAttendanceIn(db: Db, input: AttendanceInput, options: { today: string; source?: "manual" | "csv" }): Promise<SavedAttendance> {
+  const employee = await get<EmployeeDates>(db, "SELECT id, employee_no, schedule_id, date_hired, date_separated FROM employees WHERE id = $1", input.employee_id);
   if (!employee) throw new RuleError("That employee no longer exists.");
   if (input.date > options.today) throw new RuleError("Attendance cannot be entered for a future date.");
   const problem = employmentProblem(employee, input.date);
   if (problem) throw new RuleError(`${input.date} ${problem}.`);
 
   if (!input.time_in && !input.time_out) {
-    const removed = db.prepare("DELETE FROM attendance WHERE employee_id = ? AND date = ?").run(employee.id, input.date).changes;
-    if (Number(removed) > 0) audit(db, "edit", "attendance", employee.id, `Cleared attendance of ${employee.employee_no} on ${input.date}`);
+    const removed = (await run(db, "DELETE FROM attendance WHERE employee_id = $1 AND date = $2", employee.id, input.date)).changes;
+    if (removed > 0) await audit(db, "edit", "attendance", employee.id, `Cleared attendance of ${employee.employee_no} on ${input.date}`);
     return { late_mins: 0, undertime_mins: null, removed: true };
   }
   if (!input.time_in) throw new RuleError("Enter a time-in before a time-out.");
   if (input.time_out && toMinutes(input.time_out) <= toMinutes(input.time_in)) throw new RuleError("Time-out must be later than time-in.");
 
-  const schedule = scheduleMap(db).get(employee.schedule_id);
+  const schedule = (await scheduleMap(db)).get(employee.schedule_id);
   if (!schedule) throw new RuleError("This employee has no work schedule.");
-  const isHoliday = Boolean(get(db, "SELECT 1 AS x FROM holidays WHERE date = ?", input.date));
+  const isHoliday = Boolean(await get(db, "SELECT 1 AS x FROM holidays WHERE date = $1", input.date));
   const computed = computeLateUndertime({
     timeIn: input.time_in,
     timeOut: input.time_out,
     scheduleIn: schedule.time_in,
     scheduleOut: schedule.time_out,
-    graceMins: graceMins(db),
+    graceMins: await graceMins(db),
     workDay: schedule.work_days.includes(dayOfWeek(input.date)) && !isHoliday,
   });
-  db.prepare(UPSERT).run(employee.id, input.date, input.time_in, input.time_out, computed.late_mins, computed.undertime_mins, options.source ?? "manual", input.note, new Date().toISOString());
-  audit(db, "edit", "attendance", employee.id, `Saved attendance of ${employee.employee_no} on ${input.date}`);
+  await upsertAttendance(db, [[employee.id, input.date, input.time_in, input.time_out, computed.late_mins, computed.undertime_mins, options.source ?? "manual", input.note, new Date().toISOString()]]);
+  await audit(db, "edit", "attendance", employee.id, `Saved attendance of ${employee.employee_no} on ${input.date}`);
   return { ...computed, removed: false };
 }
 
-export const UPSERT = `
-  INSERT INTO attendance (employee_id, date, time_in, time_out, late_mins, undertime_mins, source, note, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT(employee_id, date) DO UPDATE SET
-    time_in = excluded.time_in, time_out = excluded.time_out, late_mins = excluded.late_mins,
-    undertime_mins = excluded.undertime_mins, source = excluded.source, note = excluded.note, updated_at = excluded.updated_at`;
+/** One attendance row in column order: employee, date, in, out, late, undertime, source, note, updated_at. */
+export type AttendanceValues = [number, string, string | null, string | null, number, number | null, "manual" | "csv", string | null, string];
+
+/**
+ * Adds or replaces attendance rows, a few hundred per statement so a big
+ * import is not one round trip per row. No two rows may share an employee and date.
+ */
+export async function upsertAttendance(db: Db, rows: AttendanceValues[]): Promise<void> {
+  for (let i = 0; i < rows.length; i += 500) {
+    const batch = rows.slice(i, i + 500);
+    const values = batch.map((_, r) => `(${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((c) => `$${r * 9 + c}`).join(", ")})`);
+    await run(
+      db,
+      `INSERT INTO attendance (employee_id, date, time_in, time_out, late_mins, undertime_mins, source, note, updated_at)
+       VALUES ${values.join(", ")}
+       ON CONFLICT (employee_id, date) DO UPDATE SET
+         time_in = excluded.time_in, time_out = excluded.time_out, late_mins = excluded.late_mins,
+         undertime_mins = excluded.undertime_mins, source = excluded.source, note = excluded.note, updated_at = excluded.updated_at`,
+      ...batch.flat(),
+    );
+  }
+}

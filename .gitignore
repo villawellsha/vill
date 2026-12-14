@@ -40,6 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# database
-/data/*.db*
+# local database (PGlite), and the SQLite file older versions used
+/data/
 !.env.example

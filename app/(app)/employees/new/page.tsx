@@ -13,9 +13,10 @@ import { createEmployeeAction } from "../actions";
 
 export const metadata = { title: "Add employee" };
 
-export default function NewEmployeePage() {
-  const db = getDb();
-  const lists = referenceLists(db);
+export default async function NewEmployeePage() {
+  const db = await getDb();
+  const lists = await referenceLists(db);
+  const suggestedNo = await nextEmployeeNo(db);
   const missing = [
     lists.departments.length === 0 && "a department",
     lists.positions.length === 0 && "a position",
@@ -36,7 +37,7 @@ export default function NewEmployeePage() {
         ) : (
           <CardContent>
             <ActionForm action={createEmployeeAction} className="space-y-6">
-              <PersonalFields suggestedNo={nextEmployeeNo(db)} />
+              <PersonalFields suggestedNo={suggestedNo} />
               <EmploymentFields lists={lists} today={manilaToday()} />
               <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <legend className="col-span-full mb-1 text-sm font-semibold">Position and pay</legend>

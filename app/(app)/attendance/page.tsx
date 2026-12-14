@@ -18,19 +18,19 @@ export const metadata = { title: "Attendance" };
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const db = getDb();
+  const db = await getDb();
   const today = manilaToday();
   const date = sp.date && isDate(sp.date) ? sp.date : today;
   const departmentId = Number(sp.department) || undefined;
-  const { departments } = referenceLists(db);
-  const schedules = scheduleMap(db);
+  const { departments } = await referenceLists(db);
+  const schedules = await scheduleMap(db);
 
   // One row per person employed on this date, including anyone who has since resigned.
-  const employees = listEmployees(db, { status: "all", departmentId }).filter(
+  const employees = (await listEmployees(db, { status: "all", departmentId })).filter(
     (e) => e.date_hired <= date && (!e.date_separated || e.date_separated >= date),
   );
-  const grid = statusGrid(db, { from: date, to: date, today, employeeIds: employees.map((e) => e.id) });
-  const holiday = get<{ name: string }>(db, "SELECT name FROM holidays WHERE date = ?", date);
+  const grid = await statusGrid(db, { from: date, to: date, today, employeeIds: employees.map((e) => e.id) });
+  const holiday = await get<{ name: string }>(db, "SELECT name FROM holidays WHERE date = $1", date);
   const future = date > today;
   const href = (d: string) => `/attendance?date=${d}${departmentId ? `&department=${departmentId}` : ""}`;
 

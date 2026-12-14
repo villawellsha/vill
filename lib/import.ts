@@ -1,4 +1,4 @@
-import { computeLateUndertime, employmentProblem, scheduleMap, UPSERT } from "./attendance";
+import { computeLateUndertime, employmentProblem, scheduleMap, upsertAttendance } from "./attendance";
 import { parseCsv } from "./csv";
 import { all, audit, graceMins, holidaySet, RuleError, transaction, type Db } from "./db-core";
 import { dayOfWeek, isDate, toMinutes } from "./dates";
@@ -59,7 +59,7 @@ export type ImportPreview = {
 const REQUIRED = ["employee_no", "date", "time_in", "time_out"] as const;
 
 /** Reads the file and works out what would happen, without saving anything. */
-export function previewImport(db: Db, text: string, today: string): ImportPreview {
+export async function previewImport(db: Db, text: string, today: string): Promise<ImportPreview> {
   const records = parseCsv(text);
   const header = records[0]?.cells.map((c) => c.toLowerCase().replace(/\s+/g, "_")) ?? [];
   const column = Object.fromEntries(REQUIRED.map((name) => [name, header.indexOf(name)])) as Record<(typeof REQUIRED)[number], number>;
@@ -69,14 +69,16 @@ export function previewImport(db: Db, text: string, today: string): ImportPrevie
   }
 
   const employees = new Map(
-    all<{ id: number; employee_no: string; schedule_id: number; date_hired: string; date_separated: string | null }>(
-      db,
-      "SELECT id, employee_no, schedule_id, date_hired, date_separated FROM employees",
+    (
+      await all<{ id: number; employee_no: string; schedule_id: number; date_hired: string; date_separated: string | null }>(
+        db,
+        "SELECT id, employee_no, schedule_id, date_hired, date_separated FROM employees ORDER BY id",
+      )
     ).map((e) => [e.employee_no.toLowerCase(), e]),
   );
-  const schedules = scheduleMap(db);
-  const holidays = holidaySet(db);
-  const grace = graceMins(db);
+  const schedules = await scheduleMap(db);
+  const holidays = await holidaySet(db);
+  const grace = await graceMins(db);
 
   const rejected: ImportPreview["rejected"] = [];
   const valid = new Map<string, ImportRow>();
@@ -142,7 +144,7 @@ export function previewImport(db: Db, text: string, today: string): ImportPrevie
   const existing = new Set<string>();
   if (rows.length > 0) {
     const dates = rows.map((r) => r.date).sort();
-    for (const r of all<{ employee_id: number; date: string }>(db, "SELECT employee_id, date FROM attendance WHERE date BETWEEN ? AND ?", dates[0], dates[dates.length - 1])) {
+    for (const r of await all<{ employee_id: number; date: string }>(db, "SELECT employee_id, date FROM attendance WHERE date BETWEEN $1 AND $2", dates[0], dates[dates.length - 1])) {
       existing.add(`${r.employee_id}|${r.date}`);
     }
   }
@@ -151,13 +153,13 @@ export function previewImport(db: Db, text: string, today: string): ImportPrevie
 }
 
 /** Saves every valid row in one transaction. An existing record is replaced. */
-export function commitImport(db: Db, text: string, today: string): Omit<ImportPreview, "rows"> {
-  const { rows, ...summary } = previewImport(db, text, today);
-  transaction(db, () => {
-    const upsert = db.prepare(UPSERT);
+export function commitImport(db: Db, text: string, today: string): Promise<Omit<ImportPreview, "rows">> {
+  // Read and written under the same lock, so the counts describe what was saved.
+  return transaction(db, async (db) => {
+    const { rows, ...summary } = await previewImport(db, text, today);
     const now = new Date().toISOString();
-    for (const r of rows) upsert.run(r.employee_id, r.date, r.time_in, r.time_out, r.late_mins, r.undertime_mins, "csv", null, now);
-    audit(db, "import", "attendance", null, `Imported attendance CSV: ${summary.adds} added, ${summary.updates} updated, ${summary.rejected.length} rejected`);
+    await upsertAttendance(db, rows.map((r) => [r.employee_id, r.date, r.time_in, r.time_out, r.late_mins, r.undertime_mins, "csv", null, now]));
+    await audit(db, "import", "attendance", null, `Imported attendance CSV: ${summary.adds} added, ${summary.updates} updated, ${summary.rejected.length} rejected`);
+    return summary;
   });
-  return summary;
 }

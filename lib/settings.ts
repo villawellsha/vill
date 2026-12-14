@@ -1,14 +1,15 @@
 import { z } from "zod";
 import { listSchedules } from "./attendance";
-import { all, audit, get, run, RuleError, setSetting, transaction, type Db } from "./db-core";
+import { all, audit, get, insert, run, RuleError, setSetting, transaction, type Db } from "./db-core";
 import { toMinutes } from "./dates";
 import { dateField, requiredText, timeField } from "./zod-helpers";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const count = (db: Db, sql: string, id: number) => get<{ n: number }>(db, sql, id)?.n ?? 0;
+const count = async (db: Db, sql: string, id: number) => (await get<{ n: number }>(db, sql, id))?.n ?? 0;
 
-function unique(db: Db, table: string, column: string, value: string, exceptId: number, label: string) {
-  if (get(db, `SELECT id FROM ${table} WHERE ${column} = ? COLLATE NOCASE AND id <> ?`, value, exceptId)) {
+async function unique(db: Db, table: string, column: string, value: string, exceptId: number, label: string) {
+  // Same name in a different case counts as taken (ASCII letters, as before).
+  if (await get(db, `SELECT id FROM ${table} WHERE lower(${column}) = lower($1::text COLLATE "C") AND id <> $2`, value, exceptId)) {
     throw new RuleError(`There is already a ${label} called "${value}".`);
   }
 }
@@ -20,10 +21,12 @@ export const generalSchema = z.object({
   late_grace_mins: z.coerce.number({ message: "Grace period: enter a number of minutes." }).int("Grace period: enter whole minutes.").min(0, "Grace period cannot be negative.").max(120, "Grace period: 120 minutes at most."),
 });
 
-export function saveGeneral(db: Db, input: z.infer<typeof generalSchema>): void {
-  setSetting(db, "company_name", input.company_name);
-  setSetting(db, "late_grace_mins", String(input.late_grace_mins));
-  audit(db, "edit", "settings", null, `Company name "${input.company_name}", grace period ${input.late_grace_mins} min`);
+export async function saveGeneral(db: Db, input: z.infer<typeof generalSchema>): Promise<void> {
+  await transaction(db, async (db) => {
+    await setSetting(db, "company_name", input.company_name);
+    await setSetting(db, "late_grace_mins", String(input.late_grace_mins));
+    await audit(db, "edit", "settings", null, `Company name "${input.company_name}", grace period ${input.late_grace_mins} min`);
+  });
 }
 
 // ── Departments and positions ───────────────────────────────────────────────
@@ -36,34 +39,38 @@ const POSITION: Simple = { table: "positions", column: "title", fk: "position_id
 
 export type NamedRow = { id: number; name: string; in_use: number };
 
-function listSimple(db: Db, kind: Simple): NamedRow[] {
+function listSimple(db: Db, kind: Simple): Promise<NamedRow[]> {
   return all<NamedRow>(
     db,
-    `SELECT x.id, x.${kind.column} AS name, (SELECT COUNT(*) FROM employees e WHERE e.${kind.fk} = x.id) AS in_use
-     FROM ${kind.table} x ORDER BY x.${kind.column} COLLATE NOCASE`,
+    `SELECT x.id, x.${kind.column} AS name, (SELECT COUNT(*)::int FROM employees e WHERE e.${kind.fk} = x.id) AS in_use
+     FROM ${kind.table} x ORDER BY lower(x.${kind.column}), x.id`,
   );
 }
 
-function saveSimple(db: Db, kind: Simple, id: number | null, name: string): void {
-  unique(db, kind.table, kind.column, name, id ?? 0, kind.label);
-  if (id === null) {
-    const created = run(db, `INSERT INTO ${kind.table} (${kind.column}) VALUES (?)`, name);
-    audit(db, "create", kind.label, created.id, `Added ${kind.label} "${name}"`);
-  } else {
-    if (run(db, `UPDATE ${kind.table} SET ${kind.column} = ? WHERE id = ?`, name, id).changes === 0) throw new RuleError(`That ${kind.label} no longer exists.`);
-    audit(db, "edit", kind.label, id, `Renamed ${kind.label} to "${name}"`);
-  }
+function saveSimple(db: Db, kind: Simple, id: number | null, name: string): Promise<void> {
+  return transaction(db, async (db) => {
+    await unique(db, kind.table, kind.column, name, id ?? 0, kind.label);
+    if (id === null) {
+      const created = await insert(db, `INSERT INTO ${kind.table} (${kind.column}) VALUES ($1) RETURNING id`, name);
+      await audit(db, "create", kind.label, created, `Added ${kind.label} "${name}"`);
+    } else {
+      if ((await run(db, `UPDATE ${kind.table} SET ${kind.column} = $1 WHERE id = $2`, name, id)).changes === 0) throw new RuleError(`That ${kind.label} no longer exists.`);
+      await audit(db, "edit", kind.label, id, `Renamed ${kind.label} to "${name}"`);
+    }
+  });
 }
 
-function deleteSimple(db: Db, kind: Simple, id: number): void {
-  const employees = count(db, `SELECT COUNT(*) AS n FROM employees WHERE ${kind.fk} = ?`, id);
-  const history = count(db, `SELECT COUNT(*) AS n FROM position_history WHERE ${kind.fk} = ?`, id);
-  if (employees > 0 || history > 0) {
-    const users = [employees > 0 && plural(employees, "employee"), history > 0 && plural(history, "position history entry").replace("entrys", "entries")].filter(Boolean).join(" and ");
-    throw new RuleError(`This ${kind.label} cannot be deleted: it is used by ${users}.`);
-  }
-  run(db, `DELETE FROM ${kind.table} WHERE id = ?`, id);
-  audit(db, "edit", kind.label, id, `Deleted a ${kind.label}`);
+function deleteSimple(db: Db, kind: Simple, id: number): Promise<void> {
+  return transaction(db, async (db) => {
+    const employees = await count(db, `SELECT COUNT(*)::int AS n FROM employees WHERE ${kind.fk} = $1`, id);
+    const history = await count(db, `SELECT COUNT(*)::int AS n FROM position_history WHERE ${kind.fk} = $1`, id);
+    if (employees > 0 || history > 0) {
+      const users = [employees > 0 && plural(employees, "employee"), history > 0 && plural(history, "position history entry").replace("entrys", "entries")].filter(Boolean).join(" and ");
+      throw new RuleError(`This ${kind.label} cannot be deleted: it is used by ${users}.`);
+    }
+    await run(db, `DELETE FROM ${kind.table} WHERE id = $1`, id);
+    await audit(db, "edit", kind.label, id, `Deleted a ${kind.label}`);
+  });
 }
 
 export const listDepartments = (db: Db) => listSimple(db, DEPARTMENT);
@@ -86,38 +93,42 @@ export const scheduleSchema = z
   .refine((s) => toMinutes(s.time_out) > toMinutes(s.time_in), "The end time must be later than the start time. Schedules cannot cross midnight.");
 export type ScheduleInput = z.infer<typeof scheduleSchema>;
 
-export function schedulesWithUse(db: Db) {
-  return listSchedules(db).map((s) => ({ ...s, in_use: count(db, "SELECT COUNT(*) AS n FROM employees WHERE schedule_id = ?", s.id) }));
+export async function schedulesWithUse(db: Db) {
+  const out = [];
+  for (const s of await listSchedules(db)) out.push({ ...s, in_use: await count(db, "SELECT COUNT(*)::int AS n FROM employees WHERE schedule_id = $1", s.id) });
+  return out;
 }
 
-export function saveSchedule(db: Db, id: number | null, input: ScheduleInput): void {
-  transaction(db, () => {
+export async function saveSchedule(db: Db, id: number | null, input: ScheduleInput): Promise<void> {
+  await transaction(db, async (db) => {
     const days = JSON.stringify([...new Set(input.work_days)].sort());
-    const existing = listSchedules(db);
+    const existing = await listSchedules(db);
     // There is always exactly one default schedule.
     const current = id === null ? undefined : existing.find((s) => s.id === id);
     if (id !== null && !current) throw new RuleError("That schedule no longer exists.");
     const makeDefault = input.is_default || existing.length === 0;
     if (current?.is_default && !input.is_default) throw new RuleError("One schedule must be the default. Make another schedule the default instead.");
-    if (makeDefault) run(db, "UPDATE schedules SET is_default = 0");
+    if (makeDefault) await run(db, "UPDATE schedules SET is_default = 0");
     if (id === null) {
-      const created = run(db, "INSERT INTO schedules (name, time_in, time_out, work_days, is_default) VALUES (?, ?, ?, ?, ?)", input.name, input.time_in, input.time_out, days, makeDefault ? 1 : 0);
-      audit(db, "create", "schedule", created.id, `Added schedule "${input.name}" ${input.time_in} to ${input.time_out}`);
+      const created = await insert(db, "INSERT INTO schedules (name, time_in, time_out, work_days, is_default) VALUES ($1, $2, $3, $4, $5) RETURNING id", input.name, input.time_in, input.time_out, days, makeDefault ? 1 : 0);
+      await audit(db, "create", "schedule", created, `Added schedule "${input.name}" ${input.time_in} to ${input.time_out}`);
     } else {
-      run(db, "UPDATE schedules SET name = ?, time_in = ?, time_out = ?, work_days = ?, is_default = ? WHERE id = ?", input.name, input.time_in, input.time_out, days, makeDefault ? 1 : 0, id);
-      audit(db, "edit", "schedule", id, `Edited schedule "${input.name}" ${input.time_in} to ${input.time_out}`);
+      await run(db, "UPDATE schedules SET name = $1, time_in = $2, time_out = $3, work_days = $4, is_default = $5 WHERE id = $6", input.name, input.time_in, input.time_out, days, makeDefault ? 1 : 0, id);
+      await audit(db, "edit", "schedule", id, `Edited schedule "${input.name}" ${input.time_in} to ${input.time_out}`);
     }
   });
 }
 
-export function deleteSchedule(db: Db, id: number): void {
-  const schedule = listSchedules(db).find((s) => s.id === id);
-  if (!schedule) throw new RuleError("That schedule no longer exists.");
-  const employees = count(db, "SELECT COUNT(*) AS n FROM employees WHERE schedule_id = ?", id);
-  if (employees > 0) throw new RuleError(`This schedule cannot be deleted: it is used by ${plural(employees, "employee")}.`);
-  if (schedule.is_default) throw new RuleError("The default schedule cannot be deleted. Make another schedule the default first.");
-  run(db, "DELETE FROM schedules WHERE id = ?", id);
-  audit(db, "edit", "schedule", id, `Deleted schedule "${schedule.name}"`);
+export async function deleteSchedule(db: Db, id: number): Promise<void> {
+  await transaction(db, async (db) => {
+    const schedule = (await listSchedules(db)).find((s) => s.id === id);
+    if (!schedule) throw new RuleError("That schedule no longer exists.");
+    const employees = await count(db, "SELECT COUNT(*)::int AS n FROM employees WHERE schedule_id = $1", id);
+    if (employees > 0) throw new RuleError(`This schedule cannot be deleted: it is used by ${plural(employees, "employee")}.`);
+    if (schedule.is_default) throw new RuleError("The default schedule cannot be deleted. Make another schedule the default first.");
+    await run(db, "DELETE FROM schedules WHERE id = $1", id);
+    await audit(db, "edit", "schedule", id, `Deleted schedule "${schedule.name}"`);
+  });
 }
 
 // ── Leave types ─────────────────────────────────────────────────────────────
@@ -136,31 +147,35 @@ export type LeaveTypeInput = z.infer<typeof leaveTypeSchema>;
 export function leaveTypesWithUse(db: Db) {
   return all<{ id: number; name: string; annual_credits: number | null; paid: number; active: number; in_use: number }>(
     db,
-    "SELECT t.*, (SELECT COUNT(*) FROM leave_requests l WHERE l.leave_type_id = t.id) AS in_use FROM leave_types t ORDER BY t.id",
+    "SELECT t.*, (SELECT COUNT(*)::int FROM leave_requests l WHERE l.leave_type_id = t.id) AS in_use FROM leave_types t ORDER BY t.id",
   );
 }
 
-export function saveLeaveType(db: Db, id: number | null, input: LeaveTypeInput): void {
-  unique(db, "leave_types", "name", input.name, id ?? 0, "leave type");
-  if (id === null) {
-    const created = run(db, "INSERT INTO leave_types (name, annual_credits, paid, active) VALUES (?, ?, ?, ?)", input.name, input.annual_credits, input.paid ? 1 : 0, input.active ? 1 : 0);
-    audit(db, "create", "leave_type", created.id, `Added leave type "${input.name}"`);
-  } else {
-    const changed = run(db, "UPDATE leave_types SET name = ?, annual_credits = ?, paid = ?, active = ? WHERE id = ?", input.name, input.annual_credits, input.paid ? 1 : 0, input.active ? 1 : 0, id).changes;
-    if (changed === 0) throw new RuleError("That leave type no longer exists.");
-    audit(db, "edit", "leave_type", id, `Edited leave type "${input.name}"`);
-  }
+export async function saveLeaveType(db: Db, id: number | null, input: LeaveTypeInput): Promise<void> {
+  await transaction(db, async (db) => {
+    await unique(db, "leave_types", "name", input.name, id ?? 0, "leave type");
+    if (id === null) {
+      const created = await insert(db, "INSERT INTO leave_types (name, annual_credits, paid, active) VALUES ($1, $2, $3, $4) RETURNING id", input.name, input.annual_credits, input.paid ? 1 : 0, input.active ? 1 : 0);
+      await audit(db, "create", "leave_type", created, `Added leave type "${input.name}"`);
+    } else {
+      const changed = (await run(db, "UPDATE leave_types SET name = $1, annual_credits = $2, paid = $3, active = $4 WHERE id = $5", input.name, input.annual_credits, input.paid ? 1 : 0, input.active ? 1 : 0, id)).changes;
+      if (changed === 0) throw new RuleError("That leave type no longer exists.");
+      await audit(db, "edit", "leave_type", id, `Edited leave type "${input.name}"`);
+    }
+  });
 }
 
-export function deleteLeaveType(db: Db, id: number): void {
-  const requests = count(db, "SELECT COUNT(*) AS n FROM leave_requests WHERE leave_type_id = ?", id);
-  const credits = count(db, "SELECT COUNT(*) AS n FROM leave_credits WHERE leave_type_id = ?", id);
-  if (requests > 0 || credits > 0) {
-    const users = [requests > 0 && plural(requests, "leave request"), credits > 0 && plural(credits, "edited credit balance")].filter(Boolean).join(" and ");
-    throw new RuleError(`This leave type cannot be deleted: it is used by ${users}. Untick "Active" to stop offering it instead.`);
-  }
-  run(db, "DELETE FROM leave_types WHERE id = ?", id);
-  audit(db, "edit", "leave_type", id, "Deleted a leave type");
+export async function deleteLeaveType(db: Db, id: number): Promise<void> {
+  await transaction(db, async (db) => {
+    const requests = await count(db, "SELECT COUNT(*)::int AS n FROM leave_requests WHERE leave_type_id = $1", id);
+    const credits = await count(db, "SELECT COUNT(*)::int AS n FROM leave_credits WHERE leave_type_id = $1", id);
+    if (requests > 0 || credits > 0) {
+      const users = [requests > 0 && plural(requests, "leave request"), credits > 0 && plural(credits, "edited credit balance")].filter(Boolean).join(" and ");
+      throw new RuleError(`This leave type cannot be deleted: it is used by ${users}. Untick "Active" to stop offering it instead.`);
+    }
+    await run(db, "DELETE FROM leave_types WHERE id = $1", id);
+    await audit(db, "edit", "leave_type", id, "Deleted a leave type");
+  });
 }
 
 // ── Holidays ────────────────────────────────────────────────────────────────
@@ -168,23 +183,27 @@ export function deleteLeaveType(db: Db, id: number): void {
 export const holidaySchema = z.object({ date: dateField("Date"), name: requiredText("Holiday name", 80) });
 
 export function listHolidays(db: Db, year: number) {
-  return all<{ id: number; date: string; name: string }>(db, "SELECT id, date, name FROM holidays WHERE date BETWEEN ? AND ? ORDER BY date", `${year}-01-01`, `${year}-12-31`);
+  return all<{ id: number; date: string; name: string }>(db, "SELECT id, date, name FROM holidays WHERE date BETWEEN $1 AND $2 ORDER BY date", `${year}-01-01`, `${year}-12-31`);
 }
 
-export function addHoliday(db: Db, input: z.infer<typeof holidaySchema>): void {
-  const existing = get<{ name: string }>(db, "SELECT name FROM holidays WHERE date = ?", input.date);
-  if (existing) throw new RuleError(`${input.date} is already a holiday (${existing.name}).`);
-  const created = run(db, "INSERT INTO holidays (date, name) VALUES (?, ?)", input.date, input.name);
-  audit(db, "create", "holiday", created.id, `Added holiday ${input.date} "${input.name}"`);
+export async function addHoliday(db: Db, input: z.infer<typeof holidaySchema>): Promise<void> {
+  await transaction(db, async (db) => {
+    const existing = await get<{ name: string }>(db, "SELECT name FROM holidays WHERE date = $1", input.date);
+    if (existing) throw new RuleError(`${input.date} is already a holiday (${existing.name}).`);
+    const created = await insert(db, "INSERT INTO holidays (date, name) VALUES ($1, $2) RETURNING id", input.date, input.name);
+    await audit(db, "create", "holiday", created, `Added holiday ${input.date} "${input.name}"`);
+  });
 }
 
-export function deleteHoliday(db: Db, id: number): void {
-  const holiday = get<{ date: string; name: string }>(db, "SELECT date, name FROM holidays WHERE id = ?", id);
-  if (!holiday) throw new RuleError("That holiday no longer exists.");
-  run(db, "DELETE FROM holidays WHERE id = ?", id);
-  audit(db, "edit", "holiday", id, `Deleted holiday ${holiday.date} "${holiday.name}"`);
+export async function deleteHoliday(db: Db, id: number): Promise<void> {
+  await transaction(db, async (db) => {
+    const holiday = await get<{ date: string; name: string }>(db, "SELECT date, name FROM holidays WHERE id = $1", id);
+    if (!holiday) throw new RuleError("That holiday no longer exists.");
+    await run(db, "DELETE FROM holidays WHERE id = $1", id);
+    await audit(db, "edit", "holiday", id, `Deleted holiday ${holiday.date} "${holiday.name}"`);
+  });
 }
 
 export function recentAudit(db: Db, limit = 30) {
-  return all<{ id: number; at: string; action: string; entity: string; summary: string }>(db, "SELECT id, at, action, entity, summary FROM audit_log ORDER BY id DESC LIMIT ?", limit);
+  return all<{ id: number; at: string; action: string; entity: string; summary: string }>(db, "SELECT id, at, action, entity, summary FROM audit_log ORDER BY id DESC LIMIT $1", limit);
 }

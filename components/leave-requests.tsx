@@ -7,7 +7,7 @@ import { approveAction, cancelAction, denyAction } from "@/app/(app)/leave/actio
 import { formatDateShort } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { fullName } from "@/lib/format";
-import { attendanceConflicts, type LeaveRequestRow } from "@/lib/leave";
+import { attendanceConflictsForOpen, type LeaveRequestRow } from "@/lib/leave";
 
 const TONES: Record<string, { label: string; tone: Tone }> = {
   pending: { label: "Pending", tone: "amber" },
@@ -22,8 +22,9 @@ export function LeaveStatusBadge({ status }: { status: string }) {
 }
 
 /** The requests table with approve, deny and cancel controls. */
-export function LeaveRequestsTable({ requests, showEmployee = true }: { requests: LeaveRequestRow[]; showEmployee?: boolean }) {
-  const db = getDb();
+export async function LeaveRequestsTable({ requests, showEmployee = true }: { requests: LeaveRequestRow[]; showEmployee?: boolean }) {
+  // Dates in each open request that already have attendance, looked up once before rendering.
+  const conflictsOf = requests.some((r) => r.status === "pending" || r.status === "approved") ? await attendanceConflictsForOpen(await getDb()) : new Map<number, string[]>();
   return (
     <Table>
       <thead>
@@ -39,7 +40,7 @@ export function LeaveRequestsTable({ requests, showEmployee = true }: { requests
       </thead>
       <tbody>
         {requests.map((r) => {
-          const conflicts = r.status === "pending" || r.status === "approved" ? attendanceConflicts(db, r.id) : [];
+          const conflicts = r.status === "pending" || r.status === "approved" ? (conflictsOf.get(r.id) ?? []) : [];
           const who = `${r.first_name} ${r.last_name}`;
           return (
             <tr key={r.id} id={`request-${r.id}`} className="align-top target:bg-accent">

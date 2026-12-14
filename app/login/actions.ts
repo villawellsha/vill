@@ -20,7 +20,7 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
     return { ok: false, message: "Login is switched off: ADMIN_PASSWORD and SESSION_SECRET must both be set on the server." };
   }
   const ip = await clientIp();
-  const locked = lockedMinutes(ip);
+  const locked = await lockedMinutes(ip);
   if (locked > 0) {
     return { ok: false, message: `Too many wrong attempts. Try again in ${locked} minute${locked === 1 ? "" : "s"}.` };
   }
@@ -28,15 +28,15 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   if (!passwordMatches(parsed.data.password, config.password)) {
-    recordFailure(ip);
-    const nowLocked = lockedMinutes(ip);
+    await recordFailure(ip);
+    const nowLocked = await lockedMinutes(ip);
     return {
       ok: false,
       message: nowLocked > 0 ? `Too many wrong attempts. Login is locked for ${nowLocked} minutes.` : "Wrong password.",
     };
   }
 
-  clearFailures(ip);
+  await clearFailures(ip);
   (await cookies()).set(SESSION_COOKIE, await createSessionToken(config.secret), {
     httpOnly: true,
     sameSite: "lax",

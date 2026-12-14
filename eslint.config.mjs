@@ -12,6 +12,12 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    // Every database call is async: a forgotten `await` would run outside its transaction.
+    files: ["**/*.ts", "**/*.tsx"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: __dirname } },
+    rules: { "@typescript-eslint/no-floating-promises": "error" },
+  },
+  {
     ignores: [
       "node_modules/**",
       ".next/**",

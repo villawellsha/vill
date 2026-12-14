@@ -9,10 +9,10 @@ import { getDb } from "@/lib/db";
 import type { Employee } from "@/lib/employees";
 import { formatMins } from "@/lib/format";
 
-export function AttendanceTab({ employee, month, today }: { employee: Employee; month?: string; today: string }) {
+export async function AttendanceTab({ employee, month, today }: { employee: Employee; month?: string; today: string }) {
   const ym = month && isMonth(month) ? month : today.slice(0, 7);
   const { from, to } = monthRange(ym);
-  const days = statusGrid(getDb(), { from, to, today, employeeIds: [employee.id] }).get(employee.id)!;
+  const days = (await statusGrid(await getDb(), { from, to, today, employeeIds: [employee.id] })).get(employee.id)!;
   const list = eachDate(from, to).map((date) => ({ date, day: days.get(date)! }));
 
   const count = (test: (d: (typeof list)[number]["day"]) => boolean) => list.filter((x) => test(x.day)).length;

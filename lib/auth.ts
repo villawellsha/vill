@@ -2,6 +2,8 @@ import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getDb } from "./db";
+import * as lockout from "./lockout";
 import { hasValidSession, SESSION_COOKIE } from "./session";
 
 /** Timing-safe: both sides are hashed to the same length first. */
@@ -21,30 +23,17 @@ export async function requireSession(): Promise<void> {
 }
 
 // ── Login lockout: five failures from one IP locks login for 15 minutes ─────
-const MAX_FAILURES = 5;
-const LOCK_MS = 15 * 60 * 1000;
-type Attempt = { failures: number; lockedUntil: number };
-const store = globalThis as unknown as { __hrisAttempts?: Map<string, Attempt> };
-const attempts = (store.__hrisAttempts ??= new Map<string, Attempt>());
+// The counter lives in the database (lib/lockout.ts), shared by every copy of the app.
 
 /** Minutes left on a lock, or 0 when login is allowed. */
-export function lockedMinutes(ip: string, now = Date.now()): number {
-  const entry = attempts.get(ip);
-  if (!entry || entry.lockedUntil <= now) return 0;
-  return Math.ceil((entry.lockedUntil - now) / 60000);
+export async function lockedMinutes(ip: string): Promise<number> {
+  return lockout.lockedMinutes(await getDb(), ip);
 }
 
-export function recordFailure(ip: string, now = Date.now()): void {
-  const entry = attempts.get(ip);
-  const current = entry && entry.lockedUntil <= now && entry.lockedUntil !== 0 ? { failures: 0, lockedUntil: 0 } : (entry ?? { failures: 0, lockedUntil: 0 });
-  current.failures += 1;
-  if (current.failures >= MAX_FAILURES) {
-    current.lockedUntil = now + LOCK_MS;
-    current.failures = 0;
-  }
-  attempts.set(ip, current);
+export async function recordFailure(ip: string): Promise<void> {
+  await lockout.recordFailure(await getDb(), ip);
 }
 
-export function clearFailures(ip: string): void {
-  attempts.delete(ip);
+export async function clearFailures(ip: string): Promise<void> {
+  await lockout.clearFailures(await getDb(), ip);
 }

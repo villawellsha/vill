@@ -11,12 +11,12 @@ import { getDb } from "@/lib/db";
 import type { Employee } from "@/lib/employees";
 import { balancesForEmployee, listLeaveTypes, listRequests } from "@/lib/leave";
 
-export function LeaveTab({ employee, year: yearParam, today }: { employee: Employee; year?: string; today: string }) {
-  const db = getDb();
+export async function LeaveTab({ employee, year: yearParam, today }: { employee: Employee; year?: string; today: string }) {
+  const db = await getDb();
   const year = Number(yearParam) || Number(today.slice(0, 4));
-  const balances = balancesForEmployee(db, employee.id, year).filter((b) => b.type.active || b.used > 0);
-  const requests = listRequests(db, { employeeId: employee.id });
-  const types = listLeaveTypes(db, true).map((t) => ({ id: t.id, label: `${t.name}${t.paid ? "" : " (unpaid)"}` }));
+  const balances = (await balancesForEmployee(db, employee.id, year)).filter((b) => b.type.active || b.used > 0);
+  const requests = await listRequests(db, { employeeId: employee.id });
+  const types = (await listLeaveTypes(db, true)).map((t) => ({ id: t.id, label: `${t.name}${t.paid ? "" : " (unpaid)"}` }));
   const href = (y: number) => `/employees/${employee.id}?tab=leave&year=${y}`;
   const resigned = employee.employment_status === "resigned";
 

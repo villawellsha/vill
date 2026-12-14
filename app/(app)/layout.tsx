@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await requireSession();
-  const company = getSetting(getDb(), "company_name", "Your Company");
+  const company = await getSetting(await getDb(), "company_name", "Your Company");
   const config = authConfig();
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[13.5rem_1fr]">

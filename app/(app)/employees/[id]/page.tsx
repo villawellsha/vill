@@ -33,7 +33,8 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
-  const employee = getEmployee(getDb(), Number((await params).id));
+  const id = Number((await params).id);
+  const employee = Number.isInteger(id) ? await getEmployee(await getDb(), id) : undefined;
   return { title: employee ? fullName(employee) : "Employee" };
 }
 
@@ -46,8 +47,8 @@ export default async function EmployeePage({
 }) {
   const id = Number((await params).id);
   const sp = await searchParams;
-  const db = getDb();
-  const employee = Number.isInteger(id) ? getEmployee(db, id) : undefined;
+  const db = await getDb();
+  const employee = Number.isInteger(id) ? await getEmployee(db, id) : undefined;
   if (!employee) notFound();
   const tab: TabKey = TABS.some((t) => t.key === sp.tab) ? (sp.tab as TabKey) : "details";
   const today = manilaToday();
@@ -114,12 +115,12 @@ export default async function EmployeePage({
   );
 }
 
-function EmploymentTab({ id, today }: { id: number; today: string }) {
-  const db = getDb();
-  const employee = getEmployee(db, id)!;
-  const lists = referenceLists(db);
-  const salaries = salaryHistory(db, id);
-  const positions = positionHistory(db, id);
+async function EmploymentTab({ id, today }: { id: number; today: string }) {
+  const db = await getDb();
+  const employee = (await getEmployee(db, id))!;
+  const lists = await referenceLists(db);
+  const salaries = await salaryHistory(db, id);
+  const positions = await positionHistory(db, id);
   return (
     <div className="space-y-4">
       <Card>
@@ -232,8 +233,8 @@ function Timeline({ items, empty }: { items: { id: number; date: string; title: 
   );
 }
 
-function DocumentsTab({ id }: { id: number }) {
-  const documents = listDocuments(getDb(), id);
+async function DocumentsTab({ id }: { id: number }) {
+  const documents = await listDocuments(await getDb(), id);
   return (
     <Card>
       <CardHeader>

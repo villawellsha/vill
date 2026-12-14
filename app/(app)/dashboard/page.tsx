@@ -14,9 +14,9 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
   const today = manilaToday();
-  const data = dashboardData(getDb(), today);
+  const data = await dashboardData(await getDb(), today);
   const range = (from: string, to: string) => (from === to ? formatDateShort(from) : `${formatDateShort(from)} to ${formatDateShort(to)}`);
 
   if (data.headcount === 0) {

@@ -29,7 +29,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const today = manilaToday();
   const thisMonth = today.slice(0, 7);
   const month = sp.month && isMonth(sp.month) ? sp.month : addMonths(thisMonth, today.slice(8) === "01" ? -1 : 0);
-  const rows = monthlyReport(getDb(), month, today);
+  const rows = await monthlyReport(await getDb(), month, today);
   const totals = reportTotals(rows);
 
   return (

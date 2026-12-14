@@ -21,9 +21,9 @@ import {
 import type { ActionResult } from "@/lib/utils";
 
 export async function fileRequestAction(_p: ActionResult, data: FormData): Promise<ActionResult> {
-  return guarded(() => {
+  return guarded(async () => {
     const input = requestSchema.parse(fields(data, ["employee_id", "leave_type_id", "date_from", "date_to", "reason"]));
-    fileRequest(getDb(), input);
+    await fileRequest(await getDb(), input);
     revalidatePath("/", "layout");
     return { ok: true, message: "Leave request filed. It is pending until you approve or deny it." };
   });
@@ -42,7 +42,7 @@ export async function checkRequestAction(input: { employee_id: number; leave_typ
     .safeParse(input);
   if (!parsed.success) return null;
   try {
-    return checkRequest(getDb(), parsed.data);
+    return await checkRequest(await getDb(), parsed.data);
   } catch (error) {
     if (error instanceof RuleError) return { days: 0, byYear: [], problems: [error.message], notes: [] };
     throw error;
@@ -51,16 +51,16 @@ export async function checkRequestAction(input: { employee_id: number; leave_typ
 
 export async function approveAction(id: number, _p: ActionResult, _d: FormData): Promise<ActionResult> {
   void _d;
-  return guarded(() => {
-    approveRequest(getDb(), id);
+  return guarded(async () => {
+    await approveRequest(await getDb(), id);
     revalidatePath("/", "layout");
     return { ok: true, message: "Approved. The days are deducted from the balance." };
   });
 }
 
 export async function denyAction(id: number, _p: ActionResult, data: FormData): Promise<ActionResult> {
-  return guarded(() => {
-    denyRequest(getDb(), id, decisionNote.parse(fields(data, ["note"]).note));
+  return guarded(async () => {
+    await denyRequest(await getDb(), id, decisionNote.parse(fields(data, ["note"]).note));
     revalidatePath("/", "layout");
     return { ok: true, message: "Denied. The balance is unchanged." };
   });
@@ -68,18 +68,18 @@ export async function denyAction(id: number, _p: ActionResult, data: FormData): 
 
 export async function cancelAction(id: number, _p: ActionResult, _d: FormData): Promise<ActionResult> {
   void _d;
-  return guarded(() => {
-    cancelRequest(getDb(), id);
+  return guarded(async () => {
+    await cancelRequest(await getDb(), id);
     revalidatePath("/", "layout");
     return { ok: true, message: "Cancelled. The days are back in the balance." };
   });
 }
 
 export async function setCreditsAction(employeeId: number, leaveTypeId: number, year: number, _p: ActionResult, data: FormData): Promise<ActionResult> {
-  return guarded(() => {
+  return guarded(async () => {
     const reset = data.get("reset") === "1";
     const credits = reset ? null : z.coerce.number({ message: "Enter a whole number of days." }).int("Enter a whole number of days.").min(0).max(366).parse(fields(data, ["credits"]).credits);
-    setCredits(getDb(), employeeId, leaveTypeId, year, credits);
+    await setCredits(await getDb(), employeeId, leaveTypeId, year, credits);
     revalidatePath("/", "layout");
     return { ok: true, message: reset ? "Back to the default credits." : "Credits updated." };
   });

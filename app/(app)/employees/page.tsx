@@ -25,7 +25,7 @@ const STATUSES = ["active", "all", "probationary", "regular", "resigned"] as con
 
 export default async function EmployeesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const db = getDb();
+  const db = await getDb();
   const filter: EmployeeFilter = {
     q: sp.q ?? "",
     departmentId: Number(sp.department) || undefined,
@@ -33,9 +33,9 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
     sort: sp.sort && sp.sort in SORTS ? (sp.sort as SortKey) : "name",
     dir: sp.dir === "desc" ? "desc" : "asc",
   };
-  const employees = listEmployees(db, filter);
-  const { departments } = referenceLists(db);
-  const total = get<{ n: number }>(db, "SELECT COUNT(*) AS n FROM employees")?.n ?? 0;
+  const employees = await listEmployees(db, filter);
+  const { departments } = await referenceLists(db);
+  const total = (await get<{ n: number }>(db, "SELECT COUNT(*)::int AS n FROM employees"))?.n ?? 0;
 
   const sortHref = (key: SortKey) => {
     const params = new URLSearchParams();
