@@ -78,3 +78,18 @@ Newest at the bottom.
 22. **Production hides "Placeholder: …" passages** in the about and location
     copy, in addition to placeholder reviews and stats. Placeholder images stay
     visible (they are labelled as placeholders inside the image).
+23. **Admin forms keep what was typed.** React resets a form after a server
+    action, so admin actions echo the submitted values back and the form
+    re-fills them when a save is refused.
+24. **Converting an inquiry to a booking** marks the inquiry as won and appends
+    "Converted to booking CODE." to its notes.
+25. **"This month's booked days"** counts distinct dates touched by blocking
+    bookings, including a stay's check-out day.
+26. **Admin calendar** hides declined and cancelled bookings and shows completed
+    ones in grey. Multi-day stays and blackouts appear on every day they touch.
+    Below 1024px the grid scrolls inside its own box and a day-by-day list sits
+    underneath.
+27. **A package that has bookings cannot be deleted**, only deactivated, so
+    existing bookings keep their package.
+28. **Not built in v1:** reordering gallery images, and editing or deleting a
+    recorded payment (record a correcting payment instead).
