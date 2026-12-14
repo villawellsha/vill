@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+/* Instrument-panel theme. Colour means status and nothing else:
+   --good (on target, improving), --bad (off target, worsening), --warn (missing data).
+   --data is the single accent used for neutral data marks. */
+:root {
+  color-scheme: dark;
+  --background: #0a0d12;
+  --foreground: #e8ebf0;
+  --card: #11151c;
+  --card-raised: #161b24;
+  --card-foreground: #e8ebf0;
+  --primary: #7cc4ff;
+  --primary-foreground: #06121d;
+  --secondary: #1b212c;
+  --secondary-foreground: #e8ebf0;
+  --muted: #171c25;
+  --muted-foreground: #8d97a7;
+  --faint: #5b6575;
+  --destructive: #ff6b63;
+  --destructive-foreground: #1c0605;
+  --border: #212836;
+  --border-strong: #2e3747;
+  --input: #364052;
+  --ring: #7cc4ff;
+  --radius: 0.625rem;
+
+  --data: #7cc4ff;
+  --good: #3ddc97;
+  --bad: #ff6b63;
+  --warn: #f5b83d;
+  --good-soft: rgb(61 220 151 / 0.12);
+  --bad-soft: rgb(255 107 99 / 0.12);
+  --warn-soft: rgb(245 184 61 / 0.12);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-raised: var(--card-raised);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-data: var(--data);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-warn: var(--warn);
+  --color-good-soft: var(--good-soft);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn-soft: var(--warn-soft);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
+  --font-num: var(--font-num-face), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+html {
+  background: var(--background);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Numbers are the heroes: one typeface, tabular figures. */
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero" 0;
+  letter-spacing: -0.02em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Panels sit slightly proud of the background. */
+.panel {
+  background: linear-gradient(180deg, var(--card-raised) 0%, var(--card) 38%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 28px -18px rgb(0 0 0 / 0.8);
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
