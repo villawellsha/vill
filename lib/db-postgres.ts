@@ -41,6 +41,10 @@ export async function openPostgres(url: string): Promise<Db> {
     // count(*) and sum() come back as bigint: read them as numbers, as PGlite does.
     types: { bigint: { to: 20, from: [20], parse: (v: string) => Number(v), serialize: (v: number) => String(v) } },
   });
-  await sql.unsafe(`create schema if not exists ${name}`);
+  // Never "create schema if not exists": on the hosted database the schema
+  // already exists and the app's login has no CREATE right on the database,
+  // which Postgres checks before it checks existence.
+  const found = await sql.unsafe("select 1 as x from pg_namespace where nspname = $1", [name]);
+  if (found.length === 0) await sql.unsafe(`create schema ${name}`);
   return wrap(sql, sql);
 }

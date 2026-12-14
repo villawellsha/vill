@@ -1,9 +1,10 @@
-// npm run db:reset  -> drop this app's schema, recreate it and load the placeholder data
-// npm run db:empty  -> drop this app's schema and recreate the tables only
+// npm run db:reset  -> drop this app's tables, recreate them and load the placeholder data
+// npm run db:empty  -> drop this app's tables and recreate them empty
+// The schema itself is never dropped.
 // Only the app's own schema (DB_SCHEMA, default "stock") is touched.
 import fs from "node:fs";
 import path from "node:path";
-import { createSchema, dropSchema, schemaName, setMeta, transaction, type Db } from "../lib/db-core";
+import { createSchema, emptySchema, schemaName, setMeta, transaction, type Db } from "../lib/db-core";
 import { seed } from "../lib/seed";
 
 async function main() {
@@ -28,7 +29,7 @@ async function main() {
     fs.mkdirSync(path.dirname(dir), { recursive: true });
     db = await (await import("../lib/db-pglite")).openPglite(dir);
   }
-  await dropSchema(db);
+  await emptySchema(db);
   await createSchema(db);
   await transaction(db, async (t) => {
     if (mode === "reset") await seed(t);

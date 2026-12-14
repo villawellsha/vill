@@ -1,6 +1,6 @@
 import "server-only";
 import path from "node:path";
-import { createSchema, getMeta, setMeta, transaction, type Db } from "./db-core";
+import { createSchema, getMeta, schemaReady, setMeta, transaction, type Db } from "./db-core";
 import { seed } from "./seed";
 
 // One connection per server process, kept on globalThis so hot reloads and
@@ -18,7 +18,7 @@ async function open(): Promise<Db> {
     (await import("node:fs")).mkdirSync(path.dirname(dir), { recursive: true });
     db = await (await import("./db-pglite")).openPglite(dir);
   }
-  await createSchema(db);
+  if (!(await schemaReady(db))) await createSchema(db);
   // Seed on first boot: a fresh database loads the placeholder data once.
   // `npm run db:empty` marks the schema initialised without seeding.
   await transaction(db, async (t) => {

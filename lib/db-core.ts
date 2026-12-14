@@ -41,13 +41,38 @@ export function transaction<T>(db: Db, fn: (db: Db) => Promise<T>): Promise<T> {
 
 /** Creates the tables, indexes and triggers when they are missing. */
 export async function createSchema(db: Db): Promise<void> {
-  await transaction(db, (t) => t.script(SCHEMA));
+  await transaction(db, async (t) => {
+    await t.script(SCHEMA);
+    await setMeta(t, "schema_version", SCHEMA_VERSION);
+  });
 }
 
-/** Drops and recreates the app's own schema only. */
-export async function dropSchema(db: Db): Promise<void> {
+/** Bump when lib/schema.ts changes, so running copies apply it once. */
+export const SCHEMA_VERSION = "1";
+
+/**
+ * Empties the app's own schema by dropping every table and function inside
+ * it. The schema itself is never dropped: on the hosted database the app's
+ * login could not create it again.
+ */
+export async function emptySchema(db: Db): Promise<void> {
   const name = schemaName();
-  await db.script(`drop schema if exists ${name} cascade; create schema ${name};`);
+  await transaction(db, async (t) => {
+    const tables = await t.all<{ tablename: string }>("select tablename from pg_tables where schemaname = $1", [name]);
+    for (const table of tables) await t.script(`drop table if exists ${name}."${table.tablename.replace(/"/g, '""')}" cascade`);
+    const functions = await t.all<{ signature: string }>(
+      "select p.oid::regprocedure::text as signature from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1",
+      [name],
+    );
+    for (const fn of functions) await t.script(`drop function if exists ${fn.signature} cascade`);
+  });
+}
+
+/** True when the schema's tables are already there (so a cold start can skip the DDL). */
+export async function schemaReady(db: Db): Promise<boolean> {
+  const row = await db.get("select 1 as x from pg_tables where schemaname = $1 and tablename = 'app_meta'", [schemaName()]);
+  if (!row) return false;
+  return (await getMeta(db, "schema_version")) === SCHEMA_VERSION;
 }
 
 /** A problem the person using the app can fix; its message is shown to them. */

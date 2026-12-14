@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useActionState } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { cn, IDLE, type ActionResult } from "@/lib/utils";
 
@@ -27,8 +26,10 @@ export function ActionForm({
   messageClassName?: string;
   children: React.ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState(action, IDLE);
-  const [, startTransition] = React.useTransition();
+  // Plain state rather than useActionState: the action's answer is shown as
+  // soon as it arrives, whatever the page refresh that follows it is doing.
+  const [state, setState] = React.useState<ActionResult>(IDLE);
+  const [pending, setPending] = React.useState(false);
   const ref = React.useRef<HTMLFormElement>(null);
 
   React.useEffect(() => {
@@ -45,7 +46,11 @@ export function ActionForm({
         const data = new FormData(event.currentTarget, submitter);
         const question = typeof confirm === "function" ? confirm(data) : confirm;
         if (question && !window.confirm(question)) return;
-        startTransition(() => formAction(data));
+        setPending(true);
+        action(state, data)
+          .then((result) => setState({ ...result }))
+          .catch(() => setState({ ok: false, message: "The server could not be reached. Check the connection and try again." }))
+          .finally(() => setPending(false));
       }}
     >
       <PendingContext.Provider value={pending}>

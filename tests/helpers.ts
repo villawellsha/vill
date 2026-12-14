@@ -1,4 +1,4 @@
-import { createSchema, dropSchema, type Db } from "@/lib/db-core";
+import { createSchema, emptySchema, type Db } from "@/lib/db-core";
 import { addDays, manilaToIso } from "@/lib/dates";
 import { openPglite } from "@/lib/db-pglite";
 import type { Actor, Kind } from "@/lib/types";
@@ -22,7 +22,7 @@ let shared: Promise<Db> | undefined;
 
 export async function emptyDb(): Promise<Db> {
   const db = await (shared ??= openPglite());
-  await dropSchema(db);
+  await emptySchema(db);
   await createSchema(db);
   return db;
 }

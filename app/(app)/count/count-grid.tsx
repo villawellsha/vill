@@ -37,6 +37,20 @@ export function CountGrid({ sessionId, docNo, lines }: { sessionId: number; docN
   const timers = React.useRef(new Map<number, number>());
   const inFlight = React.useRef(new Set<Promise<unknown>>());
 
+  // Leaving the page with a keystroke still waiting: send it now rather than lose it.
+  const latest = React.useRef(rows);
+  latest.current = rows;
+  React.useEffect(() => {
+    const pendingTimers = timers.current;
+    return () => {
+      for (const [itemId, timer] of pendingTimers) {
+        window.clearTimeout(timer);
+        const text = latest.current.find((r) => r.itemId === itemId)?.text.trim() ?? "";
+        if (text === "" || parseQty(text) !== null) void saveCountLineAction(sessionId, itemId, text);
+      }
+    };
+  }, [sessionId]);
+
   const patch = (itemId: number, change: Partial<Row>) => setRows((current) => current.map((r) => (r.itemId === itemId ? { ...r, ...change } : r)));
 
   // Work is saved as it is typed (shortly after the last keystroke, and when leaving the field).
@@ -63,7 +77,7 @@ export function CountGrid({ sessionId, docNo, lines }: { sessionId: number; docN
   const onType = (itemId: number, text: string) => {
     patch(itemId, { text, state: "idle", error: undefined });
     window.clearTimeout(timers.current.get(itemId));
-    timers.current.set(itemId, window.setTimeout(() => save(itemId, text), 600));
+    timers.current.set(itemId, window.setTimeout(() => save(itemId, text), 400));
   };
 
   const flush = async () => {

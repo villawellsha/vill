@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createSchema, emptySchema, schemaReady } from "@/lib/db-core";
 import { fixture } from "./helpers";
 import { formatCentavos, formatQty, parseCost, parseQty, parseSignedQty, qtyPlain, valueCentavos, withUnit } from "@/lib/qty";
 
@@ -41,5 +42,22 @@ describe("schema", () => {
     await expect(f.db.run("update items set qty = -1 where id = $1", [id])).rejects.toThrow();
     const tables = await f.db.all<{ table_schema: string }>("select table_schema from information_schema.tables where table_name in ('items', 'movements')");
     expect(tables.map((t) => t.table_schema)).toEqual(["stock", "stock"]);
+  });
+});
+
+describe("emptying the schema", () => {
+  it("drops the tables and functions inside it but never the schema itself", async () => {
+    const f = await fixture();
+    await f.addItem();
+    await emptySchema(f.db);
+    const left = await f.db.get<{ tables: number; functions: number; schemas: number }>(
+      `select (select count(*)::int from pg_tables where schemaname = 'stock') as tables,
+              (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'stock') as functions,
+              (select count(*)::int from pg_namespace where nspname = 'stock') as schemas`,
+    );
+    expect(left).toEqual({ tables: 0, functions: 0, schemas: 1 });
+    expect(await schemaReady(f.db)).toBe(false);
+    await createSchema(f.db);
+    expect(await schemaReady(f.db)).toBe(true);
   });
 });

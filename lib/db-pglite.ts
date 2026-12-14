@@ -33,6 +33,8 @@ export async function openPglite(dataDir?: string): Promise<Db> {
   await pg.waitReady;
   const name = schemaName();
   // PGlite is a single session, so a session-level search_path is safe here.
-  await pg.exec(`create schema if not exists ${name}; set search_path to ${name};`);
+  const found = await pg.query("select 1 as x from pg_namespace where nspname = $1", [name]);
+  if (found.rows.length === 0) await pg.exec(`create schema ${name}`);
+  await pg.exec(`set search_path to ${name}`);
   return wrap(pg, (fn) => pg.transaction((tx) => fn(wrap(tx, null))) as Promise<never>);
 }
