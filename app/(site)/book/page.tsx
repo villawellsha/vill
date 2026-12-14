@@ -13,9 +13,15 @@ import { getSettings } from "@/lib/site";
 import { addDays, fmtDate, fmtShortDate, fmtTime, isValidDate, timeOf, todayManila } from "@/lib/time";
 import { BookingFinish, type Summary } from "./finish";
 
+const TITLE = "Check your date";
+const DESCRIPTION =
+  "See if Villa Wellsha is free on your date, pick a package and send a booking request in five short steps. No payment needed to request.";
 export const metadata: Metadata = {
-  title: "Check your date",
-  description: "See if Villa Wellsha is free on your date, pick a package and send a booking request in five short steps. No payment needed to request.",
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/book" },
+  openGraph: { title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION, url: "/book" },
+  twitter: { card: "summary_large_image", title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION },
 };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;

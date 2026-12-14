@@ -5,9 +5,15 @@ import { Img } from "@/components/site/img";
 import { PageHeader, PlaceholderTag } from "@/components/site/section";
 import { getContent } from "@/lib/site";
 
+const TITLE = "Gallery";
+const DESCRIPTION =
+  "Photos of Villa Wellsha, a private event place and Airbnb-style stay in Novaliches, Quezon City.";
 export const metadata: Metadata = {
-  title: "Gallery",
-  description: "Photos of Villa Wellsha, a private event place and Airbnb-style stay in Novaliches, Quezon City.",
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/gallery" },
+  openGraph: { title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION, url: "/gallery" },
+  twitter: { card: "summary_large_image", title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION },
 };
 
 export default function GalleryPage() {

@@ -12,9 +12,13 @@ export const metadata: Metadata = {
   title: { default: "Villa Wellsha — event place and Airbnb in Novaliches, Quezon City", template: "%s · Villa Wellsha" },
   description:
     "Villa Wellsha is a private event place and Airbnb-style stay in Novaliches, Quezon City. One booking at a time. Check your date online.",
+  applicationName: "Villa Wellsha",
+  openGraph: { type: "website", siteName: "Villa Wellsha", locale: "en_PH" },
+  twitter: { card: "summary_large_image" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1f3b2d" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

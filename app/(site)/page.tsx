@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BedDouble, Briefcase, Cake, Check, Droplets, Heart, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,19 @@ import { Reveal } from "@/components/site/reveal";
 import { Eyebrow, PlaceholderTag, Section, SectionHeading } from "@/components/site/section";
 import { issueFormToken } from "@/lib/form-token";
 import { getContent, getSettings, publicList, publicReviews, publicStats, publicText } from "@/lib/site";
+import { venueJsonLd } from "@/lib/seo";
 import { occasionLabel } from "@/lib/types";
+
+const TITLE = "Villa Wellsha — private event place and Airbnb in Novaliches, Quezon City";
+const DESCRIPTION =
+  "Book the whole villa for birthdays, baptisms, weddings, reunions, corporate meetings or an overnight stay. One booking at a time. Check your date online.";
+export const metadata: Metadata = {
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/", type: "website" },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+};
 
 const OCCASION_CARDS = [
   { slug: "birthday", title: "Birthdays", line: "From a first birthday to a 70th, with room for the whole clan.", Icon: Cake, href: "/packages?occasion=birthday" },
@@ -66,6 +79,7 @@ export default function HomePage() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(venueJsonLd(settings)).replace(/</g, "\\u003c") }} />
       {/* a. Hero */}
       <section className="relative isolate flex min-h-[78svh] items-end overflow-hidden bg-primary text-primary-foreground md:min-h-[86svh]">
         <Img src={hero} alt="Villa Wellsha, a private event place and stay in Novaliches, Quezon City" fill priority sizes="100vw" className="-z-20 object-cover" />

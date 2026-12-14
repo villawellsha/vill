@@ -8,9 +8,15 @@ import { getSettings } from "@/lib/site";
 import { OCCASIONS } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+const TITLE = "Packages and rates";
+const DESCRIPTION =
+  "Event and overnight-stay packages at Villa Wellsha, Novaliches, Quezon City: time windows, guests included, inclusions and starting rates.";
 export const metadata: Metadata = {
-  title: "Packages and rates",
-  description: "Event and overnight-stay packages at Villa Wellsha, Novaliches, Quezon City: time windows, guests included, inclusions and starting rates.",
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/packages" },
+  openGraph: { title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION, url: "/packages" },
+  twitter: { card: "summary_large_image", title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION },
 };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;

@@ -61,7 +61,7 @@ export function AvailabilityCalendar({
                     {off ? (
                       <span
                         aria-label={`${fmtDate(date)}, not available`}
-                        className="flex aspect-square min-h-11 w-full items-center justify-center rounded-md bg-muted text-muted-foreground/60 line-through"
+                        className="flex aspect-square min-h-11 w-full items-center justify-center rounded-md bg-muted text-muted-foreground line-through"
                       >
                         {day}
                       </span>

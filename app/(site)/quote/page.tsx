@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 import { FormPage } from "@/components/site/form-page";
 
+const TITLE = "Request a custom quote";
+const DESCRIPTION =
+  "Planning something a standard package does not cover? Tell Villa Wellsha your occasion, date, guest count and budget for a custom quote.";
 export const metadata: Metadata = {
-  title: "Request a custom quote",
-  description: "Planning something a standard package does not cover? Tell Villa Wellsha your occasion, date, guest count and budget for a custom quote.",
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/quote" },
+  openGraph: { title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION, url: "/quote" },
+  twitter: { card: "summary_large_image", title: `${TITLE} · Villa Wellsha`, description: DESCRIPTION },
 };
 
 export default function QuotePage() {
