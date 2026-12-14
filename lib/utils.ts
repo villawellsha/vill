@@ -6,5 +6,5 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /** What every server action returns, so forms can show a short message. */
-export type ActionResult = { ok: boolean; message: string; warnings?: string[] };
+export type ActionResult<T = undefined> = { ok: boolean; message: string; data?: T };
 export const IDLE: ActionResult = { ok: true, message: "" };
