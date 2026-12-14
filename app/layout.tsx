@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Fraunces } from "next/font/google";
+import { Manrope, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 
 // Fonts are wired through CSS variables so the design pass can swap them here only.
-const body = Figtree({ variable: "--font-body", subsets: ["latin"], display: "swap" });
+const body = Source_Sans_3({ variable: "--font-body", subsets: ["latin"], display: "swap" });
 // The heading face sets the hero headline, so it is preloaded.
-const heading = Fraunces({ variable: "--font-heading", subsets: ["latin"], display: "swap", axes: ["opsz"], preload: true });
+const heading = Manrope({ variable: "--font-heading", subsets: ["latin"], display: "swap", preload: true });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1f3b2d" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b2c52" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

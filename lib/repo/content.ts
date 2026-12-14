@@ -10,7 +10,7 @@ export const EMPTY_CONTENT: ContentMap = {
   badges: [],
   gallery: [],
   location: { directions: "", parking: "", map_query: "" },
-  hero_image: "/images/hero-placeholder.svg",
+  hero_image: "/images/stock/hero.jpg",
 };
 
 export function getContent<K extends ContentKey>(key: K): ContentMap[K] {

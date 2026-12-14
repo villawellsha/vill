@@ -7,7 +7,7 @@ export function SiteFooter({ settings }: { settings: Settings }) {
     <footer className="mt-auto border-t bg-primary text-primary-foreground">
       <div className="container-page grid gap-10 py-14 md:grid-cols-3">
         <div>
-          <p className="font-display text-2xl font-medium">Villa Wellsha</p>
+          <p className="font-display text-lg font-bold uppercase tracking-[0.22em]">Villa Wellsha</p>
           <p className="mt-2 text-primary-foreground/75">Event place and Airbnb</p>
           <address className="mt-4 not-italic text-primary-foreground/75">{settings.address}</address>
         </div>
@@ -62,7 +62,8 @@ export function SiteFooter({ settings }: { settings: Settings }) {
       </div>
       <div className="border-t border-primary-foreground/15">
         <p className="container-page py-5 pb-24 text-sm text-primary-foreground/60 md:pb-5">
-          © {new Date().getFullYear()} Villa Wellsha, Novaliches, Quezon City
+          © {new Date().getFullYear()} Villa Wellsha, Novaliches, Quezon City. Photos marked illustrative are stock images from Unsplash and do not show the
+          villa itself; message us for current photos.
         </p>
       </div>
     </footer>

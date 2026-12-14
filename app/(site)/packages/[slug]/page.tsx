@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AvailabilityCalendar } from "@/components/site/availability-calendar";
 import { Img } from "@/components/site/img";
 import { timeWindowLabel } from "@/components/site/package-card";
-import { Eyebrow, PlaceholderTag } from "@/components/site/section";
+import { Eyebrow, Illustrative, PlaceholderTag } from "@/components/site/section";
 import { peso } from "@/lib/pricing";
 import { getPackageBySlug } from "@/lib/repo/packages";
 import { unavailableDates } from "@/lib/services/bookings";
@@ -38,7 +38,7 @@ export default async function PackagePage({ params, searchParams }: Props) {
   const unavailable = unavailableDates(pkg, month);
   const weekendNames = [...settings.weekend_days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAY_NAMES[d]);
   const bookHref = `/book?kind=${pkg.kind}&pkg=${pkg.slug}`;
-  const photos = pkg.photos.length ? pkg.photos : ["/images/hero-placeholder.svg"];
+  const photos = pkg.photos.length ? pkg.photos : ["/images/stock/hero.jpg"];
   const inclusions = pkg.inclusions.map(parseInclusion);
   const sample = settings.rates_are_placeholder;
 
@@ -53,7 +53,8 @@ export default async function PackagePage({ params, searchParams }: Props) {
       <div className="grid gap-3 md:grid-cols-4">
         {photos.slice(0, 5).map((src, i) => (
           <div key={src + i} className={`relative overflow-hidden rounded-lg bg-muted ${i === 0 ? "aspect-[3/2] md:col-span-4 md:aspect-[21/9]" : "aspect-[3/2]"}`}>
-            <Img src={src} alt={`${pkg.name} at Villa Wellsha, photo ${i + 1}`} fill priority={i === 0} sizes={i === 0 ? "(min-width: 1152px) 1088px, 100vw" : "(min-width: 768px) 25vw, 100vw"} className="object-cover" />
+            <Img src={src} alt={src.startsWith("/images/stock/") ? `Illustrative photo for ${pkg.name}` : `${pkg.name} at Villa Wellsha, photo ${i + 1}`} fill priority={i === 0} sizes={i === 0 ? "(min-width: 1152px) 1088px, 100vw" : "(min-width: 768px) 25vw, 100vw"} className="object-cover" />
+            {src.startsWith("/images/stock/") ? <Illustrative /> : null}
           </div>
         ))}
       </div>

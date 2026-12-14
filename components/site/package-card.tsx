@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Img } from "@/components/site/img";
-import { PlaceholderTag } from "@/components/site/section";
+import { Illustrative, PlaceholderTag } from "@/components/site/section";
 import { peso } from "@/lib/pricing";
 import { fmtTime } from "@/lib/time";
 import type { Package } from "@/lib/types";
@@ -17,13 +17,14 @@ export function PackageCard({ pkg, sampleRates, priority }: { pkg: Package; samp
     <article className="group flex flex-col overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-lg">
       <div className="relative aspect-[3/2] overflow-hidden bg-muted">
         <Img
-          src={pkg.photos[0] ?? "/images/hero-placeholder.svg"}
-          alt={`${pkg.name} at Villa Wellsha`}
+          src={pkg.photos[0] ?? "/images/stock/hero.jpg"}
+          alt={(pkg.photos[0] ?? "/images/stock/").startsWith("/images/stock/") ? `Illustrative photo for ${pkg.name}` : `${pkg.name} at Villa Wellsha`}
           fill
           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           priority={priority}
           className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
+        {(pkg.photos[0] ?? "/images/stock/").startsWith("/images/stock/") ? <Illustrative /> : null}
       </div>
       <div className="flex flex-1 flex-col p-5">
         <p className="text-sm font-semibold uppercase tracking-[0.12em] text-accent">{pkg.kind === "stay" ? "Stay" : "Event"}</p>

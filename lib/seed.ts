@@ -41,7 +41,7 @@ export const SEED_PACKAGES: PackageInput[] = [
       SAMPLE + "Use of the function area and garden",
       SAMPLE + "On-site caretaker during your event",
     ],
-    photos: ["/images/package-day-event-placeholder.svg"],
+    photos: ["/images/stock/long-table.jpg"],
     sort: 1,
     active: true,
   },
@@ -67,7 +67,7 @@ export const SEED_PACKAGES: PackageInput[] = [
       SAMPLE + "Evening lighting in the function area",
       SAMPLE + "On-site caretaker during your event",
     ],
-    photos: ["/images/package-evening-event-placeholder.svg"],
+    photos: ["/images/stock/evening-toast.jpg"],
     sort: 2,
     active: true,
   },
@@ -94,7 +94,7 @@ export const SEED_PACKAGES: PackageInput[] = [
       SAMPLE + "Use of the function area and garden",
       SAMPLE + "On-site caretaker during your event",
     ],
-    photos: ["/images/package-whole-day-event-placeholder.svg"],
+    photos: ["/images/stock/banquet.jpg"],
     sort: 3,
     active: true,
   },
@@ -120,7 +120,7 @@ export const SEED_PACKAGES: PackageInput[] = [
       SAMPLE + "Kitchen and dining area",
       SAMPLE + "Wi-Fi",
     ],
-    photos: ["/images/package-overnight-stay-placeholder.svg"],
+    photos: ["/images/stock/stay.jpg"],
     sort: 4,
     active: true,
   },
@@ -146,7 +146,7 @@ export const SEED_PACKAGES: PackageInput[] = [
       SAMPLE + "Wi-Fi",
       SAMPLE + "Projector screen or TV",
     ],
-    photos: ["/images/package-corporate-half-day-placeholder.svg"],
+    photos: ["/images/stock/corporate.jpg"],
     sort: 5,
     active: true,
   },
@@ -159,8 +159,24 @@ export function nextMonday(date: string): string {
   return d;
 }
 
+/** Stock photos (Unsplash) that illustrate the occasions. They do not show the villa. */
+const STOCK_GALLERY: [string, string][] = [
+  ["long-table", "a long table set with flowers for a reception"],
+  ["birthday", "balloons at a birthday party"],
+  ["wedding", "a garden wedding aisle with flowers"],
+  ["banquet", "round tables set for a banquet"],
+  ["buffet", "a catering buffet"],
+  ["evening-toast", "guests raising a toast under string lights"],
+  ["corporate", "a meeting room set for a planning day"],
+  ["reunion", "a family group with arms around each other"],
+  ["stay", "a bedroom made up for an overnight stay"],
+  ["cake", "a celebration cake"],
+  ["place-setting", "a place setting with glassware and flowers"],
+  ["workshop", "a small team workshop"],
+];
+
 function seedContent(): void {
-  setContent("hero_image", "/images/hero-placeholder.svg");
+  setContent("hero_image", "/images/stock/hero.jpg");
   setContent("about", {
     heading: "One venue. One booking at a time.",
     body:
@@ -203,11 +219,7 @@ function seedContent(): void {
   setContent("badges", ["One booking at a time", "You deal directly with the host", "Pay the deposit by GCash"]);
   setContent(
     "gallery",
-    Array.from({ length: 12 }, (_, i) => ({
-      src: `/images/gallery-${String(i + 1).padStart(2, "0")}-placeholder.svg`,
-      alt: `Placeholder for gallery photo ${i + 1} of Villa Wellsha`,
-      is_placeholder: true,
-    })),
+    STOCK_GALLERY.map(([file, alt]) => ({ src: `/images/stock/${file}.jpg`, alt: `Illustrative photo: ${alt}`, is_placeholder: false })),
   );
   setContent("location", {
     directions:

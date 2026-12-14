@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="Corporate Half-Day photo">
-  <rect width="1200" height="800" fill="#cfd6cb"/>
-  <path d="M0 800 L360 440.00000000000006 L600 624 L864 360 L1200 640 L1200 800 Z" fill="#bcc5b8"/>
-  <circle cx="960" cy="192" r="56.00000000000001" fill="#bcc5b8"/>
-  <text x="50%" y="46%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="57" font-weight="700" fill="#4f5b53">PLACEHOLDER</text>
-  <text x="50%" y="54%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="33" fill="#4f5b53">Corporate Half-Day photo</text>
-  <text x="50%" y="60%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="25" fill="#5f6b63">Supply: meeting set-up</text>
-</svg>

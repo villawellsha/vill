@@ -3,24 +3,24 @@
 /* Design tokens. Every colour, radius and font in the app comes from here, so
    the look can be changed in one place (see the design pass in DECISIONS.md). */
 :root {
-  /* Garden Estate: deep garden green, soft leaf-white, one brass accent. */
-  --background: #f6f7f2;
-  --foreground: #18261f;
+  /* Grand Hotel: deep navy, clean white, one teal action colour. */
+  --background: #ffffff;
+  --foreground: #14202e;
   --card: #ffffff;
-  --card-foreground: #18261f;
-  --muted: #e9ece3;
-  --muted-foreground: #4f5b53;
-  --border: #d6dbd0;
-  --input: #b9c1b4;
-  --primary: #1f3b2d;
+  --card-foreground: #14202e;
+  --muted: #f2f4f7;
+  --muted-foreground: #4d5a69;
+  --border: #d5dbe2;
+  --input: #a3aebb;
+  --primary: #0b2c52;
   --primary-foreground: #ffffff;
-  --accent: #7f5c15;
+  --accent: #00676d;
   --accent-foreground: #ffffff;
-  --accent-soft: #f1e8d2;
+  --accent-soft: #e2f0f0;
   --destructive: #a3271f;
   --destructive-foreground: #ffffff;
-  --ring: #7f5c15;
-  --radius: 0.375rem;
+  --ring: #00676d;
+  --radius: 0.25rem;
 
   /* Booking status colours (admin calendar and badges). */
   --status-pending: #7a5206;
@@ -57,7 +57,7 @@
   --radius-lg: calc(var(--radius) + 4px);
   --radius-xl: calc(var(--radius) + 10px);
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-heading), ui-serif, Georgia, serif;
+  --font-display: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -80,8 +80,8 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: -0.015em;
+    font-weight: 600;
+    letter-spacing: -0.02em;
     line-height: 1.12;
     text-wrap: balance;
   }

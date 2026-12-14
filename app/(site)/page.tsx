@@ -6,7 +6,7 @@ import { ContactDetails } from "@/components/site/contact-details";
 import { Img } from "@/components/site/img";
 import { InquiryForm } from "@/components/site/inquiry-form";
 import { Reveal } from "@/components/site/reveal";
-import { Eyebrow, PlaceholderTag, Section, SectionHeading } from "@/components/site/section";
+import { Eyebrow, Illustrative, PlaceholderTag, Section, SectionHeading } from "@/components/site/section";
 import { issueFormToken } from "@/lib/form-token";
 import { getContent, getSettings, publicList, publicReviews, publicStats, publicText } from "@/lib/site";
 import { venueJsonLd } from "@/lib/seo";
@@ -24,12 +24,12 @@ export const metadata: Metadata = {
 };
 
 const OCCASION_CARDS = [
-  { slug: "birthday", title: "Birthdays", line: "From a first birthday to a 70th, with room for the whole clan.", Icon: Cake, href: "/packages?occasion=birthday" },
-  { slug: "baptism", title: "Baptisms", line: "A calm reception after church, close to home.", Icon: Droplets, href: "/packages?occasion=baptism" },
-  { slug: "wedding", title: "Weddings", line: "Ceremony and reception in one private place.", Icon: Heart, href: "/packages?occasion=wedding" },
-  { slug: "reunion", title: "Family Reunions", line: "Everyone under one roof, with no strangers at the next table.", Icon: Users, href: "/packages?occasion=reunion" },
-  { slug: "corporate", title: "Corporate Meetings", line: "A quiet off-site for planning days and trainings.", Icon: Briefcase, href: "/packages?occasion=corporate" },
-  { slug: "stay", title: "Overnight Stays", line: "The whole house for the night, Airbnb-style.", Icon: BedDouble, href: "/packages?kind=stay" },
+  { slug: "birthday", img: "/images/stock/birthday.jpg", title: "Birthdays", line: "From a first birthday to a 70th, with room for the whole clan.", Icon: Cake, href: "/packages?occasion=birthday" },
+  { slug: "baptism", img: "/images/stock/baptism.jpg", title: "Baptisms", line: "A calm reception after church, close to home.", Icon: Droplets, href: "/packages?occasion=baptism" },
+  { slug: "wedding", img: "/images/stock/wedding.jpg", title: "Weddings", line: "Ceremony and reception in one private place.", Icon: Heart, href: "/packages?occasion=wedding" },
+  { slug: "reunion", img: "/images/stock/reunion.jpg", title: "Family Reunions", line: "Everyone under one roof, with no strangers at the next table.", Icon: Users, href: "/packages?occasion=reunion" },
+  { slug: "corporate", img: "/images/stock/corporate.jpg", title: "Corporate Meetings", line: "A quiet off-site for planning days and trainings.", Icon: Briefcase, href: "/packages?occasion=corporate" },
+  { slug: "stay", img: "/images/stock/stay.jpg", title: "Overnight Stays", line: "The whole house for the night, Airbnb-style.", Icon: BedDouble, href: "/packages?kind=stay" },
 ];
 
 const TIERS = [
@@ -81,37 +81,51 @@ export default function HomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(venueJsonLd(settings)).replace(/</g, "\\u003c") }} />
       {/* a. Hero */}
-      <section className="relative isolate flex min-h-[78svh] items-end overflow-hidden bg-primary text-primary-foreground md:min-h-[86svh]">
-        <Img src={hero} alt="Villa Wellsha, a private event place and stay in Novaliches, Quezon City" fill priority sizes="100vw" className="-z-20 object-cover" />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 to-black/20" />
-        <div className="container-page pb-14 pt-32 md:pb-24">
-          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.16em] text-white/85">Event place and Airbnb · Novaliches, Quezon City</p>
-          <h1 className="max-w-3xl text-[2.6rem] font-medium leading-[1.05] tracking-tight text-white sm:text-6xl md:text-7xl">
-            The whole villa. Just your party.
+      <section className="relative isolate overflow-hidden bg-primary text-primary-foreground">
+        <Img src={hero} alt="A villa pool lit at dusk, illustrating an evening event" fill priority sizes="100vw" className="-z-20 object-cover" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#061a33]/90 via-[#061a33]/45 to-[#061a33]/25" />
+        <div className="container-page flex min-h-[70svh] flex-col justify-end pb-10 pt-28 md:min-h-[78svh] md:pb-16">
+          <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-white/90">Villa Wellsha · Novaliches, Quezon City</p>
+          <h1 className="max-w-3xl text-[2.5rem] font-semibold leading-[1.05] tracking-tight text-white sm:text-6xl md:text-7xl">
+            Stay grand. Celebrate bigger.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-white/90 md:text-xl">
-            One booking at a time, so you never share the place. See if your date is free in under a minute.
+            The whole villa, just your party. One booking at a time, so you never share the place.
           </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button asChild variant="accent" size="lg">
-              <Link href="/book">Check your date</Link>
+          <form action="/book" method="get" className="mt-8 grid gap-3 rounded-md bg-white p-4 text-foreground shadow-2xl sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_0.8fr_auto] lg:items-end lg:p-5">
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Booking type</span>
+              <select name="kind" defaultValue="event" className="h-12 w-full rounded-md border border-input bg-white px-3 text-base">
+                <option value="event">Event</option>
+                <option value="stay">Overnight stay</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Date</span>
+              <input type="date" name="date" className="h-12 w-full rounded-md border border-input bg-white px-3 text-base" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Guests</span>
+              <input type="number" name="pax" min={1} max={500} inputMode="numeric" placeholder="e.g. 40" className="h-12 w-full rounded-md border border-input bg-white px-3 text-base" />
+            </label>
+            <Button type="submit" variant="accent" size="lg" className="h-12 w-full sm:col-span-2 lg:col-span-1 lg:w-auto">
+              Check availability
             </Button>
+          </form>
+          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1 text-white/90">
             {settings.facebook_url ? (
-              <Button asChild size="lg" variant="outline" className="border-white/60 bg-white/10 text-white hover:bg-white/20">
-                <a href={settings.facebook_url} target="_blank" rel="noopener noreferrer">
-                  Message us on Facebook
-                </a>
-              </Button>
+              <a href={settings.facebook_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-4">
+                Message us on Facebook
+              </a>
             ) : null}
-          </div>
-          {settings.airbnb_url ? (
-            <p className="mt-5 text-white/85">
+            {settings.airbnb_url ? (
               <a href={settings.airbnb_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-4">
                 Also on Airbnb
               </a>
-            </p>
-          ) : null}
+            ) : null}
+          </div>
         </div>
+        {hero.startsWith("/images/stock/") ? <Illustrative /> : null}
       </section>
 
       {/* b. Occasions */}
@@ -120,15 +134,21 @@ export default function HomePage() {
           <Eyebrow>What we host</Eyebrow>
           <SectionHeading>Six occasions. One private venue.</SectionHeading>
         </Reveal>
-        <ul className="mt-10 grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2 lg:grid-cols-3">
-          {OCCASION_CARDS.map(({ slug, title, line, Icon, href }) => (
-            <li key={slug} className="bg-card">
-              <Link href={href} className="group flex h-full min-h-40 flex-col p-6 transition-colors hover:bg-accent-soft md:p-8">
-                <Icon aria-hidden className="size-7 text-accent" strokeWidth={1.5} />
-                <h3 className="mt-5 text-2xl font-medium">{title}</h3>
-                <p className="mt-2 text-muted-foreground">{line}</p>
-                <span className="mt-auto pt-5 font-medium text-accent">
-                  See packages <span aria-hidden className="inline-block transition-transform group-hover:translate-x-1">→</span>
+        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {OCCASION_CARDS.map(({ slug, title, line, Icon, href, img }) => (
+            <li key={slug}>
+              <Link href={href} className="group flex h-full flex-col overflow-hidden rounded-md border bg-card transition-shadow hover:shadow-xl">
+                <span className="relative block aspect-[3/2] overflow-hidden bg-muted">
+                  <Img src={img} alt={`Illustrative photo for ${title.toLowerCase()}`} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none" />
+                  <Illustrative />
+                </span>
+                <span className="flex flex-1 flex-col p-6">
+                  <Icon aria-hidden className="size-6 text-accent" strokeWidth={1.75} />
+                  <h3 className="mt-3 text-2xl font-semibold text-primary">{title}</h3>
+                  <span className="mt-2 block text-muted-foreground">{line}</span>
+                  <span className="mt-auto block pt-5 font-semibold text-accent">
+                    See packages <span aria-hidden className="inline-block transition-transform group-hover:translate-x-1">→</span>
+                  </span>
                 </span>
               </Link>
             </li>
@@ -171,6 +191,7 @@ export default function HomePage() {
             {gallery[0] ? (
               <Reveal className="relative aspect-[4/3] overflow-hidden rounded-lg bg-card">
                 <Img src={gallery[0].src} alt={gallery[0].alt} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
+                {gallery[0].src.startsWith("/images/stock/") ? <Illustrative /> : null}
               </Reveal>
             ) : null}
           </div>
