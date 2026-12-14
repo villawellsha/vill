@@ -1,14 +1,22 @@
-import { resetSchema, type Db } from "@/lib/db-core";
+import { ensureSchema, loadMetricDefinitions, type Db } from "@/lib/db-core";
+import { SCHEMA } from "@/lib/schema";
 import { openPglite } from "@/lib/db-pglite";
 
-// One in-memory Postgres (PGlite) per test file; `freshDb()` hands it back with
-// the schema dropped and recreated, holding the metric definitions and nothing else.
+// One in-memory Postgres (PGlite) per test file; `freshDb()` hands it back emptied,
+// holding the metric definitions and nothing else.
 let shared: Promise<Db> | null = null;
 
 export async function freshDb(): Promise<Db> {
-  shared ??= openPglite();
+  shared ??= openPglite().then(async (db) => {
+    await ensureSchema(db);
+    return db;
+  });
   const db = await shared;
-  await resetSchema(db);
+  // Much faster than dropping the schema: empty every table, restart the ids,
+  // put the trigger function back (one test sabotages it) and reload the metrics.
+  await db.run("truncate entries, targets_override, notes, login_attempts, metrics restart identity cascade");
+  for (const statement of SCHEMA.filter((s) => s.startsWith("create or replace function"))) await db.run(statement);
+  await loadMetricDefinitions(db);
   return db;
 }
 
