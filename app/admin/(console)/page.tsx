@@ -82,7 +82,7 @@ export default async function DashboardPage() {
               {d.todayOrders.map((o) => (
                 <tr key={o.id}>
                   <Td>
-                    <Link href={`/admin/orders/${o.code}`} className="tabular font-medium underline underline-offset-4">
+                    <Link href={`/admin/orders/${o.code}`} className="tabular whitespace-nowrap font-medium underline underline-offset-4">
                       {o.code}
                     </Link>
                   </Td>

@@ -95,7 +95,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               {orders.map((o) => (
                 <tr key={o.id} data-order-row={o.code} className="hover:bg-muted/40">
                   <Td sticky>
-                    <Link href={`/admin/orders/${o.code}`} className="tabular underline underline-offset-4">
+                    <Link href={`/admin/orders/${o.code}`} className="tabular whitespace-nowrap underline underline-offset-4">
                       {o.code}
                     </Link>
                   </Td>
