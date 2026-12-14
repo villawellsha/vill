@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { all, get, openDatabase } from "@/lib/db-core";
 import { seed } from "@/lib/seed";
 import { citiesOf, listProvinces } from "@/lib/ph";
+import { count, useDb } from "./helpers";
 
 describe("schema and seed catalogue", () => {
-  it("seeds 12 products in 3 categories with 4 featured", () => {
-    const db = openDatabase(":memory:");
-    seed(db);
-    expect(get<{ n: number }>(db, "SELECT COUNT(*) AS n FROM products")?.n).toBe(12);
-    expect(all(db, "SELECT DISTINCT category FROM products")).toHaveLength(3);
-    expect(get<{ n: number }>(db, "SELECT COUNT(*) AS n FROM products WHERE featured = 1")?.n).toBe(4);
+  const t = useDb();
+  it("seeds 12 products in 3 categories with 4 featured", async () => {
+    await seed(t.db);
+    expect(await count(t.db, "products")).toBe(12);
+    expect(await t.db.all("select distinct category from products")).toHaveLength(3);
+    expect((await t.db.get<{ n: number }>("select count(*)::int as n from products where featured"))?.n).toBe(4);
+  });
+  it("rolls a transaction back when it throws, and reuses the outer one when nested", async () => {
+    await expect(
+      t.db.tx(async (a) => {
+        await a.tx((b) => b.run("insert into settings (key, value) values ('x', '1')"));
+        throw new Error("stop");
+      }),
+    ).rejects.toThrow("stop");
+    expect(await t.db.get("select 1 from settings where key = 'x'")).toBeUndefined();
   });
 });
 

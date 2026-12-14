@@ -1,15 +1,27 @@
-// npm run seed      -> wipe the store and load the demo data
-// npm run db:empty  -> wipe the store and leave it empty (tables and default settings only)
-import fs from "node:fs";
-import path from "node:path";
-import { openDatabase } from "../lib/db-core";
+// npm run seed      -> drop this app's schema, recreate it and load the demo data
+// npm run db:empty  -> drop this app's schema and recreate it empty (tables and default settings)
+// Stop the app first when using the local PGlite database: only one process may open it.
+import { openFromEnv } from "../lib/db-open";
+import { resetSchema } from "../lib/schema";
 import { seed } from "../lib/seed";
 
-const empty = process.argv[2] === "empty";
-const file = process.env.STORE_DB_PATH || path.join(process.cwd(), "data", "store.db");
-fs.mkdirSync(path.dirname(file), { recursive: true });
-for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(file + suffix, { force: true });
-const db = openDatabase(file);
-if (!empty) seed(db);
-db.close();
-console.log(empty ? `Empty store created: ${file}` : `Store seeded with demo data: ${file}`);
+async function main() {
+  const empty = process.argv[2] === "empty";
+  if (process.env.DATABASE_URL && process.env.ALLOW_REMOTE_RESET !== "1") {
+    console.error("Refusing to wipe the hosted database. DATABASE_URL is set; run again with ALLOW_REMOTE_RESET=1 if you really mean it.");
+    process.exit(1);
+  }
+  const opened = await openFromEnv();
+  try {
+    await resetSchema(opened.db, opened.schema);
+    if (!empty) await seed(opened.db);
+  } finally {
+    await opened.close();
+  }
+  console.log(`${empty ? "Empty store created" : "Store seeded with demo data"}: ${opened.where}`);
+}
+
+main().catch((error) => {
+  console.error(`Seed failed: ${error instanceof Error ? error.message : "unknown error"}`);
+  process.exit(1);
+});

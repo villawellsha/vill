@@ -1,70 +1,73 @@
-// Timestamps are ISO 8601 UTC text. Money is whole pesos.
-export const SCHEMA = `
-CREATE TABLE IF NOT EXISTS products (
-  id INTEGER PRIMARY KEY,
-  slug TEXT NOT NULL UNIQUE,
-  name TEXT NOT NULL,
-  category TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  details TEXT NOT NULL DEFAULT '',
-  how_to_use TEXT NOT NULL DEFAULT '',
-  price INTEGER NOT NULL CHECK (price >= 0),
-  compare_at INTEGER,
-  images TEXT NOT NULL DEFAULT '[]',
-  featured INTEGER NOT NULL DEFAULT 0,
-  active INTEGER NOT NULL DEFAULT 1,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS variants (
-  id INTEGER PRIMARY KEY,
-  product_id INTEGER NOT NULL REFERENCES products(id),
-  name TEXT NOT NULL,
-  sku TEXT NOT NULL DEFAULT '',
-  stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
-  active INTEGER NOT NULL DEFAULT 1
-);
-CREATE TABLE IF NOT EXISTS orders (
-  id INTEGER PRIMARY KEY,
-  code TEXT NOT NULL UNIQUE,
-  customer_name TEXT NOT NULL,
-  mobile TEXT NOT NULL,
-  province TEXT NOT NULL,
-  city TEXT NOT NULL,
-  address TEXT NOT NULL,
-  notes TEXT NOT NULL DEFAULT '',
-  region_group TEXT NOT NULL CHECK (region_group IN ('ncr','luzon','vismin')),
-  payment_method TEXT NOT NULL CHECK (payment_method IN ('cod','gcash')),
-  gcash_ref TEXT,
-  subtotal INTEGER NOT NULL,
-  shipping_fee INTEGER NOT NULL,
-  total INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','confirmed','shipped','delivered','cancelled')),
-  admin_notes TEXT,
-  restocked_at TEXT,
-  idempotency_key TEXT NOT NULL UNIQUE,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS order_items (
-  id INTEGER PRIMARY KEY,
-  order_id INTEGER NOT NULL REFERENCES orders(id),
-  product_id INTEGER NOT NULL REFERENCES products(id),
-  variant_id INTEGER NOT NULL REFERENCES variants(id),
-  name_snapshot TEXT NOT NULL,
-  variant_snapshot TEXT NOT NULL,
-  price_snapshot INTEGER NOT NULL,
-  qty INTEGER NOT NULL CHECK (qty > 0)
-);
-CREATE TABLE IF NOT EXISTS settings (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_products_category ON products(category, active);
-CREATE INDEX IF NOT EXISTS idx_variants_product ON variants(product_id);
-CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, created_at);
-CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
-`;
+import { writeTx, type Db } from "./db-core";
+
+// Timestamps are ISO 8601 UTC text, as the spec defines them. Money is whole pesos.
+// Table names are unqualified: the connection's search_path is the app's schema.
+const TABLES = [
+  `create table if not exists products (
+    id integer generated always as identity primary key,
+    slug text not null unique,
+    name text not null,
+    category text not null,
+    description text not null default '',
+    details text not null default '',
+    how_to_use text not null default '',
+    price integer not null check (price >= 0),
+    compare_at integer,
+    images jsonb not null default '[]',
+    featured boolean not null default false,
+    active boolean not null default true,
+    sort_order integer not null default 0,
+    created_at text not null
+  )`,
+  `create table if not exists variants (
+    id integer generated always as identity primary key,
+    product_id integer not null references products(id),
+    name text not null,
+    sku text not null default '',
+    stock integer not null default 0 check (stock >= 0),
+    active boolean not null default true
+  )`,
+  `create table if not exists orders (
+    id integer generated always as identity primary key,
+    code text not null unique,
+    customer_name text not null,
+    mobile text not null,
+    province text not null,
+    city text not null,
+    address text not null,
+    notes text not null default '',
+    region_group text not null check (region_group in ('ncr','luzon','vismin')),
+    payment_method text not null check (payment_method in ('cod','gcash')),
+    gcash_ref text,
+    subtotal integer not null,
+    shipping_fee integer not null,
+    total integer not null,
+    status text not null default 'new' check (status in ('new','confirmed','shipped','delivered','cancelled')),
+    admin_notes text,
+    restocked_at text,
+    idempotency_key text not null unique,
+    created_at text not null,
+    updated_at text not null
+  )`,
+  `create table if not exists order_items (
+    id integer generated always as identity primary key,
+    order_id integer not null references orders(id),
+    product_id integer not null references products(id),
+    variant_id integer not null references variants(id),
+    name_snapshot text not null,
+    variant_snapshot text not null,
+    price_snapshot integer not null,
+    qty integer not null check (qty > 0)
+  )`,
+  `create table if not exists settings (key text primary key, value text not null)`,
+  // Login lockout lives in the database: a serverless host runs several copies of the app.
+  `create table if not exists login_attempts (ip text primary key, failures integer not null default 0, locked_until text)`,
+  `create table if not exists app_meta (id integer primary key check (id = 1), created_at text not null)`,
+  `create index if not exists idx_products_category on products(category, active)`,
+  `create index if not exists idx_variants_product on variants(product_id)`,
+  `create index if not exists idx_orders_status on orders(status, created_at)`,
+  `create index if not exists idx_order_items_order on order_items(order_id)`,
+];
 
 /** Placeholder values; the owner changes them in /admin/settings. */
 export const DEFAULT_SETTINGS: Record<string, string> = {
@@ -76,3 +79,22 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   shipping_fee_vismin: "200",
   low_stock_threshold: "5",
 };
+
+/** Creates the app's schema and tables when they are missing. Safe to run on every boot. */
+export async function migrate(db: Db, schema: string): Promise<void> {
+  // `schema` has been checked by schemaName(): a plain lower-case identifier.
+  await db.run(`create schema if not exists ${schema}`);
+  await writeTx(db, async (t) => {
+    for (const statement of TABLES) await t.run(statement);
+    await t.run("insert into app_meta (id, created_at) values (1, $1) on conflict (id) do nothing", [new Date().toISOString()]);
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+      await t.run("insert into settings (key, value) values ($1, $2) on conflict (key) do nothing", [key, value]);
+    }
+  });
+}
+
+/** Drops and recreates only the app's own schema. */
+export async function resetSchema(db: Db, schema: string): Promise<void> {
+  await db.run(`drop schema if exists ${schema} cascade`);
+  await migrate(db, schema);
+}

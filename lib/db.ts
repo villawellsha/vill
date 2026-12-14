@@ -1,21 +1,23 @@
 import "server-only";
-import fs from "node:fs";
-import path from "node:path";
-import { openDatabase, type Db } from "./db-core";
+import type { Db } from "./db-core";
+import { openFromEnv } from "./db-open";
+import { migrate } from "./schema";
 
-// One connection for the whole server process. `globalThis` keeps it across
-// hot reloads in development.
-const holder = globalThis as unknown as { __storeDb?: Db };
+// One connection (pool) per server process, kept on `globalThis` so hot
+// reloads in development do not open another. Tables are created on first use.
+const holder = globalThis as unknown as { __shopDb?: Promise<Db> };
 
-export function dbPath(): string {
-  return process.env.STORE_DB_PATH || path.join(process.cwd(), "data", "store.db");
-}
-
-export function getDb(): Db {
-  if (holder.__storeDb) return holder.__storeDb;
-  const file = dbPath();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = openDatabase(file);
-  holder.__storeDb = db;
-  return db;
+export function getDb(): Promise<Db> {
+  if (!holder.__shopDb) {
+    holder.__shopDb = (async () => {
+      const opened = await openFromEnv();
+      await migrate(opened.db, opened.schema);
+      return opened.db;
+    })();
+    // A failed connection must not be remembered for ever.
+    holder.__shopDb.catch(() => {
+      holder.__shopDb = undefined;
+    });
+  }
+  return holder.__shopDb;
 }

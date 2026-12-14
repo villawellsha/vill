@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { all, run, transaction, type Db } from "./db-core";
+import { writeTx, type Db } from "./db-core";
 import { DEFAULT_SETTINGS } from "./schema";
 import type { RegionGroup } from "./types";
 
@@ -13,8 +13,9 @@ export type Settings = {
   heroProductId: number | null;
 };
 
-export function getSettings(db: Db): Settings {
-  const stored = Object.fromEntries(all<{ key: string; value: string }>(db, "SELECT key, value FROM settings").map((r) => [r.key, r.value]));
+export async function getSettings(db: Db): Promise<Settings> {
+  const rows = await db.all<{ key: string; value: string }>("select key, value from settings");
+  const stored = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const text = (key: string) => stored[key] ?? DEFAULT_SETTINGS[key] ?? "";
   const whole = (key: string) => {
     const n = Number(text(key));
@@ -31,8 +32,8 @@ export function getSettings(db: Db): Settings {
   };
 }
 
-export function setSetting(db: Db, key: string, value: string) {
-  run(db, "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
+export async function setSetting(db: Db, key: string, value: string): Promise<void> {
+  await db.run("insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value", [key, value]);
 }
 
 const pesos = (label: string) =>
@@ -60,9 +61,9 @@ export const settingsSchema = z.object({
     .transform(Number),
 });
 
-export function saveSettings(db: Db, raw: unknown): void {
+export async function saveSettings(db: Db, raw: unknown): Promise<void> {
   const values = settingsSchema.parse(raw);
-  transaction(db, () => {
-    for (const [key, value] of Object.entries(values)) setSetting(db, key, String(value));
+  await writeTx(db, async (t) => {
+    for (const [key, value] of Object.entries(values)) await setSetting(t, key, String(value));
   });
 }
