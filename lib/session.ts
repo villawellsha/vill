@@ -29,9 +29,10 @@ export function authConfig(): AuthConfig {
   if (production) {
     if (!owner || !secret) return { ready: false, reason: "missing" };
   } else {
-    if (!owner) (owner = DEV_OWNER), (usingDefaults = true);
-    if (!staff) (staff = DEV_STAFF), (usingDefaults = true);
-    if (!secret) (secret = DEV_SECRET), (usingDefaults = true);
+    usingDefaults = !owner || !staff || !secret;
+    owner ||= DEV_OWNER;
+    staff ||= DEV_STAFF;
+    secret ||= DEV_SECRET;
   }
   if (staff !== null && staff === owner) return { ready: false, reason: "identical" };
   return { ready: true, ownerPassword: owner, staffPassword: staff, secret, usingDefaults };
