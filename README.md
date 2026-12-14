@@ -2,7 +2,13 @@
 
 Employee records, attendance, leave, and a payroll-ready monthly export for a company of roughly 10 to 200 people. It does **no payroll computation**; it produces the numbers payroll needs.
 
-Next.js 15 (App Router), TypeScript, Tailwind CSS, shadcn/ui-style components, and SQLite through `node:sqlite` (built into Node, nothing to install).
+Next.js 15 (App Router), TypeScript, Tailwind CSS, shadcn/ui-style components, and Postgres.
+
+> **Stack change: the database moved from SQLite (`node:sqlite`) to Postgres on Supabase.**
+> The owner decided the app must run on Vercel, and Vercel keeps no files between requests, so a SQLite file cannot hold the data there.
+> The data now lives in a Supabase Postgres database, reached with [postgres.js](https://github.com/porsager/postgres).
+> On your own machine, with no `DATABASE_URL`, the app uses [PGlite](https://pglite.dev) instead: real Postgres compiled to WebAssembly, no server and no account, kept in `data/pg/`. The tests use the same thing in memory.
+> Pages, rules, messages and reports are unchanged.
 
 ## Run it
 
@@ -16,20 +22,32 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and log in with the password `admin`. The first boot creates `data/hris.db` and loads demo data: 12 employees, 30 days of attendance, leave requests and holidays, all dated relative to today.
+Open http://localhost:3000 and log in with the password `admin`. The first boot creates a local database in `data/pg/` and loads demo data: 12 employees, 30 days of attendance, leave requests and holidays, all dated relative to today. The first page takes a few seconds while the local database starts.
 
 ## Before real use
 
-Set two environment variables (see `.env.example`):
+Set these environment variables (see `.env.example`):
 
 | Name | Purpose |
 |---|---|
 | `ADMIN_PASSWORD` | The single shared HR admin password |
 | `SESSION_SECRET` | Key for signing the session cookie |
+| `DATABASE_URL` | Postgres connection string: the Supabase **transaction pooler** URI (port 6543). Unset = local PGlite in `data/pg/` |
+| `DB_SCHEMA` | The schema that holds this app's tables. Defaults to `hr`. The `public` schema is never used |
 
 In development the app falls back to `admin` and a fixed secret and shows a warning banner. In production it refuses every login until both are set.
 
 Then start with an empty database: `npm run db:empty`, log in, and fill in Settings (company name, departments, positions, schedules, leave types, holidays) before adding employees.
+
+## The database
+
+- **On Vercel** set `DATABASE_URL`, `ADMIN_PASSWORD` and `SESSION_SECRET` in the project settings. Without `DATABASE_URL` the app refuses to start there, because it would have nowhere to keep data.
+- **First boot.** The app creates its own schema (`hr`) and tables when they are missing and loads the demo data once. A one-row table, `app_meta`, records that this was done, so it never seeds twice. To start a hosted database empty instead, run `db:empty` against it before the first visit (see below).
+- **Resetting a hosted database is guarded.** `npm run db:reset` and `npm run db:empty` drop and recreate only the app's own schema. When `DATABASE_URL` is set they refuse to run unless `ALLOW_REMOTE_RESET=1` is also set, so nobody wipes the real data by accident. These scripts do not read `.env` files: with nothing exported in the shell they act on the local database.
+- **Writers take turns.** Every change runs in a transaction that first takes one Postgres advisory lock, so two people saving at once cannot interleave (this replaces SQLite's `BEGIN IMMEDIATE`).
+- **Login lockout is stored in a table** (`login_attempts`), not in memory, because a serverless host runs several copies of the app.
+- **Nothing sensitive is logged.** Database errors are reduced to their error code before they can reach a log: driver messages can quote salaries or ID numbers. The connection string is never printed. `HRIS_DB_DEBUG=1` turns full database messages back on and is for local debugging and tests only; never set it on a server.
+- **Not exercised:** this conversion was built and tested on PGlite. The hosted Supabase connection itself has not been run; check one deployment end to end before relying on it.
 
 ## Commands
 
@@ -37,12 +55,12 @@ Then start with an empty database: `npm run db:empty`, log in, and fill in Setti
 |---|---|
 | `npm run dev` | Development server |
 | `npm run build` then `npm run start` | Production build and server |
-| `npm run test` | Rule tests, on an in-memory database |
+| `npm run test` | Rule tests, on an in-memory Postgres (PGlite) |
 | `npm run lint` | Lint |
-| `npm run db:reset` | Delete the database and load the demo data again |
-| `npm run db:empty` | Delete the database and create the tables only (for checking empty states) |
+| `npm run db:reset` | Drop the app's schema and load the demo data again |
+| `npm run db:empty` | Drop the app's schema and create the tables only (for checking empty states) |
 
-Restart the server after `db:reset` or `db:empty`.
+For the local database, stop the server before `db:reset` or `db:empty` and start it again afterwards: only one process can open `data/pg/` at a time.
 
 ## Where things are
 
@@ -53,8 +71,10 @@ Restart the server after `db:reset` or `db:empty`.
 | `lib/reports.ts` | The monthly attendance summary and its CSV |
 | `lib/import.ts`, `lib/csv.ts` | Attendance CSV import, CSV reading and writing |
 | `lib/employees.ts`, `lib/settings.ts`, `lib/dashboard.ts` | Records, reference data, dashboard numbers |
-| `lib/db.ts`, `lib/db-core.ts`, `lib/schema.ts`, `lib/seed.ts` | Connection, helpers, tables, demo data |
-| `lib/session.ts`, `lib/auth.ts`, `middleware.ts` | Signed session cookie, login lockout, route protection |
+| `lib/db-core.ts` | The small async `Db` interface every rule uses, the write-transaction helper, shared lookups |
+| `lib/db-open.ts`, `lib/db.ts` | The two drivers (postgres.js, PGlite), schema creation and first-boot seed; the server's one connection |
+| `lib/schema.ts`, `lib/seed.ts`, `scripts/db.ts` | Tables, demo data, the reset scripts |
+| `lib/session.ts`, `lib/auth.ts`, `lib/lockout.ts`, `middleware.ts` | Signed session cookie, login lockout, route protection |
 | `tests/` | One file per rule area |
 
 ## Decisions worth knowing
