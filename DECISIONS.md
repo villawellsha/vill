@@ -47,3 +47,9 @@ Newest at the bottom.
     buffer), matching "a blackout blocks exactly its own interval".
 13. **Calendar greying for stays** marks a date unavailable when a one-night
     stay checking in that date is not possible.
+14. **Zero-setup development login.** Outside production, a missing
+    `ADMIN_PASSWORD` falls back to `villa-admin` (shown on the login page) and a
+    missing `SESSION_SECRET` to a fixed dev value. In production both must be
+    set or nobody can sign in. Sessions last 12 hours.
+15. **Unauthenticated non-GET requests to /admin get a 401** from the proxy
+    rather than a redirect; server actions also call `requireAdmin()`.
