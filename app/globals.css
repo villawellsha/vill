@@ -77,11 +77,23 @@ body {
   text-transform: uppercase;
 }
 
+/* Sections well below the first screen: the browser skips their layout and
+   painting until they are about to scroll into view. */
+.below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 700px;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* A picture that failed to load (see IMAGE_FALLBACK_SCRIPT) steps aside for the placeholder under it. */
+img[data-failed] {
+  opacity: 0;
 }
 
 /* Hidden from people, visible to form-filling bots. */

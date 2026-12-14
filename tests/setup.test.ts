@@ -37,3 +37,23 @@ describe("Philippine address list", () => {
     expect(citiesOf("../../package")).toBeNull();
   });
 });
+
+describe("reset", () => {
+  const t = testDb();
+  it("empties the app's own schema without dropping it, and leaves other schemas alone", async () => {
+    const { resetSchema } = await import("@/lib/schema");
+    await seed(t.db);
+    await t.db.run("create schema if not exists other");
+    await t.db.run("create table if not exists other.keep (id integer)");
+    await t.db.run("create function shop.leftover() returns integer language sql as 'select 1'");
+    const before = await t.db.get<{ oid: number }>("select oid::int as oid from pg_namespace where nspname = 'shop'");
+    await resetSchema(t.db, "shop");
+    const after = await t.db.get<{ oid: number }>("select oid::int as oid from pg_namespace where nspname = 'shop'");
+    expect(after!.oid).toBe(before!.oid);
+    expect(await count(t.db, "products")).toBe(0);
+    expect(await count(t.db, "orders")).toBe(0);
+    expect(await count(t.db, "settings")).toBe(7);
+    expect(await t.db.get("select 1 as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'shop'")).toBeUndefined();
+    expect(await t.db.get("select 1 as f from pg_tables where schemaname = 'other' and tablename = 'keep'")).toBeTruthy();
+  });
+});

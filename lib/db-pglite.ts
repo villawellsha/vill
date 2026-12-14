@@ -29,7 +29,8 @@ export type OpenDb = { db: Db; close: () => Promise<void> };
 export async function openPglite(schema: string, dir?: string): Promise<OpenDb> {
   const pg = new PGlite(dir);
   await pg.waitReady;
-  await pg.query(`create schema if not exists ${schema}`);
+  const found = await pg.query("select 1 from pg_namespace where nspname = $1", [schema]);
+  if (found.rows.length === 0) await pg.query(`create schema ${schema}`);
   // One embedded session for the life of the process, so SET is enough here.
   await pg.query(`set search_path to ${schema}`);
   const db = wrap(pg, (fn) => pg.transaction((tx) => fn(wrap(tx, null))) as Promise<never>);

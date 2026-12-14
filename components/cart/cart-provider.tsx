@@ -142,6 +142,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [write]);
 
+  // Stable, so effects that depend on them do not re-run on every cart change.
+  const open = React.useCallback(() => setOpen(true), []);
+  const close = React.useCallback(() => setOpen(false), []);
+
   const value = React.useMemo<CartState>(
     () => ({
       ready,
@@ -152,8 +156,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       refreshing,
       notices,
       isOpen,
-      open: () => setOpen(true),
-      close: () => setOpen(false),
+      open,
+      close,
       add(variantId, qty, stock) {
         const current = itemsRef.current;
         const existing = current.find((item) => item.variantId === variantId);
@@ -189,7 +193,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       refresh,
       dismissNotices: () => setNotices([]),
     }),
-    [ready, items, info, threshold, refreshing, notices, isOpen, write, refresh],
+    [ready, items, info, threshold, refreshing, notices, isOpen, open, close, write, refresh],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

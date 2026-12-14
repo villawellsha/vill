@@ -105,7 +105,7 @@ export default async function HomePage() {
       </section>
 
       {categories.length > 0 && (
-        <section aria-labelledby="categories" className="mx-auto max-w-6xl px-5 pt-16 sm:px-6 lg:pt-24">
+        <section aria-labelledby="categories" className="below-fold mx-auto max-w-6xl px-5 pt-16 sm:px-6 lg:pt-24">
           <p className="eyebrow text-accent">Shop by shelf</p>
           <h2 id="categories" className="mt-2 font-display text-3xl tracking-tight sm:text-4xl">
             Three shelves, nothing extra
@@ -135,7 +135,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section id="story" aria-labelledby="story-heading" className="mt-16 scroll-mt-20 bg-muted lg:mt-24">
+      <section id="story" aria-labelledby="story-heading" className="below-fold mt-16 scroll-mt-20 bg-muted lg:mt-24">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-24">
           <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-card lg:aspect-[4/5]">
             <SafeImage src={site.story.image} alt="Seedlings growing in small pots" sizes="(min-width: 1024px) 540px, 100vw" />
@@ -164,7 +164,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section aria-labelledby="gallery" className="mx-auto max-w-6xl px-5 pt-16 sm:px-6 lg:pt-24">
+      <section aria-labelledby="gallery" className="below-fold mx-auto max-w-6xl px-5 pt-16 sm:px-6 lg:pt-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="eyebrow text-accent">From our table to yours</p>

@@ -1,5 +1,6 @@
-// npm run seed      -> drop this app's schema, recreate it and load the demo data
-// npm run db:empty  -> drop this app's schema and recreate it empty (tables and default settings)
+// npm run seed      -> drop every table in this app's own schema, rebuild them and load the demo data
+// npm run db:empty  -> the same, but leave the store empty (tables and default settings only)
+// The schema itself is never dropped, and no other schema is touched.
 // Stop the app first when using the local PGlite database: only one process may open it.
 import { openFromEnv } from "../lib/db-open";
 import { resetSchema } from "../lib/schema";

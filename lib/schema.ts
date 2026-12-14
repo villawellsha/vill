@@ -80,10 +80,21 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   low_stock_threshold: "5",
 };
 
+/**
+ * Makes sure the app's schema exists. Never `create schema if not exists`: on
+ * the hosted database the schema is already there and the app's login has no
+ * right to create schemas, and Postgres checks that right before it checks
+ * existence. So look first, and create only when it is missing.
+ */
+export async function ensureSchema(db: Db, schema: string): Promise<void> {
+  const found = await db.get("select 1 as found from pg_namespace where nspname = $1", [schema]);
+  // `schema` has been checked by schemaName(): a plain lower-case identifier.
+  if (!found) await db.run(`create schema ${schema}`);
+}
+
 /** Creates the app's schema and tables when they are missing. Safe to run on every boot. */
 export async function migrate(db: Db, schema: string): Promise<void> {
-  // `schema` has been checked by schemaName(): a plain lower-case identifier.
-  await db.run(`create schema if not exists ${schema}`);
+  await ensureSchema(db, schema);
   await writeTx(db, async (t) => {
     for (const statement of TABLES) await t.run(statement);
     await t.run("insert into app_meta (id, created_at) values (1, $1) on conflict (id) do nothing", [new Date().toISOString()]);
@@ -93,8 +104,24 @@ export async function migrate(db: Db, schema: string): Promise<void> {
   });
 }
 
-/** Drops and recreates only the app's own schema. */
+const quote = (identifier: string) => `"${identifier.replace(/"/g, '""')}"`;
+
+/**
+ * Empties only the app's own schema, by dropping every table and function
+ * inside it, then builds the tables again. The schema itself is never dropped:
+ * on the hosted database the app's login could not create it again.
+ */
 export async function resetSchema(db: Db, schema: string): Promise<void> {
-  await db.run(`drop schema if exists ${schema} cascade`);
+  await ensureSchema(db, schema);
+  await writeTx(db, async (t) => {
+    const tables = await t.all<{ tablename: string }>("select tablename from pg_tables where schemaname = $1", [schema]);
+    for (const { tablename } of tables) await t.run(`drop table if exists ${schema}.${quote(tablename)} cascade`);
+    const functions = await t.all<{ signature: string; kind: string }>(
+      `select p.oid::regprocedure::text as signature, p.prokind::text as kind
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1`,
+      [schema],
+    );
+    for (const fn of functions) await t.run(`drop ${fn.kind === "p" ? "procedure" : fn.kind === "a" ? "aggregate" : "function"} if exists ${fn.signature} cascade`);
+  });
   await migrate(db, schema);
 }

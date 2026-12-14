@@ -25,6 +25,7 @@ export function ProductCard({ product, sizes, className }: { product: Card; size
   return (
     <Link
       href={`/product/${product.slug}`}
+      prefetch={false}
       className={cn("group block rounded-lg transition-transform duration-200 active:scale-[0.98]", className)}
     >
       <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-muted">

@@ -5,7 +5,7 @@ import { brand } from "@/lib/brand";
 
 export function Footer() {
   return (
-    <footer className="mt-20 bg-secondary text-secondary-foreground">
+    <footer className="below-fold mt-20 bg-secondary text-secondary-foreground">
       <div className="mx-auto max-w-6xl px-5 py-14 sm:px-6 lg:py-20">
         <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-20">
           <section aria-labelledby="faq-heading" id="faqs">

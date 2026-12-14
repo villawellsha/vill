@@ -1,4 +1,4 @@
-import { CartDrawer } from "@/components/cart/cart-drawer";
+import { CartDrawerLazy } from "@/components/cart/cart-drawer-lazy";
 import { CartProvider } from "@/components/cart/cart-provider";
 import { Footer } from "@/components/store/footer";
 import { Header } from "@/components/store/header";
@@ -15,7 +15,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <Header freeShippingThreshold={settings.freeShippingThreshold} />
       <main id="main">{children}</main>
       <Footer />
-      <CartDrawer />
+      <CartDrawerLazy />
     </CartProvider>
   );
 }

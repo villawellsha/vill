@@ -52,16 +52,25 @@ export function FreeShippingBar({ subtotal, threshold }: { subtotal: number; thr
 
 export function CartDrawer() {
   const cart = useCart();
-  const { isOpen, close, refresh, ready } = cart;
+  const { close, refresh, ready } = cart;
+  // Mounted closed, then opened on the next frame, so the first opening slides in like every other.
+  const [entered, setEntered] = React.useState(false);
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => setEntered(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const isOpen = cart.isOpen && entered;
   const panel = React.useRef<HTMLDivElement>(null);
   const opener = React.useRef<Element | null>(null);
   const pathname = usePathname();
 
-  // Close when the customer moves to another page.
+  // Close when the customer moves to another page (not when the drawer first mounts).
+  const lastPath = React.useRef(pathname);
   React.useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
     close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the address changes
-  }, [pathname]);
+  }, [pathname, close]);
 
   // Every time the drawer opens, ask the server for current prices and stock.
   React.useEffect(() => {
