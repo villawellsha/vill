@@ -4,8 +4,13 @@ import { insertInquiry } from "@/lib/repo/inquiries";
 import { createPackage } from "@/lib/repo/packages";
 import { insertReview } from "@/lib/repo/reviews";
 import { DEFAULT_SETTINGS, saveSettings } from "@/lib/repo/settings";
+import { deriveWindow } from "@/lib/availability";
+import { quote } from "@/lib/pricing";
+import { insertBooking } from "@/lib/repo/bookings";
+import { getPackageBySlug } from "@/lib/repo/packages";
+import { insertPayment } from "@/lib/repo/payments";
 import { addDays, addHours, nowManila, todayManila, weekday } from "@/lib/time";
-import type { PackageInput } from "@/lib/types";
+import type { BookingSource, BookingStatus, PackageInput } from "@/lib/types";
 
 // First-boot demo data. Everything the owner has not told us (rates, times,
 // capacity, inclusions, reviews, stats, photos) is a PLACEHOLDER and is
@@ -262,6 +267,99 @@ function seedBlackouts(): void {
   insertBlackout({ start_at: `${addDays(w4, 1)}T08:00`, end_at: `${addDays(w4, 1)}T17:00`, reason: "Maintenance", source: "maintenance" });
 }
 
+interface SeedBooking {
+  pkg: string;
+  /** Event date or check-in date. */
+  date: string;
+  nights?: number;
+  status: BookingStatus;
+  source: BookingSource;
+  name: string;
+  occasion: string;
+  pax: number;
+  /** "deposit", "full" or nothing paid. */
+  paid?: "deposit" | "full";
+  reason?: string;
+  createdHoursAgo: number;
+  requests?: string;
+}
+
+/**
+ * 18 demo bookings relative to today. Blocking bookings never conflict with
+ * each other or with the two blackouts. Week numbers count from next Monday.
+ */
+function seedBookings(): void {
+  const today = todayManila();
+  const now = nowManila();
+  const w = (week: number, dayFromMonday: number) => addDays(nextMonday(today), week * 7 + dayFromMonday);
+  const rows: SeedBooking[] = [
+    { pkg: "day-event", date: addDays(today, -3), status: "completed", source: "facebook", name: "Demo: Santos family", occasion: "baptism", pax: 45, paid: "full", createdHoursAgo: 400 },
+    { pkg: "whole-day-event", date: today, status: "ongoing", source: "phone", name: "Demo: Reyes–Lim wedding", occasion: "wedding", pax: 80, paid: "deposit", createdHoursAgo: 500 },
+    // Corporate half-day ends 12:00; the stay checks in 14:00 the same day:
+    // exactly the 2-hour buffer.
+    { pkg: "corporate-half-day", date: w(0, 1), status: "confirmed", source: "website", name: "Demo: Northgate Trading", occasion: "corporate", pax: 30, paid: "deposit", createdHoursAgo: 130 },
+    { pkg: "overnight-stay", date: w(0, 1), nights: 2, status: "confirmed", source: "facebook", name: "Demo: Cruz barkada", occasion: "stay", pax: 12, paid: "deposit", createdHoursAgo: 96 },
+    // The stay above checks out Thu 12:00; this event starts the same day.
+    { pkg: "evening-event", date: w(0, 3), status: "confirmed", source: "phone", name: "Demo: Lola Nena's 70th", occasion: "birthday", pax: 55, createdHoursAgo: 60 },
+    // Two PENDING requests competing for the same Saturday.
+    { pkg: "whole-day-event", date: w(0, 5), status: "pending", source: "website", name: "Demo: Garcia debut", occasion: "birthday", pax: 90, createdHoursAgo: 72, requests: "We will bring our own lights and sounds." },
+    { pkg: "day-event", date: w(0, 5), status: "pending", source: "facebook", name: "Demo: Baby Theo's baptism", occasion: "baptism", pax: 50, createdHoursAgo: 5 },
+    { pkg: "day-event", date: w(0, 6), status: "declined", source: "website", name: "Demo: Mendoza reunion", occasion: "reunion", pax: 80, reason: "Guest asked for a 2am finish, past our curfew.", createdHoursAgo: 150 },
+    { pkg: "evening-event", date: w(1, 2), status: "cancelled", source: "phone", name: "Demo: Ong anniversary", occasion: "wedding", pax: 40, reason: "Guest moved the party to their home.", createdHoursAgo: 200 },
+    { pkg: "whole-day-event", date: w(1, 5), status: "confirmed", source: "walk_in", name: "Demo: Aquino–Flores wedding", occasion: "wedding", pax: 100, paid: "deposit", createdHoursAgo: 300 },
+    { pkg: "overnight-stay", date: w(1, 6), nights: 2, status: "pending", source: "website", name: "Demo: Tan family", occasion: "reunion", pax: 18, createdHoursAgo: 30 },
+    { pkg: "corporate-half-day", date: w(2, 2), status: "confirmed", source: "phone", name: "Demo: Brightline Inc.", occasion: "corporate", pax: 25, createdHoursAgo: 80 },
+    { pkg: "overnight-stay", date: w(2, 4), nights: 2, status: "confirmed", source: "airbnb", name: "Demo: Airbnb guest (Paolo)", occasion: "stay", pax: 10, paid: "full", createdHoursAgo: 220 },
+    { pkg: "evening-event", date: w(2, 6), status: "pending", source: "website", name: "Demo: Javier despedida", occasion: "reunion", pax: 35, createdHoursAgo: 12 },
+    { pkg: "day-event", date: w(3, 5), status: "confirmed", source: "facebook", name: "Demo: Mia's 7th birthday", occasion: "birthday", pax: 60, paid: "deposit", createdHoursAgo: 110 },
+    { pkg: "evening-event", date: w(3, 6), status: "confirmed", source: "website", name: "Demo: Ramos silver anniversary", occasion: "wedding", pax: 50, paid: "deposit", createdHoursAgo: 90 },
+    { pkg: "overnight-stay", date: w(4, 3), nights: 1, status: "cancelled", source: "website", name: "Demo: Uy family", occasion: "stay", pax: 8, reason: "No deposit received after two follow-ups.", createdHoursAgo: 260 },
+    { pkg: "whole-day-event", date: w(4, 5), status: "pending", source: "other", name: "Demo: Class of 2007 reunion", occasion: "reunion", pax: 70, createdHoursAgo: 2 },
+  ];
+  const opts = { weekendDays: DEFAULT_SETTINGS.weekend_days, depositPercent: DEFAULT_SETTINGS.deposit_percent };
+  const prefix = `VW-${now.slice(2, 4)}${now.slice(5, 7)}-`;
+  rows.forEach((r, i) => {
+    const pkg = getPackageBySlug(r.pkg)!;
+    const window = deriveWindow(
+      pkg,
+      pkg.kind === "stay" ? { checkIn: r.date, checkOut: addDays(r.date, r.nights ?? 1) } : { date: r.date },
+    );
+    const q = quote(pkg, r.date, window.units, r.pax, opts);
+    const created = addHours(now, -r.createdHoursAgo);
+    const decided = r.status === "pending" ? null : addHours(created, 6);
+    const id = insertBooking({
+      code: `${prefix}${String(i + 1).padStart(4, "0")}`,
+      package_id: pkg.id,
+      kind: pkg.kind,
+      occasion: r.occasion,
+      guest_name: r.name,
+      mobile: `+63917555${String(1000 + i)}`,
+      email: null,
+      pax: r.pax,
+      requests: r.requests ?? "",
+      start_at: window.start_at,
+      end_at: window.end_at,
+      units: window.units,
+      subtotal: q.subtotal,
+      extra_pax_total: q.extra_pax_total,
+      total: q.total,
+      price_override_note: null,
+      deposit_due: q.deposit_due,
+      status: r.status,
+      status_reason: r.reason ?? null,
+      source: r.source,
+      created_at: created,
+      decided_at: decided,
+    });
+    if (r.paid) {
+      insertPayment({ booking_id: id, kind: "deposit", amount: q.deposit_due, method: "gcash", ref: `DEMO-${1000 + i}`, received_at: addHours(created, 8) });
+    }
+    if (r.paid === "full") {
+      insertPayment({ booking_id: id, kind: "balance", amount: q.total - q.deposit_due, method: "cash", ref: null, received_at: addHours(created, 30) });
+    }
+  });
+}
+
 export function seedDatabase(): void {
   saveSettings(DEFAULT_SETTINGS);
   for (const p of SEED_PACKAGES) createPackage(p);
@@ -269,4 +367,5 @@ export function seedDatabase(): void {
   seedReviews();
   seedInquiries();
   seedBlackouts();
+  seedBookings();
 }

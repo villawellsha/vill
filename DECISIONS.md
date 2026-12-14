@@ -29,3 +29,21 @@ Newest at the bottom.
    invented facts (no made-up capacity, parking count or curfew hour).
 8. **Seed order.** Step 1 seeds everything except bookings; the 18 bookings are
    seeded in step 2 because their prices come from the pricing engine.
+9. **The "stay followed by a same-day event that only fits because of the
+   buffer" seed** is covered by two confirmed pairs, because no seeded event
+   package starts at 14:00: (a) Corporate Half-Day ends 12:00 and the Overnight
+   Stay checks in at 14:00 the same day, exactly the 2-hour buffer; (b) that stay
+   checks out at 12:00 and an Evening Event starts at 18:00 the same day. The
+   literal 12:00 → 14:00 allowed / 13:00 rejected case is proven in
+   `tests/availability.test.ts`.
+10. **Seed dates are relative to first boot.** One booking is seeded as
+    completed (3 days ago) and one as ongoing (today) so every status appears;
+    the other 16 fall within the next 6 weeks.
+11. **Manual admin bookings may be in the past** (to record what happened) and
+    are refused on any conflict whether saved as pending or confirmed. With a
+    price override, `total` is the override, `deposit_due` is recomputed from
+    it, and the computed `subtotal`/`extra_pax_total` are kept for reference.
+12. **A blackout is checked against blocking bookings by plain overlap** (no
+    buffer), matching "a blackout blocks exactly its own interval".
+13. **Calendar greying for stays** marks a date unavailable when a one-night
+    stay checking in that date is not possible.
