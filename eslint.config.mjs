@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // A separate project that happens to sit in this folder.
     "hris/**",
+    "apps/**",
+    "vill/**",
   ]),
 ]);
 
