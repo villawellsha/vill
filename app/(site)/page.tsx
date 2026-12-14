@@ -12,8 +12,8 @@ import { occasionLabel } from "@/lib/types";
 
 const OCCASION_CARDS = [
   { slug: "birthday", title: "Birthdays", line: "From a first birthday to a 70th, with room for the whole clan.", Icon: Cake, href: "/packages?occasion=birthday" },
-  { slug: "baptism", title: "Baptisms", line: "A calm reception after the church, close to home.", Icon: Droplets, href: "/packages?occasion=baptism" },
-  { slug: "wedding", title: "Weddings", line: "An intimate ceremony and reception in one private place.", Icon: Heart, href: "/packages?occasion=wedding" },
+  { slug: "baptism", title: "Baptisms", line: "A calm reception after church, close to home.", Icon: Droplets, href: "/packages?occasion=baptism" },
+  { slug: "wedding", title: "Weddings", line: "Ceremony and reception in one private place.", Icon: Heart, href: "/packages?occasion=wedding" },
   { slug: "reunion", title: "Family Reunions", line: "Everyone under one roof, with no strangers at the next table.", Icon: Users, href: "/packages?occasion=reunion" },
   { slug: "corporate", title: "Corporate Meetings", line: "A quiet off-site for planning days and trainings.", Icon: Briefcase, href: "/packages?occasion=corporate" },
   { slug: "stay", title: "Overnight Stays", line: "The whole house for the night, Airbnb-style.", Icon: BedDouble, href: "/packages?kind=stay" },
@@ -214,7 +214,7 @@ export default function HomePage() {
         <Reveal className="max-w-2xl">
           <Eyebrow>Ways to book</Eyebrow>
           <SectionHeading>Three ways to lock in your date</SectionHeading>
-          <p className="mt-4 text-lg text-muted-foreground">Pick the one that matches how sure you are. None of them costs anything to start.</p>
+          <p className="mt-4 text-lg text-muted-foreground">Choose by how sure you are. Starting costs nothing.</p>
         </Reveal>
         <div className="mt-12 grid gap-6 lg:grid-cols-3 lg:items-stretch">
           {TIERS.map((t) => (
@@ -322,7 +322,7 @@ export default function HomePage() {
           <div>
             <Eyebrow>Contact</Eyebrow>
             <SectionHeading>Talk to the host</SectionHeading>
-            <p className="mb-6 mt-4 text-lg text-muted-foreground">Call, message, or leave a note here. A real person answers.</p>
+            <p className="mb-6 mt-4 text-lg text-muted-foreground">Call, message or leave a note. The host answers, not a bot.</p>
             <ContactDetails settings={settings} />
           </div>
           <div className="rounded-lg border bg-card p-6 md:p-8">

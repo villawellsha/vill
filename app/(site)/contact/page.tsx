@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function ContactPage() {
-  return <FormPage type="message" eyebrow="Contact" title="Talk to the host" lead="Ask anything about dates, rates or the place. A real person answers." asideTitle="Prefer to call?" />;
+  return <FormPage type="message" eyebrow="Contact" title="Talk to the host" lead="Ask about dates, rates or the place. The host answers, not a bot." asideTitle="Prefer to call?" />;
 }

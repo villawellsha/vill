@@ -15,7 +15,7 @@ export default function GalleryPage() {
   const allPlaceholder = images.length > 0 && images.every((g) => g.is_placeholder);
   return (
     <>
-      <PageHeader eyebrow="Gallery" title="See the place" lead="The spaces you get when the villa is yours." />
+      <PageHeader eyebrow="Gallery" title="See the place" lead="Every space here is yours when you book." />
       <div className="container-page py-10 md:py-14">
         {allPlaceholder ? (
           <p className="mb-6 rounded-md border border-dashed border-[var(--status-pending)] bg-[var(--status-pending-bg)] p-3 text-[var(--status-pending)]">
