@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="Hero photo">
+  <rect width="1920" height="1080" fill="#d9d5cd"/>
+  <path d="M0 1080 L576 594 L960 842.4 L1382.3999999999999 486 L1920 864 L1920 1080 Z" fill="#c8c3b9"/>
+  <circle cx="1536" cy="259.2" r="75.60000000000001" fill="#c8c3b9"/>
+  <text x="50%" y="46%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="77" font-weight="700" fill="#6f6a60">PLACEHOLDER</text>
+  <text x="50%" y="54%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="45" fill="#6f6a60">Hero photo</text>
+  <text x="50%" y="60%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="34" fill="#857f74">Supply: wide shot of the villa at its best</text>
+</svg>
