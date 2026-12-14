@@ -156,3 +156,21 @@ h3 {
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
+
+/* Admin: plain, dense and fast. */
+.admin {
+  font-size: 0.9rem;
+}
+.admin :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) {
+  height: 2.5rem;
+  font-size: 0.9rem;
+  border-radius: 0.5rem;
+}
+.admin textarea {
+  font-size: 0.9rem;
+  border-radius: 0.5rem;
+}
+.admin button,
+.admin a[class*="rounded-full"] {
+  border-radius: 0.5rem;
+}
