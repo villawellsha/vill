@@ -46,11 +46,23 @@ export async function ensureSchema(db: Db): Promise<void> {
   });
 }
 
-/** Drops and recreates this app's own schema only. */
+/**
+ * Empties this app's own schema: drops every table and function inside it,
+ * then creates the tables again. The schema itself is never dropped, because
+ * the app's login could not create it again on the hosted database.
+ */
 export async function resetSchema(db: Db): Promise<void> {
   const schema = schemaName();
-  await db.run(`drop schema if exists "${schema}" cascade`);
-  await db.run(`create schema "${schema}"`);
+  await writeTx(db, async (t) => {
+    const tables = await t.all<{ tablename: string }>("select tablename from pg_tables where schemaname = $1", [schema]);
+    for (const { tablename } of tables) await t.run(`drop table if exists "${schema}"."${tablename}" cascade`);
+    const functions = await t.all<{ name: string; args: string }>(
+      `select p.proname as name, pg_get_function_identity_arguments(p.oid) as args
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = $1 and p.prokind = 'f'`,
+      [schema],
+    );
+    for (const f of functions) await t.run(`drop function if exists "${schema}"."${f.name}"(${f.args}) cascade`);
+  });
   await ensureSchema(db);
 }
 

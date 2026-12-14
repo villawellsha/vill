@@ -28,7 +28,8 @@ export async function pgliteDb(dataDir?: string): Promise<Db & { close(): Promis
   const { PGlite } = await import("@electric-sql/pglite");
   const pg = new PGlite(dataDir);
   const schema = schemaName();
-  await pg.query(`create schema if not exists "${schema}"`);
+  const found = await pg.query("select 1 as found from pg_namespace where nspname = $1", [schema]);
+  if (found.rows.length === 0) await pg.query(`create schema "${schema}"`);
   await pg.query(`set search_path to "${schema}"`);
   const db = pgliteHandle(pg, (fn) => pg.transaction((t) => fn(pgliteHandle(t, null))) as Promise<never>);
   return Object.assign(db, { close: () => pg.close() });
@@ -68,6 +69,9 @@ export async function postgresDb(url: string): Promise<Db & { close(): Promise<v
     onnotice: () => {},
   });
   const db = postgresHandle(sql, sql);
-  await db.run(`create schema if not exists "${schema}"`);
+  // Never "create schema if not exists": on the hosted database the schema already exists and the
+  // app's login has no CREATE right, which Postgres checks before it checks existence (error 42501).
+  const found = await db.get("select 1 as found from pg_namespace where nspname = $1", [schema]);
+  if (!found) await db.run(`create schema "${schema}"`);
   return Object.assign(db, { close: () => sql.end({ timeout: 5 }) });
 }
