@@ -7,7 +7,7 @@ import { at, fixture, OWNER, STAFF } from "./helpers";
 
 const q = (n: number) => Math.round(n * 1000);
 
-describe("1-2. receiving and the weighted average cost", async () => {
+describe("1-2. receiving and the weighted average cost", () => {
   it("receive 10 at ₱50 then 10 at ₱100: quantity 20, average ₱75", async () => {
     const f = await fixture();
     const id = await f.addItem();
@@ -81,7 +81,7 @@ describe("1-2. receiving and the weighted average cost", async () => {
   });
 });
 
-describe("3-6. using", async () => {
+describe("3-6. using", () => {
   it("reduces quantity, leaves the average alone, records the average and the purpose", async () => {
     const f = await fixture();
     const id = await f.addItem();
@@ -149,7 +149,7 @@ describe("3-6. using", async () => {
   });
 });
 
-describe("7-8. physical count", async () => {
+describe("7-8. physical count", () => {
   it("posts a variance of −3 as one adjust of −3 with the reason 'count variance', for both kinds", async () => {
     const f = await fixture();
     const soap = await f.addItem({ name: "Soap", category: f.linens });
@@ -238,11 +238,11 @@ describe("7-8. physical count", async () => {
     await expect(postCount(f.db, STAFF, first.sessionId)).rejects.toThrow(/discarded/);
     await expect(saveCountLine(f.db, first.sessionId, soap, q(4))).rejects.toThrow(/discarded/);
     // A new one can start now.
-    expect(await startCount(f.db, OWNER, { scope: "all" }).docNo).toMatch(/0002$/);
+    expect((await startCount(f.db, OWNER, { scope: "all" })).docNo).toMatch(/0002$/);
   });
 });
 
-describe("9-10. adjustments and cost corrections", async () => {
+describe("9-10. adjustments and cost corrections", () => {
   it("rejects an adjustment that would take stock below zero", async () => {
     const f = await fixture();
     const glass = await f.addItem({ name: "Drinking Glass", kind: "reusable" });
@@ -286,7 +286,7 @@ describe("9-10. adjustments and cost corrections", async () => {
   });
 });
 
-describe("11. movements are immutable", async () => {
+describe("11. movements are immutable", () => {
   it("the database refuses UPDATE and DELETE on movements", async () => {
     const f = await fixture();
     const id = await f.addItem();
@@ -303,7 +303,7 @@ describe("11. movements are immutable", async () => {
   });
 });
 
-describe("12. the cache equals the ledger", async () => {
+describe("12. the cache equals the ledger", () => {
   it("recompute matches after a mixed sequence; a corrupted cache is reported and rebuilt", async () => {
     const f = await fixture();
     const soap = await f.addItem({ name: "Soap" });
@@ -341,7 +341,7 @@ describe("12. the cache equals the ledger", async () => {
   });
 });
 
-describe("13. double submit", async () => {
+describe("13. double submit", () => {
   it("the same form key posts once and returns the first result", async () => {
     const f = await fixture();
     const id = await f.addItem();
@@ -371,7 +371,7 @@ describe("13. double submit", async () => {
   });
 });
 
-describe("14. low stock", async () => {
+describe("14. low stock", () => {
   it("at the minimum is low; one thousandth above is not; inactive is never low", async () => {
     expect(isLow({ qty: 5000, min_on_hand: 5000, active: true })).toBe(true);
     expect(isLow({ qty: 5001, min_on_hand: 5000, active: true })).toBe(false);

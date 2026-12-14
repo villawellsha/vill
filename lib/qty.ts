@@ -45,8 +45,23 @@ export function qtyPlain(thousandths: number): string {
   return `${negative ? "-" : ""}${Math.floor(abs / 1000)}${fraction ? `.${fraction}` : ""}`;
 }
 
+/**
+ * Rounds half up on the number's shortest decimal form, the way a person
+ * working it by hand would: 55.06175 -> 55.0618 even though the nearest
+ * binary double sits a hair below the half.
+ */
+function roundTo(value: number, places: number): number {
+  const text = String(value);
+  if (!Number.isFinite(value) || text.includes("e")) {
+    const factor = 10 ** places;
+    return Math.round(value * factor) / factor;
+  }
+  return Number(`${Math.round(Number(`${text}e${places}`))}e-${places}`);
+}
+
+/** Costs are rounded to 4 decimals. */
 export function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
+  return roundTo(value, 4);
 }
 
 /** "1,234.50" -> 1234.5. Null when not a number of 0 or more, or over 4 decimals. */
@@ -59,7 +74,7 @@ export function parseCost(text: string): number | null {
 
 /** Peso value of a quantity at a unit cost, in whole centavos. */
 export function valueCentavos(thousandths: number, unitCost: number): number {
-  return Math.round((thousandths * unitCost) / 10);
+  return roundTo((thousandths * unitCost) / 10, 0);
 }
 
 /** 123450 centavos -> "₱1,234.50". */

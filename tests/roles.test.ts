@@ -8,7 +8,7 @@ import { fixture, OWNER, STAFF, TODAY } from "./helpers";
 
 const q = (n: number) => Math.round(n * 1000);
 
-describe("16. roles", async () => {
+describe("16. roles", () => {
   it("a staff session is rejected by item editing, adjustments, settings and report downloads", async () => {
     const f = await fixture();
     const id = await f.addItem({ name: "Soap" });

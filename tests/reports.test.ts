@@ -7,7 +7,7 @@ import { at, fixture, OWNER, STAFF, TODAY } from "./helpers";
 
 const q = (n: number) => Math.round(n * 1000);
 
-describe("15. reports", async () => {
+describe("15. reports", () => {
   it("shopping list: shortfall and restock estimate match hand-worked figures, grouped by last supplier", async () => {
     const f = await fixture();
     const soap = await f.addItem({ name: "Soap", min: q(50) });
@@ -108,7 +108,7 @@ describe("15. reports", async () => {
     await postReceipt(f.db, OWNER, { lines: [{ itemId: edge, qty: q(1), unitCost: 20 }] }, { seedAt: at(59) });
 
     const rows = await unusedStock(f.db, TODAY);
-    expect(rows.map((r) => [r.name, r.days, r.valueCentavos]).sort()).toEqual([
+    expect(rows.map((r) => [r.name, r.days, r.valueCentavos] as const).sort((a, b) => a[0].localeCompare(b[0]))).toEqual([
       ["Stale", 75, 20000],
       ["Stale but adjusted", 75, 18000],
     ]);
@@ -145,7 +145,7 @@ describe("15. reports", async () => {
       expect(/[^\r]\n/.test(file.csv)).toBe(false);
       expect(parseCsv(file.csv).length).toBeGreaterThan(1);
     }
-    const csv = await reportCsv(f.db, OWNER, "shopping-list", TODAY).csv;
+    const csv = (await reportCsv(f.db, OWNER, "shopping-list", TODAY)).csv;
     expect(csv).toContain('"=""0012"""'); // leading zeros survive in Excel
     expect(csv).toContain("'=Soap"); // formula neutralised
     await expect(reportCsv(f.db, OWNER, "nope", TODAY)).rejects.toThrow();

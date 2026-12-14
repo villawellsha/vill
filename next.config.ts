@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
+  // PGlite (local database) and postgres.js load on the server only.
+  serverExternalPackages: ["@electric-sql/pglite", "postgres"],
   async headers() {
     return [
       {
