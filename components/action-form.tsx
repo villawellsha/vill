@@ -48,13 +48,16 @@ export function ActionForm({
         startTransition(() => formAction(data));
       }}
     >
-      <PendingContext.Provider value={pending}>{children}</PendingContext.Provider>
+      <PendingContext.Provider value={pending}>
+        <ResultContext.Provider value={state}>{children}</ResultContext.Provider>
+      </PendingContext.Provider>
       <FormMessage state={state} className={messageClassName} />
     </form>
   );
 }
 
 const PendingContext = React.createContext(false);
+const ResultContext = React.createContext<ActionResult>(IDLE);
 
 export function FormMessage({ state, className }: { state: ActionResult<unknown>; className?: string }) {
   return (
@@ -92,8 +95,12 @@ export function useFormKey(): [string, () => void] {
   return [key, renew];
 }
 
-/** Hidden form key for ActionForm-based posting forms. A new key after each success. */
+/** Hidden form key for ActionForm-based posting forms. A fresh key after every answer from the server. */
 export function FormKeyInput() {
-  const [key] = useFormKey();
+  const [key, renew] = useFormKey();
+  const result = React.useContext(ResultContext);
+  React.useEffect(() => {
+    if (result !== IDLE) renew();
+  }, [result, renew]);
   return <input type="hidden" name="formKey" value={key} />;
 }
