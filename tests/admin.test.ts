@@ -64,6 +64,19 @@ describe("products management (spec 6.9)", () => {
     expect((await getProductBySlug(t.db, "pili-nut-brittle"))!.price).toBe(999);
   });
 
+  it("saving the form does not undo an order placed while it was open", async () => {
+    const id = await saveProduct(t.db, product());
+    const opened = (await getAdminProduct(t.db, id))!; // stock 10 and 4
+    await placeOrder(t.db, checkout([{ variantId: opened.variants[0].id, qty: 3 }])); // now 7
+    // The editor changes nothing on the first variant and adds 6 to the second.
+    await saveProduct(t.db, { ...opened, variants: [{ ...opened.variants[0], stockWas: 10 }, { ...opened.variants[1], stock: 10, stockWas: 4 }] });
+    expect(await stockOf(t.db, opened.variants[0].id)).toBe(7);
+    expect(await stockOf(t.db, opened.variants[1].id)).toBe(10);
+    // Lowering by more than is left stops at zero.
+    await saveProduct(t.db, { ...opened, variants: [{ ...opened.variants[0], stock: 0, stockWas: 10 }, { ...opened.variants[1], stock: 10, stockWas: 10 }] });
+    expect(await stockOf(t.db, opened.variants[0].id)).toBe(0);
+  });
+
   it("switches off a removed variant that was ordered, deletes one that never was", async () => {
     const id = await saveProduct(t.db, product());
     const saved = (await getAdminProduct(t.db, id))!;
