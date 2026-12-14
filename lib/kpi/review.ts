@@ -43,9 +43,28 @@ export type Review = {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-export function headline(tiles: Tile[], alarmCount: number): string {
+export type Verdict = {
+  /** Scorecard metrics on target. */
+  on: number;
+  total: number;
+  noData: number;
+  alarms: number;
+  /** good = everything on target and no alarms; bad = an alarm is active; warn = anything in between. */
+  tone: "good" | "bad" | "warn";
+  /** "Good week", "Needs attention", "Mixed week" */
+  word: string;
+};
+
+/** The five-second answer: was the week good? */
+export function verdict(tiles: Tile[], alarmCount: number): Verdict {
   const on = tiles.filter((t) => t.bar?.onTarget).length;
   const noData = tiles.filter((t) => t.missing).length;
+  const tone = alarmCount > 0 ? "bad" : on === tiles.length ? "good" : "warn";
+  return { on, total: tiles.length, noData, alarms: alarmCount, tone, word: tone === "good" ? "Good week" : tone === "bad" ? "Needs attention" : noData === tiles.length ? "No data yet" : "Mixed week" };
+}
+
+export function headline(tiles: Tile[], alarmCount: number): string {
+  const { on, noData } = verdict(tiles, alarmCount);
   const missing = noData > 0 ? ` (${noData} ${plural(noData, "has", "have")} no data)` : "";
   const alarms = alarmCount === 0 ? "no alarms are active" : `${alarmCount} ${plural(alarmCount, "alarm is", "alarms are")} active`;
   return `${on} of ${tiles.length} scorecard ${plural(tiles.length, "metric", "metrics")} ${plural(on, "is", "are")} on target${missing} and ${alarms}.`;

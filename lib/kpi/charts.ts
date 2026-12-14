@@ -246,7 +246,7 @@ export function funnel(ds: Dataset, week: string): Funnel {
 
 // ── Alarm chart ─────────────────────────────────────────────────────────────
 
-export type AlarmPoint = { week: string; label: string; value: Value; target: Value; breach: boolean | null; valueText: string };
+export type AlarmPoint = { week: string; label: string; value: Value; target: Value; breach: boolean | null; valueText: string; targetText: string };
 
 /** The breaching weeks against target, with a little context before them. */
 export function alarmChart(ds: Dataset, metric: Metric, week: string): AlarmPoint[] {
@@ -258,5 +258,6 @@ export function alarmChart(ds: Dataset, metric: Metric, week: string): AlarmPoin
     target: targetAt(ds, metric, w),
     breach: breachAt(ds, metric, w),
     valueText: formatCompact(metric.unit, valueAt(ds, metric, w)),
+    targetText: formatTarget(metric.unit, targetAt(ds, metric, w)),
   }));
 }
