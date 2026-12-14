@@ -182,7 +182,7 @@ export default async function ContentPage() {
 
         <Section id="badges" title="Trust badges" description="Short reassurances shown near the reviews. Only claim what is true every time.">
           <ActionForm action={saveBadgesAction} className="space-y-3">
-            <TextareaField name="badges" label="Badges" hint="One per line, up to 8." defaultValue={badges.join("\n")} rows={4} />
+            <TextareaField id="badges-text" name="badges" label="Badges" hint="One per line, up to 8." defaultValue={badges.join("\n")} rows={4} />
             <FormMessage />
             <SubmitButton variant="outline">Save badges</SubmitButton>
           </ActionForm>

@@ -32,11 +32,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
         <AdminNav newInquiries={newInquiries} />
         <div className="hidden space-y-1 px-5 py-4 text-sm lg:block">
-          <Link href="/" className="block py-2 text-muted-foreground hover:text-foreground">
+          <Link href="/" className="flex min-h-11 items-center text-muted-foreground hover:text-foreground">
             View website ↗
           </Link>
           <form action={logout}>
-            <button type="submit" className="cursor-pointer py-2 text-muted-foreground hover:text-foreground">
+            <button type="submit" className="flex min-h-11 cursor-pointer items-center text-muted-foreground hover:text-foreground">
               Sign out
             </button>
           </form>
