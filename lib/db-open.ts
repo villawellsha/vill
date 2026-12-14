@@ -2,7 +2,7 @@
 // the drivers are imported lazily so nothing here reaches a browser bundle.
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import type { Sql, TransactionSql } from "postgres";
-import { DbError, get, RuleError, run, transaction, type Db } from "./db-core";
+import { all, DbError, get, RuleError, run, transaction, type Db } from "./db-core";
 import { BASE_SETTINGS, SCHEMA } from "./schema";
 import { seed } from "./seed";
 
@@ -151,7 +151,10 @@ export async function ensureSchema(db: Db, schema: string, options: { seed: bool
     if (meta?.schema_version === SCHEMA_VERSION) return;
   }
   await transaction(db, async (db) => {
-    await run(db, `CREATE SCHEMA IF NOT EXISTS "${schema}"`);
+    // On the hosted database the schema is made in advance and this app's login may not create
+    // schemas at all; "CREATE SCHEMA IF NOT EXISTS" asks for that right even when the schema exists.
+    const present = await get(db, "SELECT 1 AS x FROM pg_namespace WHERE nspname = $1", schema);
+    if (!present) await run(db, `CREATE SCHEMA "${schema}"`);
     // Never create tables anywhere else: stop if this connection is not looking at the app's schema.
     const current = await get<{ s: string | null }>(db, "SELECT current_schema() AS s");
     if (current?.s !== schema) throw new DbError(`the connection uses schema "${current?.s ?? "none"}", not "${schema}"`);
@@ -167,10 +170,18 @@ export async function ensureSchema(db: Db, schema: string, options: { seed: bool
   });
 }
 
-/** Drops and recreates this app's schema only. Used by the reset scripts and by tests. */
+/** Empties this app's schema only (its tables and functions), then sets it up again. Used by the reset scripts and by tests. */
 export async function resetSchema(db: Db, schema: string, options: { seed: boolean; today?: string }): Promise<void> {
   await transaction(db, async (db) => {
-    await run(db, `DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    // The schema itself stays: on the hosted database this app's login could not create it again.
+    const tables = await all<{ name: string }>(db, "SELECT tablename AS name FROM pg_tables WHERE schemaname = $1", schema);
+    for (const t of tables) await run(db, `DROP TABLE IF EXISTS "${schema}"."${t.name}" CASCADE`);
+    const functions = await all<{ sig: string }>(
+      db,
+      "SELECT p.oid::regprocedure::text AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1",
+      schema,
+    );
+    for (const f of functions) await run(db, `DROP FUNCTION IF EXISTS ${f.sig} CASCADE`);
   });
   await ensureSchema(db, schema, options);
 }
