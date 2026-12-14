@@ -137,3 +137,90 @@ body {
 .print-only {
   display: none;
 }
+
+/* ── Print: the review on one A4 portrait sheet, black on white ───────────── */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #000000;
+    --card: #ffffff;
+    --card-raised: #ffffff;
+    --card-foreground: #000000;
+    --muted: #ffffff;
+    --muted-foreground: #000000;
+    --faint: #000000;
+    --border: #000000;
+    --border-strong: #000000;
+    --secondary: #ffffff;
+    /* No colour on paper: status is carried by the words and symbols. */
+    --good: #000000;
+    --bad: #000000;
+    --warn: #000000;
+    --data: #000000;
+    --good-soft: transparent;
+    --bad-soft: transparent;
+    --warn-soft: transparent;
+    --destructive-foreground: #000000;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5pt;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .panel {
+    background: none !important;
+    box-shadow: none !important;
+    border: 0.5pt solid #000 !important;
+    border-radius: 0 !important;
+  }
+  .rise {
+    animation: none !important;
+  }
+  .review {
+    max-width: none !important;
+  }
+  .review h1 {
+    font-size: 16pt !important;
+  }
+  .review-headline {
+    border: 1pt solid #000 !important;
+    font-size: 12pt !important;
+    padding: 6pt 8pt !important;
+    margin-bottom: 8pt !important;
+  }
+  .review-section {
+    padding: 6pt 8pt !important;
+    break-inside: avoid;
+  }
+  .review-columns {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 6pt !important;
+  }
+  .review-tag {
+    background: none !important;
+    border: 0.5pt solid #000;
+  }
+  .review table th,
+  .review table td {
+    padding-top: 2.5pt !important;
+    padding-bottom: 2.5pt !important;
+    border-color: #000 !important;
+  }
+}
