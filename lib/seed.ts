@@ -1,4 +1,4 @@
-import { all, run, type Db } from "./db-core";
+import { insertId, resetSchema, writeTx, type Db } from "./db-core";
 import { DEFAULT_SETTINGS, setSetting } from "./settings";
 
 // ── Spaces (spec assumption 1) ────────────────────────────────────────────
@@ -160,37 +160,38 @@ export const SEED_PACKAGES: SeedPackage[] = [
 ];
 
 /** Halls, packages, slots and settings. Used by the seed and by the tests. */
-export function seedBase(db: Db): { halls: Record<string, number> } {
+export async function seedBase(db: Db): Promise<{ halls: Record<string, number> }> {
   const halls: Record<string, number> = {};
   for (const hall of SEED_HALLS) {
-    halls[hall.key] = run(db, "INSERT INTO halls (name, capacity, active) VALUES (?, ?, 1)", hall.name, hall.capacity).id;
+    halls[hall.key] = await insertId(db, "insert into halls (name, capacity, active) values ($1, $2, 1)", [hall.name, hall.capacity]);
   }
-  SEED_PACKAGES.forEach((p, index) => {
-    const id = run(
+  for (const [index, p] of SEED_PACKAGES.entries()) {
+    const id = await insertId(
       db,
-      `INSERT INTO packages (code, name, group_name, summary, inclusions, hall_id, rooms_needed, pricing, price,
+      `insert into packages (code, name, group_name, summary, inclusions, hall_id, rooms_needed, pricing, price,
          base_guests, extra_guest_fee, min_guests, max_guests, damage_deposit, image, active, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-      p.code, p.name, p.group, p.summary, JSON.stringify(p.inclusions), p.hall ? halls[p.hall] : null, p.rooms, p.pricing, p.price,
-      p.baseGuests ?? null, p.extraGuestFee ?? null, p.min, p.max, p.damageDeposit, `/photos/package-${p.code}.jpg`, index + 1,
-    ).id;
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 1, $16)`,
+      [p.code, p.name, p.group, p.summary, JSON.stringify(p.inclusions), p.hall ? halls[p.hall] : null, p.rooms, p.pricing, p.price,
+        p.baseGuests ?? null, p.extraGuestFee ?? null, p.min, p.max, p.damageDeposit, `/photos/package-${p.code}.jpg`, index + 1],
+    );
     for (const slot of p.slots) {
-      run(
-        db,
-        "INSERT INTO package_slots (package_id, label, start_time, end_time, ends_next_day, active) VALUES (?, ?, ?, ?, ?, 1)",
-        id, slot.label, slot.start, slot.end, slot.nextDay ? 1 : 0,
+      await db.run(
+        "insert into package_slots (package_id, label, start_time, end_time, ends_next_day, active) values ($1, $2, $3, $4, $5, 1)",
+        [id, slot.label, slot.start, slot.end, slot.nextDay ? 1 : 0],
       );
     }
-  });
-  for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) setSetting(db, key, value);
+  }
+  for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) await setSetting(db, key, value);
   return { halls };
 }
 
-/** Wipes every table and loads the villa's data. Sample bookings are added in seedBookings. */
-export function seed(db: Db, now: Date = new Date()): { packages: number; bookings: number; blocks: number } {
-  db.exec("DELETE FROM payments; DELETE FROM bookings; DELETE FROM blocks; DELETE FROM package_slots; DELETE FROM packages; DELETE FROM halls; DELETE FROM settings;");
-  seedBase(db);
+/** Wipes this app's schema and loads the villa's data with sample bookings. */
+export async function seed(db: Db, now: Date = new Date()): Promise<{ packages: number; bookings: number; blocks: number }> {
+  await resetSchema(db);
+  await writeTx(db, async (t) => {
+    await seedBase(t);
+  });
   void now;
-  const count = (table: string) => all<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ${table}`)[0].n;
-  return { packages: count("packages"), bookings: count("bookings"), blocks: count("blocks") };
+  const count = async (table: string) => (await db.get<{ n: number }>(`select count(*)::int as n from ${table}`))!.n;
+  return { packages: await count("packages"), bookings: await count("bookings"), blocks: await count("blocks") };
 }

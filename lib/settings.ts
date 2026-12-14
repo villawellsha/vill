@@ -16,8 +16,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   max_days_ahead: "365",
 };
 
-export function getSettings(db: Db): Settings {
-  const rows = db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[];
+export async function getSettings(db: Db): Promise<Settings> {
+  const rows = await db.all<{ key: string; value: string }>("select key, value from settings");
   const map: Record<string, string> = { ...DEFAULT_SETTINGS };
   for (const row of rows) map[row.key] = row.value;
   const int = (key: string) => {
@@ -35,6 +35,6 @@ export function getSettings(db: Db): Settings {
   };
 }
 
-export function setSetting(db: Db, key: string, value: string) {
-  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
+export async function setSetting(db: Db, key: string, value: string): Promise<void> {
+  await db.run("insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value", [key, value]);
 }

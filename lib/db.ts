@@ -1,23 +1,38 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import type { DatabaseSync } from "node:sqlite";
-import { openDatabase } from "./db-core";
+import { ensureSchema, type Db } from "./db-core";
+import { pgliteDb, postgresDb } from "./pg";
 
-// One connection for the whole server process. `globalThis` keeps it across
-// hot reloads in development.
-const holder = globalThis as unknown as { __villaDb?: DatabaseSync };
+// One connection (pool) for the whole server process. `globalThis` keeps it
+// across hot reloads in development.
+const holder = globalThis as unknown as { __villaDb?: Promise<Db> };
 
-export function dbPath(): string {
-  return process.env.VILLA_DB_PATH || path.join(process.cwd(), "data", "villa.db");
+export function localDataDir(): string {
+  return path.join(process.cwd(), "data", "pg");
 }
 
-/** A new database starts empty (tables and settings only). `npm run seed` loads the villa's data. */
-export function getDb(): DatabaseSync {
-  if (holder.__villaDb) return holder.__villaDb;
-  const file = dbPath();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = openDatabase(file);
-  holder.__villaDb = db;
+async function open(): Promise<Db> {
+  const url = process.env.DATABASE_URL;
+  let db: Db;
+  if (url) {
+    db = await postgresDb(url);
+  } else {
+    fs.mkdirSync(localDataDir(), { recursive: true });
+    db = await pgliteDb(localDataDir());
+  }
+  // A new database starts empty (tables and settings only). `npm run seed` loads the villa's data.
+  await ensureSchema(db);
   return db;
+}
+
+export function getDb(): Promise<Db> {
+  if (!holder.__villaDb) {
+    holder.__villaDb = open().catch((error) => {
+      holder.__villaDb = undefined;
+      // Never print the connection string.
+      throw new Error(`Could not open the database (${error instanceof Error ? error.name : "error"}).`);
+    });
+  }
+  return holder.__villaDb;
 }

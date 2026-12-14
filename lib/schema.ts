@@ -1,106 +1,107 @@
-// Section 3 of the spec. Money is whole pesos. Booking times are Manila local
-// time as "YYYY-MM-DD HH:MM"; created_at / updated_at are ISO 8601 UTC.
-export const SCHEMA = `
-CREATE TABLE IF NOT EXISTS halls (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL,
-  capacity INTEGER NOT NULL,
-  active INTEGER NOT NULL DEFAULT 1
-);
-
-CREATE TABLE IF NOT EXISTS packages (
-  id INTEGER PRIMARY KEY,
-  code TEXT NOT NULL UNIQUE,
-  name TEXT NOT NULL,
-  group_name TEXT NOT NULL CHECK (group_name IN ('celebrate','stay')),
-  summary TEXT NOT NULL DEFAULT '',
-  inclusions TEXT NOT NULL DEFAULT '[]',
-  hall_id INTEGER REFERENCES halls(id),
-  rooms_needed INTEGER NOT NULL DEFAULT 0,
-  pricing TEXT NOT NULL CHECK (pricing IN ('flat','per_guest','base_plus_extra')),
-  price INTEGER NOT NULL,
-  base_guests INTEGER,
-  extra_guest_fee INTEGER,
-  min_guests INTEGER NOT NULL,
-  max_guests INTEGER NOT NULL,
-  damage_deposit INTEGER NOT NULL DEFAULT 0,
-  image TEXT NOT NULL DEFAULT '',
-  active INTEGER NOT NULL DEFAULT 1,
-  sort_order INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS package_slots (
-  id INTEGER PRIMARY KEY,
-  package_id INTEGER NOT NULL REFERENCES packages(id),
-  label TEXT NOT NULL,
-  start_time TEXT NOT NULL,
-  end_time TEXT NOT NULL,
-  ends_next_day INTEGER NOT NULL DEFAULT 0,
-  active INTEGER NOT NULL DEFAULT 1
-);
-
-CREATE TABLE IF NOT EXISTS bookings (
-  id INTEGER PRIMARY KEY,
-  code TEXT NOT NULL UNIQUE,
-  token_hash TEXT NOT NULL UNIQUE,
-  package_id INTEGER NOT NULL REFERENCES packages(id),
-  slot_id INTEGER NOT NULL REFERENCES package_slots(id),
-  hall_id INTEGER REFERENCES halls(id),
-  rooms_needed INTEGER NOT NULL,
-  event_date TEXT NOT NULL,
-  start_at TEXT NOT NULL,
-  end_at TEXT NOT NULL,
-  guests INTEGER NOT NULL,
-  occasion TEXT,
-  customer_name TEXT NOT NULL,
-  mobile TEXT NOT NULL,
-  email TEXT,
-  notes TEXT,
-  package_snapshot TEXT NOT NULL,
-  slot_snapshot TEXT NOT NULL,
-  price_total INTEGER NOT NULL,
-  deposit_due INTEGER NOT NULL,
-  damage_deposit INTEGER NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending','confirmed','completed','cancelled')),
-  source TEXT NOT NULL CHECK (source IN ('online','staff')),
-  admin_notes TEXT,
-  cancel_reason TEXT,
-  idempotency_key TEXT NOT NULL UNIQUE,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS payments (
-  id INTEGER PRIMARY KEY,
-  booking_id INTEGER NOT NULL REFERENCES bookings(id),
-  kind TEXT NOT NULL CHECK (kind IN ('deposit','balance','full','damage_deposit','damage_refund','refund','credit')),
-  amount INTEGER NOT NULL,
-  method TEXT NOT NULL CHECK (method IN ('gcash','cash')),
-  reference TEXT,
-  status TEXT NOT NULL CHECK (status IN ('submitted','verified','rejected')),
-  note TEXT,
-  created_at TEXT NOT NULL,
-  verified_at TEXT
-);
-
-CREATE TABLE IF NOT EXISTS blocks (
-  id INTEGER PRIMARY KEY,
-  hall_id INTEGER REFERENCES halls(id),
-  start_at TEXT NOT NULL,
-  end_at TEXT NOT NULL,
-  reason TEXT NOT NULL,
-  created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS settings (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_bookings_date_status ON bookings(event_date, status);
-CREATE INDEX IF NOT EXISTS idx_bookings_status_created ON bookings(status, created_at);
-CREATE INDEX IF NOT EXISTS idx_bookings_hall_start ON bookings(hall_id, start_at);
-CREATE INDEX IF NOT EXISTS idx_payments_booking ON payments(booking_id);
-CREATE INDEX IF NOT EXISTS idx_payments_reference ON payments(reference);
-CREATE INDEX IF NOT EXISTS idx_slots_package ON package_slots(package_id);
-`;
+// Section 3 of the spec, as Postgres tables. Money is whole pesos. Booking
+// times are Manila local time as text "YYYY-MM-DD HH:MM" (they sort in time
+// order); created_at / updated_at are ISO 8601 UTC text, as the spec defines.
+// Flags are integers 0/1. Run one statement at a time by ensureSchema().
+export const SCHEMA: string[] = [
+  `create table if not exists halls (
+    id integer generated always as identity primary key,
+    name text not null,
+    capacity integer not null,
+    active integer not null default 1
+  )`,
+  `create table if not exists packages (
+    id integer generated always as identity primary key,
+    code text not null unique,
+    name text not null,
+    group_name text not null check (group_name in ('celebrate','stay')),
+    summary text not null default '',
+    inclusions text not null default '[]',
+    hall_id integer references halls(id),
+    rooms_needed integer not null default 0,
+    pricing text not null check (pricing in ('flat','per_guest','base_plus_extra')),
+    price integer not null,
+    base_guests integer,
+    extra_guest_fee integer,
+    min_guests integer not null,
+    max_guests integer not null,
+    damage_deposit integer not null default 0,
+    image text not null default '',
+    active integer not null default 1,
+    sort_order integer not null default 0
+  )`,
+  `create table if not exists package_slots (
+    id integer generated always as identity primary key,
+    package_id integer not null references packages(id),
+    label text not null,
+    start_time text not null,
+    end_time text not null,
+    ends_next_day integer not null default 0,
+    active integer not null default 1
+  )`,
+  `create table if not exists bookings (
+    id integer generated always as identity primary key,
+    code text not null unique,
+    token_hash text not null unique,
+    package_id integer not null references packages(id),
+    slot_id integer not null references package_slots(id),
+    hall_id integer references halls(id),
+    rooms_needed integer not null,
+    event_date text not null,
+    start_at text not null,
+    end_at text not null,
+    guests integer not null,
+    occasion text,
+    customer_name text not null,
+    mobile text not null,
+    email text,
+    notes text,
+    package_snapshot text not null,
+    slot_snapshot text not null,
+    price_total integer not null,
+    deposit_due integer not null,
+    damage_deposit integer not null,
+    status text not null check (status in ('pending','confirmed','completed','cancelled')),
+    source text not null check (source in ('online','staff')),
+    admin_notes text,
+    cancel_reason text,
+    idempotency_key text not null unique,
+    created_at text not null,
+    updated_at text not null
+  )`,
+  `create table if not exists payments (
+    id integer generated always as identity primary key,
+    booking_id integer not null references bookings(id),
+    kind text not null check (kind in ('deposit','balance','full','damage_deposit','damage_refund','refund','credit')),
+    amount integer not null,
+    method text not null check (method in ('gcash','cash')),
+    reference text,
+    status text not null check (status in ('submitted','verified','rejected')),
+    note text,
+    created_at text not null,
+    verified_at text
+  )`,
+  `create table if not exists blocks (
+    id integer generated always as identity primary key,
+    hall_id integer references halls(id),
+    start_at text not null,
+    end_at text not null,
+    reason text not null,
+    created_at text not null
+  )`,
+  `create table if not exists settings (
+    key text primary key,
+    value text not null
+  )`,
+  // Login lockout lives in the database: a serverless host runs several copies of the app.
+  `create table if not exists login_attempts (
+    ip text primary key,
+    failures integer not null default 0,
+    locked_until bigint not null default 0
+  )`,
+  `create index if not exists idx_bookings_date_status on bookings(event_date, status)`,
+  `create index if not exists idx_bookings_status_created on bookings(status, created_at)`,
+  `create index if not exists idx_bookings_hall_start on bookings(hall_id, start_at)`,
+  `create index if not exists idx_payments_booking on payments(booking_id)`,
+  `create index if not exists idx_payments_reference on payments(reference)`,
+  `create index if not exists idx_slots_package on package_slots(package_id)`,
+];
