@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-60",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,transform] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60",
   {
     variants: {
       variant: {
@@ -18,6 +18,7 @@ export const buttonVariants = cva(
         default: "h-10 px-4",
         sm: "h-9 px-3",
         xs: "h-8 px-2.5 text-xs",
+        lg: "h-13 rounded-full px-7 text-base font-semibold tracking-wide",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { seed } from "@/lib/seed";
 import { citiesOf, listProvinces } from "@/lib/ph";
-import { count, useDb } from "./helpers";
+import { count, testDb } from "./helpers";
 
 describe("schema and seed catalogue", () => {
-  const t = useDb();
+  const t = testDb();
   it("seeds 12 products in 3 categories with 4 featured", async () => {
     await seed(t.db);
     expect(await count(t.db, "products")).toBe(12);

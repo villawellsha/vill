@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { allowedActions, applyOrderAction, getOrderByCode, placeOrder, saveAdminNotes, type OrderAction } from "@/lib/orders";
 import type { OrderStatus } from "@/lib/types";
-import { addProduct, checkout, count, stockOf, useDb } from "./helpers";
+import { addProduct, checkout, count, stockOf, testDb } from "./helpers";
 
-const t = useDb();
+const t = testDb();
 
 async function place(items: { variantId: number; qty: number }[], over: Record<string, unknown> = {}, now?: Date) {
   const result = await placeOrder(t.db, checkout(items, over), now);

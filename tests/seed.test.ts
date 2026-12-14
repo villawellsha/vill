@@ -3,9 +3,9 @@ import { getDashboard, listOrders } from "@/lib/orders";
 import { seed } from "@/lib/seed";
 import { getSettings } from "@/lib/settings";
 import { orderTotals } from "@/lib/shipping";
-import { count, useDb } from "./helpers";
+import { count, testDb } from "./helpers";
 
-const t = useDb();
+const t = testDb();
 const NOW = new Date("2026-12-14T06:00:00Z"); // 2 PM in Manila
 
 describe("seed (spec section 7)", () => {

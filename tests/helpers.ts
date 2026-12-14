@@ -6,9 +6,9 @@ import { wipe } from "@/lib/seed";
 
 /**
  * One in-memory Postgres (PGlite) per test file, emptied before every test.
- * Use as `const t = useDb();` then `t.db` inside tests.
+ * Use as `const t = testDb();` then `t.db` inside tests.
  */
-export function useDb(): { db: Db } {
+export function testDb(): { db: Db } {
   const holder = {} as { db: Db };
   let close: () => Promise<void> = async () => {};
   beforeAll(async () => {
