@@ -1,4 +1,6 @@
 import { insertMany, writeTx, type Db } from "./db-core";
+import { activeAlarms } from "./kpi/alarms";
+import { loadDataset } from "./kpi/series";
 import { addWeeks, manilaDate, mondayOf } from "./kpi/weeks";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -151,4 +153,11 @@ export async function verifySeed(db: Db, weeks: string[]): Promise<void> {
 
   const slots = (await db.get<{ n: number }>("select count(*)::int as n from entries e join metrics m on m.id = e.metric_id where m.key = 'weekend_slots_pct'"))?.n ?? 0;
   if (slots !== weeks.length - 1) fail(`expected exactly one week without weekend slots, found ${weeks.length - slots}.`);
+
+  // Exactly two metrics in alarm at the reference week, and no others.
+  const ds = await loadDataset(db);
+  const alarms = activeAlarms(ds, weeks[weeks.length - 1]);
+  const found = alarms.map((a) => `${a.metric.key} (${a.streak} weeks)`).sort().join(", ");
+  const expected = "cancellations (4 weeks), gross_margin_pct (3 weeks)";
+  if (found !== expected) fail(`expected exactly these alarms at ${weeks[weeks.length - 1]}: ${expected}. Found: ${found || "none"}.`);
 }

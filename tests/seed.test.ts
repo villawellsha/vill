@@ -54,3 +54,43 @@ describe("seed", () => {
     expect(await db.all("select 1 from notes")).toHaveLength(0);
   });
 });
+
+import { activeAlarms, alarmAt, clearedAlarms } from "@/lib/kpi/alarms";
+import { loadDataset, metricByKey, referenceWeek } from "@/lib/kpi/series";
+import { addWeeks, mondayOf } from "@/lib/kpi/weeks";
+
+describe("seed promises", () => {
+  // Whatever day the seed runs, the story is the same.
+  for (const today of ["2026-12-14", "2026-12-16", "2027-01-03", "2027-01-04", "2028-03-01"]) {
+    it(`exactly two metrics are in alarm at the reference week (seeded on ${today})`, async () => {
+      const db = await freshDb();
+      const { weeks } = await seed(db, today);
+      const ds = await loadDataset(db);
+      const ref = referenceWeek(ds, mondayOf(today))!;
+      expect(ref).toBe(weeks[25]);
+      expect(ref).toBe(addWeeks(mondayOf(today), -1));
+      const alarms = activeAlarms(ds, ref);
+      expect(alarms.map((a) => a.metric.key).sort()).toEqual(["cancellations", "gross_margin_pct"]);
+      expect(alarms.find((a) => a.metric.key === "gross_margin_pct")).toMatchObject({ streak: 3, text: "Gross margin 3 weeks below 65%" });
+      expect(alarms.find((a) => a.metric.key === "cancellations")).toMatchObject({ streak: 4, text: "Cancellations 4 weeks above 1" });
+    });
+  }
+
+  it("one metric was in alarm two weeks ago and has recovered", async () => {
+    const db = await freshDb();
+    const { weeks } = await seed(db, "2026-12-14");
+    const ds = await loadDataset(db);
+    const enquiries = metricByKey(ds, "enquiries");
+    expect(alarmAt(ds, enquiries, weeks[23])).toEqual({ inAlarm: true, streak: 3 });
+    expect(alarmAt(ds, enquiries, weeks[25])).toEqual({ inAlarm: false, streak: 0 });
+    expect(clearedAlarms(ds, weeks[25]).map((c) => c.metric.key)).toEqual(["enquiries"]);
+  });
+
+  it("refuses to load data that does not produce exactly those two alarms", async () => {
+    const db = await freshDb();
+    // With a cancellations limit of 5 there would be only one alarm.
+    await db.run("update metrics set target = 5 where key = 'cancellations'");
+    await expect(seed(db, "2026-12-14")).rejects.toThrow(/Seed self-check failed: expected exactly these alarms/);
+    expect(await db.all("select 1 from entries")).toHaveLength(0);
+  });
+});
