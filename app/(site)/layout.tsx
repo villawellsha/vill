@@ -6,8 +6,8 @@ import { getSettings } from "@/lib/site";
 // Every public page reads live data (availability, content, settings).
 export const dynamic = "force-dynamic";
 
-export default function SiteLayout({ children }: { children: React.ReactNode }) {
-  const settings = getSettings();
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const settings = await getSettings();
   return (
     <>
       <SiteHeader />

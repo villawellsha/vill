@@ -27,7 +27,7 @@ export default async function Dashboard() {
   const now = nowManila();
   const today = dateOf(now);
   const month = monthOf(today);
-  const all = listBookings();
+  const all = await listBookings();
   const live = all.filter((b) => BLOCKING_STATUSES.includes(b.status));
 
   const todays = live.flatMap((b): { b: BookingRow; what: string; at: string }[] => {
@@ -43,7 +43,7 @@ export default async function Dashboard() {
   const upcoming = live.filter((b) => dateOf(b.start_at) > today && dateOf(b.start_at) <= weekEnd);
   const pending = all.filter((b) => b.status === "pending").sort((a, b) => a.created_at.localeCompare(b.created_at));
   const unpaid = all.filter((b) => b.status === "confirmed" && b.paid < b.deposit_due);
-  const newInquiries = countNewInquiries();
+  const newInquiries = await countNewInquiries();
 
   // Distinct dates this month touched by a booking that holds the venue.
   const booked = new Set<string>();

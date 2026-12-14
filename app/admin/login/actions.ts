@@ -17,15 +17,15 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     return { error: "Admin login is not set up. Set ADMIN_PASSWORD and SESSION_SECRET on the server." };
   }
   const ip = await clientIp();
-  if (isLimited("login", ip, LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS)) {
+  if (await isLimited("login", ip, LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS)) {
     return { error: "Too many failed attempts. Try again in 15 minutes." };
   }
   const parsed = schema.safeParse({ password: formData.get("password") });
   if (!parsed.success || !checkPassword(parsed.data.password)) {
-    hit("login", ip);
+    await hit("login", ip);
     return { error: "Wrong password." };
   }
-  reset("login", ip);
+  await reset("login", ip);
   await startSession();
   redirect("/admin");
 }

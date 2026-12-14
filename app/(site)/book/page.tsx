@@ -41,12 +41,12 @@ export default async function BookPage({ searchParams }: { searchParams: Search 
     const v = raw[k];
     return (Array.isArray(v) ? v[0] : v)?.trim() || "";
   };
-  const settings = getSettings();
+  const settings = await getSettings();
   const today = todayManila();
-  const hasPackages = listPackages({ activeOnly: true }).length > 0;
+  const hasPackages = (await listPackages({ activeOnly: true })).length > 0;
 
   // ---- Read the state from the URL, trusting nothing ----
-  const preselected = get("pkg") ? getPackageBySlug(get("pkg")) : null;
+  const preselected = get("pkg") ? await getPackageBySlug(get("pkg")) : null;
   const pkgSlug = preselected?.active ? preselected.slug : "";
   const kind: "event" | "stay" | "" = get("kind") === "event" || get("kind") === "stay" ? (get("kind") as "event" | "stay") : preselected?.active ? preselected.kind : "";
   const date = get("date");
@@ -76,7 +76,7 @@ export default async function BookPage({ searchParams }: { searchParams: Search 
   let chosen: Offer | undefined;
   let notice = "";
   if (step === "package" && kind) {
-    offers = offersFor(kind, kind === "stay" ? { checkIn, checkOut } : { date }, pax);
+    offers = await offersFor(kind, kind === "stay" ? { checkIn, checkOut } : { date }, pax);
     if (pkgSlug) chosen = offers.find((o) => o.pkg.slug === pkgSlug);
     if ((wanted === "details" || wanted === "review") && chosen) step = wanted;
     else if (pkgSlug && !chosen && preselected && preselected.kind === kind) {

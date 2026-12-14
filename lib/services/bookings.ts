@@ -41,17 +41,17 @@ import type {
 export type VenueContext = AvailabilityContext<BookingRow, Blackout>;
 export type VenueHolder = Holder<BookingRow, Blackout>;
 
-export function venueContext(): VenueContext {
+export async function venueContext(): Promise<VenueContext> {
   return {
-    bookings: listBlockingBookings(),
-    blackouts: listBlackouts(),
-    bufferHours: getSettings().buffer_hours,
+    bookings: await listBlockingBookings(),
+    blackouts: await listBlackouts(),
+    bufferHours: (await getSettings()).buffer_hours,
     now: nowManila(),
   };
 }
 
-export function priceFor(pkg: Package, window: BookingWindow, pax: number): Quote {
-  const s = getSettings();
+export async function priceFor(pkg: Package, window: BookingWindow, pax: number): Promise<Quote> {
+  const s = await getSettings();
   return quote(pkg, dateOf(window.start_at), window.units, pax, {
     weekendDays: s.weekend_days,
     depositPercent: s.deposit_percent,
@@ -74,10 +74,10 @@ export interface Offer {
 }
 
 /** Active packages of this kind that are free for the dates and fit the guest count. */
-export function offersFor(kind: PackageKind, sel: WindowSelection, pax: number): Offer[] {
-  const ctx = venueContext();
+export async function offersFor(kind: PackageKind, sel: WindowSelection, pax: number): Promise<Offer[]> {
+  const ctx = await venueContext();
   const offers: Offer[] = [];
-  for (const pkg of listPackages({ activeOnly: true })) {
+  for (const pkg of await listPackages({ activeOnly: true })) {
     if (pkg.kind !== kind) continue;
     let window: BookingWindow;
     try {
@@ -86,13 +86,14 @@ export function offersFor(kind: PackageKind, sel: WindowSelection, pax: number):
       continue;
     }
     if (!checkAvailability(pkg, window, pax, ctx).ok) continue;
-    offers.push({ pkg, window, quote: priceFor(pkg, window, pax) });
+    offers.push({ pkg, window, quote: await priceFor(pkg, window, pax) });
   }
   return offers;
 }
 
 /** Dates in `month` on which this package cannot start (taken, blacked out or past). */
-export function unavailableDates(pkg: Package, month: string, ctx: VenueContext = venueContext()): string[] {
+export async function unavailableDates(pkg: Package, month: string, ctx?: VenueContext): Promise<string[]> {
+  ctx ??= await venueContext();
   const out: string[] = [];
   for (const date of eachDate(`${month}-01`, `${addMonths(month, 1)}-01`)) {
     const sel = pkg.kind === "stay" ? { checkIn: date, checkOut: addDays(date, 1) } : { date };
@@ -125,9 +126,9 @@ function unavailableMessage(reason: "too_many_guests" | "past" | "booking" | "bl
 }
 
 /** A guest's request from the website. Always PENDING; must be available right now. */
-export function createPublicBooking(input: { packageSlug: string; sel: WindowSelection } & BookingDetails): CreateResult {
-  return tx(() => {
-    const pkg = getPackageBySlug(input.packageSlug);
+export async function createPublicBooking(input: { packageSlug: string; sel: WindowSelection } & BookingDetails): Promise<CreateResult> {
+  return tx(async () => {
+    const pkg = await getPackageBySlug(input.packageSlug);
     if (!pkg || !pkg.active) return { ok: false, message: "That package is no longer offered." };
     let window: BookingWindow;
     try {
@@ -135,12 +136,12 @@ export function createPublicBooking(input: { packageSlug: string; sel: WindowSel
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }
-    const avail = checkAvailability(pkg, window, input.pax, venueContext());
+    const avail = checkAvailability(pkg, window, input.pax, await venueContext());
     if (!avail.ok) return { ok: false, message: unavailableMessage(avail.reason, pkg) };
-    const q = priceFor(pkg, window, input.pax);
+    const q = await priceFor(pkg, window, input.pax);
     const now = nowManila();
-    const id = insertBooking({
-      code: nextBookingCode(codePrefix(now)),
+    const id = await insertBooking({
+      code: await nextBookingCode(codePrefix(now)),
       package_id: pkg.id,
       kind: pkg.kind,
       occasion: input.occasion,
@@ -163,7 +164,7 @@ export function createPublicBooking(input: { packageSlug: string; sel: WindowSel
       created_at: now,
       decided_at: null,
     });
-    return { ok: true, booking: getBooking(id)! };
+    return { ok: true, booking: (await getBooking(id))! };
   });
 }
 
@@ -172,7 +173,7 @@ export function createPublicBooking(input: { packageSlug: string; sel: WindowSel
  * the same conflict check and cannot be saved on top of a blocking booking or
  * a blackout. Past dates are allowed so the owner can record what happened.
  */
-export function createAdminBooking(
+export async function createAdminBooking(
   input: {
     packageId: number;
     sel: WindowSelection;
@@ -181,9 +182,9 @@ export function createAdminBooking(
     priceOverride: number | null;
     priceOverrideNote: string | null;
   } & BookingDetails,
-): CreateResult {
-  return tx(() => {
-    const pkg = getPackage(input.packageId);
+): Promise<CreateResult> {
+  return tx(async () => {
+    const pkg = await getPackage(input.packageId);
     if (!pkg) return { ok: false, message: "Package not found." };
     let window: BookingWindow;
     try {
@@ -192,19 +193,19 @@ export function createAdminBooking(
       return { ok: false, message: (e as Error).message };
     }
     if (input.pax > pkg.max_pax) return { ok: false, message: unavailableMessage("too_many_guests", pkg) };
-    const holder = findHolder(window, venueContext());
+    const holder = findHolder(window, await venueContext());
     if (holder) {
       return { ok: false, message: `Not saved: that window is held by ${describeHolder(holder)}.`, holder };
     }
-    const q = priceFor(pkg, window, input.pax);
+    const q = await priceFor(pkg, window, input.pax);
     const overridden = input.priceOverride != null;
     if (overridden && !input.priceOverrideNote) {
       return { ok: false, message: "Add a note explaining the price override." };
     }
     const total = overridden ? input.priceOverride! : q.total;
     const now = nowManila();
-    const id = insertBooking({
-      code: nextBookingCode(codePrefix(now)),
+    const id = await insertBooking({
+      code: await nextBookingCode(codePrefix(now)),
       package_id: pkg.id,
       kind: pkg.kind,
       occasion: input.occasion,
@@ -220,14 +221,14 @@ export function createAdminBooking(
       extra_pax_total: q.extra_pax_total,
       total,
       price_override_note: overridden ? input.priceOverrideNote : null,
-      deposit_due: depositFor(total, getSettings().deposit_percent),
+      deposit_due: depositFor(total, (await getSettings()).deposit_percent),
       status: input.status,
       status_reason: null,
       source: input.source,
       created_at: now,
       decided_at: input.status === "confirmed" ? now : null,
     });
-    return { ok: true, booking: getBooking(id)! };
+    return { ok: true, booking: (await getBooking(id))! };
   });
 }
 
@@ -235,17 +236,17 @@ export type ActionResult = { ok: true } | { ok: false; message: string; holder?:
 
 /**
  * Confirm a pending booking. Availability is re-checked inside the same
- * BEGIN IMMEDIATE transaction as the status change, so two confirmations can
+ * locked transaction as the status change, so two confirmations can
  * never both win the same window.
  */
-export function confirmBooking(id: number): ActionResult {
-  return tx(() => {
-    const booking = getBooking(id);
+export async function confirmBooking(id: number): Promise<ActionResult> {
+  return tx(async () => {
+    const booking = await getBooking(id);
     if (!booking) return { ok: false, message: "Booking not found." };
     if (booking.status !== "pending") {
       return { ok: false, message: `Only a pending booking can be confirmed (this one is ${booking.status}).` };
     }
-    const holder = findHolder(booking, venueContext(), booking.id);
+    const holder = findHolder(booking, await venueContext(), booking.id);
     if (holder) {
       return {
         ok: false,
@@ -253,7 +254,7 @@ export function confirmBooking(id: number): ActionResult {
         holder,
       };
     }
-    setBookingStatus(id, "confirmed", null, nowManila());
+    await setBookingStatus(id, "confirmed", null, nowManila());
     return { ok: true };
   });
 }
@@ -268,51 +269,51 @@ export const ALLOWED_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
 };
 
 /** Move a booking along the allowed paths only. */
-export function changeStatus(id: number, to: BookingStatus, reason?: string | null): ActionResult {
+export async function changeStatus(id: number, to: BookingStatus, reason?: string | null): Promise<ActionResult> {
   if (to === "confirmed") return confirmBooking(id);
-  return tx(() => {
-    const booking = getBooking(id);
+  return tx(async () => {
+    const booking = await getBooking(id);
     if (!booking) return { ok: false, message: "Booking not found." };
     if (!ALLOWED_TRANSITIONS[booking.status].includes(to)) {
       return { ok: false, message: `A ${booking.status} booking cannot be moved to ${to}.` };
     }
     const needsReason = to === "declined" || to === "cancelled";
     if (needsReason && !reason?.trim()) return { ok: false, message: "Please give a reason." };
-    setBookingStatus(id, to, needsReason ? reason!.trim() : null, needsReason ? nowManila() : null);
+    await setBookingStatus(id, to, needsReason ? reason!.trim() : null, needsReason ? nowManila() : null);
     return { ok: true };
   });
 }
 
-export function recordPayment(
+export async function recordPayment(
   bookingId: number,
   p: { kind: PaymentKind; amount: number; method: PaymentMethod; ref: string | null; received_at: string },
-): ActionResult {
-  return tx(() => {
-    const booking = getBooking(bookingId);
+): Promise<ActionResult> {
+  return tx(async () => {
+    const booking = await getBooking(bookingId);
     if (!booking) return { ok: false, message: "Booking not found." };
     if (booking.status === "declined" || booking.status === "cancelled") {
       return { ok: false, message: `Cannot record a payment on a ${booking.status} booking.` };
     }
-    insertPayment({ booking_id: bookingId, ...p });
+    await insertPayment({ booking_id: bookingId, ...p });
     return { ok: true };
   });
 }
 
 /** A blackout cannot be saved over a booking that holds the venue. */
-export function createBlackout(input: {
+export async function createBlackout(input: {
   start_at: string;
   end_at: string;
   reason: string;
   source: BlackoutSource;
-}): ActionResult {
-  return tx(() => {
+}): Promise<ActionResult> {
+  return tx(async () => {
     if (input.end_at <= input.start_at) return { ok: false, message: "The end must be after the start." };
-    const clash = listBlockingBookings().find((b) => intervalsOverlap(input, b));
+    const clash = (await listBlockingBookings()).find((b) => intervalsOverlap(input, b));
     if (clash) {
       const holder: VenueHolder = { type: "booking", booking: clash };
       return { ok: false, message: `Not saved: that time is held by ${describeHolder(holder)}.`, holder };
     }
-    insertBlackout(input);
+    await insertBlackout(input);
     return { ok: true };
   });
 }

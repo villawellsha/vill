@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { one, query } from "@/lib/db";
 import type { Inquiry, InquiryStatus, InquiryType } from "@/lib/types";
 
 type Row = Record<string, unknown>;
@@ -19,7 +19,7 @@ const toInquiry = (r: Row): Inquiry => ({
   created_at: String(r.created_at),
 });
 
-export function listInquiries(filter: { type?: InquiryType; status?: InquiryStatus } = {}): Inquiry[] {
+export async function listInquiries(filter: { type?: InquiryType; status?: InquiryStatus } = {}): Promise<Inquiry[]> {
   const where: string[] = [];
   const args: string[] = [];
   if (filter.type) {
@@ -31,28 +31,27 @@ export function listInquiries(filter: { type?: InquiryType; status?: InquiryStat
     args.push(filter.status);
   }
   const sql = `SELECT * FROM inquiries ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC, id DESC`;
-  return (getDb().prepare(sql).all(...args) as Row[]).map(toInquiry);
+  return (await query(sql, args)).map(toInquiry);
 }
 
-export function getInquiry(id: number): Inquiry | null {
-  const r = getDb().prepare("SELECT * FROM inquiries WHERE id = ?").get(id) as Row | undefined;
+export async function getInquiry(id: number): Promise<Inquiry | null> {
+  const r = await one("SELECT * FROM inquiries WHERE id = ?", [id]);
   return r ? toInquiry(r) : null;
 }
 
-export function countNewInquiries(): number {
-  const r = getDb().prepare("SELECT COUNT(*) AS n FROM inquiries WHERE status = 'new'").get() as { n: number };
-  return Number(r.n);
+export async function countNewInquiries(): Promise<number> {
+  const r = await one<{ n: number }>("SELECT COUNT(*)::int AS n FROM inquiries WHERE status = 'new'");
+  return Number(r?.n ?? 0);
 }
 
-export function insertInquiry(i: Omit<Inquiry, "id">): number {
-  const res = getDb()
-    .prepare(
-      "INSERT INTO inquiries (type, name, mobile, email, occasion, preferred_date, pax, budget, message, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .run(i.type, i.name, i.mobile, i.email, i.occasion, i.preferred_date, i.pax, i.budget, i.message, i.status, i.notes, i.created_at);
-  return Number(res.lastInsertRowid);
+export async function insertInquiry(i: Omit<Inquiry, "id">): Promise<number> {
+  const r = await one(
+    "INSERT INTO inquiries (type, name, mobile, email, occasion, preferred_date, pax, budget, message, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+    [i.type, i.name, i.mobile, i.email, i.occasion, i.preferred_date, i.pax, i.budget, i.message, i.status, i.notes, i.created_at],
+  );
+  return Number(r!.id);
 }
 
-export function updateInquiry(id: number, patch: { status: InquiryStatus; notes: string }): void {
-  getDb().prepare("UPDATE inquiries SET status = ?, notes = ? WHERE id = ?").run(patch.status, patch.notes, id);
+export async function updateInquiry(id: number, patch: { status: InquiryStatus; notes: string }): Promise<void> {
+  await query("UPDATE inquiries SET status = ?, notes = ? WHERE id = ?", [patch.status, patch.notes, id]);
 }

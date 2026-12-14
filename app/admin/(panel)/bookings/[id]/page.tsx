@@ -32,16 +32,16 @@ export default async function BookingDetail({
   const { id: rawId } = await params;
   const sp = await searchParams;
   const id = Number(rawId);
-  const booking = Number.isInteger(id) ? getBooking(id) : null;
+  const booking = Number.isInteger(id) ? await getBooking(id) : null;
   if (!booking) notFound();
 
   const now = nowManila();
-  const payments = listPayments(booking.id);
+  const payments = await listPayments(booking.id);
   const balance = balanceOf(booking);
   const next = ALLOWED_TRANSITIONS[booking.status];
   const isPending = booking.status === "pending";
-  const holder = isPending ? findHolder(booking, venueContext(), booking.id) : null;
-  const rivals = booking.status === "pending" || booking.status === "confirmed" ? listPendingTouching(booking.start_at, booking.end_at, booking.id) : [];
+  const holder = isPending ? findHolder(booking, await venueContext(), booking.id) : null;
+  const rivals = booking.status === "pending" || booking.status === "confirmed" ? await listPendingTouching(booking.start_at, booking.end_at, booking.id) : [];
   const canPay = booking.status !== "declined" && booking.status !== "cancelled";
   const depositLeft = Math.max(0, booking.deposit_due - booking.paid);
 

@@ -59,16 +59,16 @@ const TIERS = [
   },
 ];
 
-export default function HomePage() {
-  const settings = getSettings();
-  const about = getContent("about");
-  const faqs = getContent("faqs").filter((f) => f.q && f.a);
-  const badges = getContent("badges").filter(Boolean);
-  const location = getContent("location");
-  const gallery = getContent("gallery");
-  const hero = getContent("hero_image");
-  const reviews = publicReviews();
-  const stats = publicStats();
+export default async function HomePage() {
+  const settings = await getSettings();
+  const about = await getContent("about");
+  const faqs = (await getContent("faqs")).filter((f) => f.q && f.a);
+  const badges = (await getContent("badges")).filter(Boolean);
+  const location = await getContent("location");
+  const gallery = await getContent("gallery");
+  const hero = await getContent("hero_image");
+  const reviews = await publicReviews();
+  const stats = await publicStats();
   const aboutBody = publicText(about.body);
   const aboutHost = publicText(about.host);
   const included = publicList(about.included);

@@ -26,8 +26,8 @@ export default async function PackagesPage({ searchParams }: { searchParams: Sea
   const sp = await searchParams;
   const kind = one(sp.kind) === "event" || one(sp.kind) === "stay" ? (one(sp.kind) as "event" | "stay") : undefined;
   const occasion = OCCASIONS.find((o) => o.slug === one(sp.occasion))?.slug;
-  const settings = getSettings();
-  const all = listPackages({ activeOnly: true });
+  const settings = await getSettings();
+  const all = await listPackages({ activeOnly: true });
   const shown = all.filter((p) => (!kind || p.kind === kind) && (!occasion || p.occasions.includes(occasion)));
 
   const href = (next: { kind?: string; occasion?: string }) => {

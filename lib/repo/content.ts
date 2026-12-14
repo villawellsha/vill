@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { one, query } from "@/lib/db";
 import type { ContentKey, ContentMap } from "@/lib/types";
 
 // Fallbacks used when a key is missing (e.g. an empty database), so pages
@@ -13,10 +13,8 @@ export const EMPTY_CONTENT: ContentMap = {
   hero_image: "/images/stock/hero.jpg",
 };
 
-export function getContent<K extends ContentKey>(key: K): ContentMap[K] {
-  const r = getDb().prepare("SELECT json FROM content WHERE key = ?").get(key) as
-    | { json: string }
-    | undefined;
+export async function getContent<K extends ContentKey>(key: K): Promise<ContentMap[K]> {
+  const r = await one<{ json: string }>("SELECT json FROM content WHERE key = ?", [key]);
   if (!r) return EMPTY_CONTENT[key];
   try {
     return JSON.parse(r.json) as ContentMap[K];
@@ -25,8 +23,9 @@ export function getContent<K extends ContentKey>(key: K): ContentMap[K] {
   }
 }
 
-export function setContent<K extends ContentKey>(key: K, value: ContentMap[K]): void {
-  getDb()
-    .prepare("INSERT INTO content (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json")
-    .run(key, JSON.stringify(value));
+export async function setContent<K extends ContentKey>(key: K, value: ContentMap[K]): Promise<void> {
+  await query("INSERT INTO content (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json", [
+    key,
+    JSON.stringify(value),
+  ]);
 }

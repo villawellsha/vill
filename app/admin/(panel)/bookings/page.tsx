@@ -20,7 +20,7 @@ export default async function BookingsPage({
   const one = (k: string) => (typeof sp[k] === "string" && sp[k] !== "" ? (sp[k] as string) : undefined);
   const f = bookingFilterSchema.parse({ status: one("status"), kind: one("kind"), from: one("from"), to: one("to"), q: one("q") });
   const filtered = Boolean(f.status || f.kind || f.from || f.to || f.q);
-  const bookings = listBookings({
+  const bookings = await listBookings({
     status: f.status,
     kind: f.kind,
     from: f.from,

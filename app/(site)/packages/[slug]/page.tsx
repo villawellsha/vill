@@ -17,7 +17,7 @@ import { OCCASIONS } from "@/lib/types";
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const pkg = getPackageBySlug((await params).slug);
+  const pkg = await getPackageBySlug((await params).slug);
   if (!pkg || !pkg.active) return { title: "Package not found" };
   return {
     title: pkg.name,
@@ -27,15 +27,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PackagePage({ params, searchParams }: Props) {
-  const pkg = getPackageBySlug((await params).slug);
+  const pkg = await getPackageBySlug((await params).slug);
   if (!pkg || !pkg.active) notFound();
   const sp = await searchParams;
-  const settings = getSettings();
+  const settings = await getSettings();
   const today = todayManila();
   const thisMonth = monthOf(today);
   const asked = Array.isArray(sp.month) ? sp.month[0] : sp.month;
   const month = asked && isValidMonth(asked) && asked >= thisMonth ? asked : thisMonth;
-  const unavailable = unavailableDates(pkg, month);
+  const unavailable = await unavailableDates(pkg, month);
   const weekendNames = [...settings.weekend_days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAY_NAMES[d]);
   const bookHref = `/book?kind=${pkg.kind}&pkg=${pkg.slug}`;
   const photos = pkg.photos.length ? pkg.photos : ["/images/stock/hero.jpg"];

@@ -97,3 +97,28 @@ Newest at the bottom.
     deep garden green, soft leaf-white, one brass accent; Fraunces for headings,
     Figtree for text. Applied through the tokens in `app/globals.css` and the
     two fonts in `app/layout.tsx`; no colour is hard-coded in components.
+30. **Storage moved from SQLite to Postgres** because the owner chose Vercel
+    (launch option b), which has no persistent disk. Production uses `pg` with
+    `DATABASE_URL`; it sends only unnamed statements and keeps a pool of 3, so
+    it works through Supabase's transaction pooler. All SQL still lives in
+    `lib/repo/*` behind the `lib/db.ts` singleton; everything that reads data
+    is now `async`. Column types are unchanged (flags stay 0/1 integers, dates
+    stay Manila-local text) so the rules and types did not change.
+31. **Local development and tests run on PGlite** (Postgres compiled to
+    WebAssembly) so `npm run dev` and `npm test` still need no database
+    install and run the same SQL as production. Files live in `./data/pg`;
+    tests use an in-memory database per test file.
+32. **One venue-wide advisory lock** (`pg_advisory_xact_lock`) is taken at the
+    start of every `tx()`. It replaces SQLite's `BEGIN IMMEDIATE`: availability
+    check + write cannot interleave with another writer, so two overlapping
+    bookings can never both be confirmed. One lock is enough for one venue.
+33. **`SEED_DEMO` has three modes:** unset/`1` full demo data, `base` only
+    settings, packages and content (for the real site: no demo bookings,
+    inquiries, reviews or blackouts), `0` nothing. Schema and seed run once in
+    a single locked transaction, so concurrent cold starts cannot seed twice.
+34. **Booking search is `ILIKE`** to keep SQLite's case-insensitive matching.
+
+35. **Stock photography (owner's request).** The owner asked for stock images to showcase the activities, which overrides the earlier "no stock" default. Photos come from Unsplash, live in `public/images/stock/`, and carry an "Illustrative photo" label wherever they render; the gallery and footer say plainly they are not photos of the villa. The label disappears for any image the owner uploads from elsewhere.
+36. **Hotel-chain look (owner's request: "as if designed by Hilton").** Taken as a style brief, not a brand to copy: navy and white, one teal action colour, sans-serif headings (Manrope) with Source Sans 3 body, a booking bar in the hero, photo-led cards. No Hilton name, logo or artwork is used. This replaces the Garden Estate palette of decision 29.
+37. **Headline.** "Stay grand. Celebrate bigger." is the owner's own tagline, read from their existing site's settings.
+38. **Launch target.** The owner chose GitHub + Vercel. The only repository this session can push to is `villawellsha/vill` (the static landing page), so the app goes on its own branch `booking-app` there, and deploys as its own Vercel project, leaving the landing page and the existing `villa-wellsha` project untouched. Data lives in the owner's existing Supabase database in a separate schema `vw_booking`, reached by a dedicated role that has no rights on the existing tables. Production is seeded with `SEED_DEMO=base`: packages, content and settings, no demo bookings, inquiries or reviews.

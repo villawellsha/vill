@@ -1,19 +1,19 @@
-import { getDb } from "@/lib/db";
+import { one, query } from "@/lib/db";
 
-export function countHits(bucket: string, ip: string, sinceMs: number): number {
-  const r = getDb()
-    .prepare("SELECT COUNT(*) AS n FROM rate_hits WHERE bucket = ? AND ip = ? AND at >= ?")
-    .get(bucket, ip, sinceMs) as { n: number };
-  return Number(r.n);
+export async function countHits(bucket: string, ip: string, sinceMs: number): Promise<number> {
+  const r = await one<{ n: number }>(
+    "SELECT COUNT(*)::int AS n FROM rate_hits WHERE bucket = ? AND ip = ? AND at >= ?",
+    [bucket, ip, sinceMs],
+  );
+  return Number(r?.n ?? 0);
 }
 
-export function recordHit(bucket: string, ip: string, atMs: number): void {
-  const db = getDb();
-  db.prepare("INSERT INTO rate_hits (bucket, ip, at) VALUES (?, ?, ?)").run(bucket, ip, atMs);
+export async function recordHit(bucket: string, ip: string, atMs: number): Promise<void> {
+  await query("INSERT INTO rate_hits (bucket, ip, at) VALUES (?, ?, ?)", [bucket, ip, atMs]);
   // Keep the table small: nothing older than a day is ever consulted.
-  db.prepare("DELETE FROM rate_hits WHERE at < ?").run(atMs - 86_400_000);
+  await query("DELETE FROM rate_hits WHERE at < ?", [atMs - 86_400_000]);
 }
 
-export function clearHits(bucket: string, ip: string): void {
-  getDb().prepare("DELETE FROM rate_hits WHERE bucket = ? AND ip = ?").run(bucket, ip);
+export async function clearHits(bucket: string, ip: string): Promise<void> {
+  await query("DELETE FROM rate_hits WHERE bucket = ? AND ip = ?", [bucket, ip]);
 }

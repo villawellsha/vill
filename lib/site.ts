@@ -10,12 +10,12 @@ import type { Review, Settings, Stat } from "@/lib/types";
 
 export const isProduction = () => process.env.NODE_ENV === "production";
 
-export function publicReviews(): Review[] {
-  return listReviews().filter((r) => r.published && !(isProduction() && r.is_placeholder));
+export async function publicReviews(): Promise<Review[]> {
+  return (await listReviews()).filter((r) => r.published && !(isProduction() && r.is_placeholder));
 }
 
-export function publicStats(): Stat[] {
-  return getContent("stats").filter((s) => s.value && s.label && !(isProduction() && s.is_placeholder));
+export async function publicStats(): Promise<Stat[]> {
+  return (await getContent("stats")).filter((s) => s.value && s.label && !(isProduction() && s.is_placeholder));
 }
 
 /** Seed copy marks unknowns as "Placeholder: …". Production hides those passages. */
