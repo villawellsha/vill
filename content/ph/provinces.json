@@ -1,0 +1,334 @@
+[
+ {
+  "slug": "metro-manila",
+  "name": "Metro Manila"
+ },
+ {
+  "slug": "abra",
+  "name": "Abra"
+ },
+ {
+  "slug": "agusan-del-norte",
+  "name": "Agusan del Norte"
+ },
+ {
+  "slug": "agusan-del-sur",
+  "name": "Agusan del Sur"
+ },
+ {
+  "slug": "aklan",
+  "name": "Aklan"
+ },
+ {
+  "slug": "albay",
+  "name": "Albay"
+ },
+ {
+  "slug": "antique",
+  "name": "Antique"
+ },
+ {
+  "slug": "apayao",
+  "name": "Apayao"
+ },
+ {
+  "slug": "aurora",
+  "name": "Aurora"
+ },
+ {
+  "slug": "basilan",
+  "name": "Basilan"
+ },
+ {
+  "slug": "bataan",
+  "name": "Bataan"
+ },
+ {
+  "slug": "batanes",
+  "name": "Batanes"
+ },
+ {
+  "slug": "batangas",
+  "name": "Batangas"
+ },
+ {
+  "slug": "benguet",
+  "name": "Benguet"
+ },
+ {
+  "slug": "biliran",
+  "name": "Biliran"
+ },
+ {
+  "slug": "bohol",
+  "name": "Bohol"
+ },
+ {
+  "slug": "bukidnon",
+  "name": "Bukidnon"
+ },
+ {
+  "slug": "bulacan",
+  "name": "Bulacan"
+ },
+ {
+  "slug": "cagayan",
+  "name": "Cagayan"
+ },
+ {
+  "slug": "camarines-norte",
+  "name": "Camarines Norte"
+ },
+ {
+  "slug": "camarines-sur",
+  "name": "Camarines Sur"
+ },
+ {
+  "slug": "camiguin",
+  "name": "Camiguin"
+ },
+ {
+  "slug": "capiz",
+  "name": "Capiz"
+ },
+ {
+  "slug": "catanduanes",
+  "name": "Catanduanes"
+ },
+ {
+  "slug": "cavite",
+  "name": "Cavite"
+ },
+ {
+  "slug": "cebu",
+  "name": "Cebu"
+ },
+ {
+  "slug": "cotabato",
+  "name": "Cotabato"
+ },
+ {
+  "slug": "davao-de-oro",
+  "name": "Davao de Oro"
+ },
+ {
+  "slug": "davao-del-norte",
+  "name": "Davao del Norte"
+ },
+ {
+  "slug": "davao-del-sur",
+  "name": "Davao del Sur"
+ },
+ {
+  "slug": "davao-occidental",
+  "name": "Davao Occidental"
+ },
+ {
+  "slug": "davao-oriental",
+  "name": "Davao Oriental"
+ },
+ {
+  "slug": "dinagat-islands",
+  "name": "Dinagat Islands"
+ },
+ {
+  "slug": "eastern-samar",
+  "name": "Eastern Samar"
+ },
+ {
+  "slug": "guimaras",
+  "name": "Guimaras"
+ },
+ {
+  "slug": "ifugao",
+  "name": "Ifugao"
+ },
+ {
+  "slug": "ilocos-norte",
+  "name": "Ilocos Norte"
+ },
+ {
+  "slug": "ilocos-sur",
+  "name": "Ilocos Sur"
+ },
+ {
+  "slug": "iloilo",
+  "name": "Iloilo"
+ },
+ {
+  "slug": "isabela",
+  "name": "Isabela"
+ },
+ {
+  "slug": "kalinga",
+  "name": "Kalinga"
+ },
+ {
+  "slug": "la-union",
+  "name": "La Union"
+ },
+ {
+  "slug": "laguna",
+  "name": "Laguna"
+ },
+ {
+  "slug": "lanao-del-norte",
+  "name": "Lanao del Norte"
+ },
+ {
+  "slug": "lanao-del-sur",
+  "name": "Lanao del Sur"
+ },
+ {
+  "slug": "leyte",
+  "name": "Leyte"
+ },
+ {
+  "slug": "maguindanao-del-norte",
+  "name": "Maguindanao del Norte"
+ },
+ {
+  "slug": "maguindanao-del-sur",
+  "name": "Maguindanao del Sur"
+ },
+ {
+  "slug": "marinduque",
+  "name": "Marinduque"
+ },
+ {
+  "slug": "masbate",
+  "name": "Masbate"
+ },
+ {
+  "slug": "misamis-occidental",
+  "name": "Misamis Occidental"
+ },
+ {
+  "slug": "misamis-oriental",
+  "name": "Misamis Oriental"
+ },
+ {
+  "slug": "mountain-province",
+  "name": "Mountain Province"
+ },
+ {
+  "slug": "negros-occidental",
+  "name": "Negros Occidental"
+ },
+ {
+  "slug": "negros-oriental",
+  "name": "Negros Oriental"
+ },
+ {
+  "slug": "northern-samar",
+  "name": "Northern Samar"
+ },
+ {
+  "slug": "nueva-ecija",
+  "name": "Nueva Ecija"
+ },
+ {
+  "slug": "nueva-vizcaya",
+  "name": "Nueva Vizcaya"
+ },
+ {
+  "slug": "occidental-mindoro",
+  "name": "Occidental Mindoro"
+ },
+ {
+  "slug": "oriental-mindoro",
+  "name": "Oriental Mindoro"
+ },
+ {
+  "slug": "palawan",
+  "name": "Palawan"
+ },
+ {
+  "slug": "pampanga",
+  "name": "Pampanga"
+ },
+ {
+  "slug": "pangasinan",
+  "name": "Pangasinan"
+ },
+ {
+  "slug": "quezon",
+  "name": "Quezon"
+ },
+ {
+  "slug": "quirino",
+  "name": "Quirino"
+ },
+ {
+  "slug": "rizal",
+  "name": "Rizal"
+ },
+ {
+  "slug": "romblon",
+  "name": "Romblon"
+ },
+ {
+  "slug": "samar",
+  "name": "Samar"
+ },
+ {
+  "slug": "sarangani",
+  "name": "Sarangani"
+ },
+ {
+  "slug": "siquijor",
+  "name": "Siquijor"
+ },
+ {
+  "slug": "sorsogon",
+  "name": "Sorsogon"
+ },
+ {
+  "slug": "south-cotabato",
+  "name": "South Cotabato"
+ },
+ {
+  "slug": "southern-leyte",
+  "name": "Southern Leyte"
+ },
+ {
+  "slug": "sultan-kudarat",
+  "name": "Sultan Kudarat"
+ },
+ {
+  "slug": "sulu",
+  "name": "Sulu"
+ },
+ {
+  "slug": "surigao-del-norte",
+  "name": "Surigao del Norte"
+ },
+ {
+  "slug": "surigao-del-sur",
+  "name": "Surigao del Sur"
+ },
+ {
+  "slug": "tarlac",
+  "name": "Tarlac"
+ },
+ {
+  "slug": "tawi-tawi",
+  "name": "Tawi-Tawi"
+ },
+ {
+  "slug": "zambales",
+  "name": "Zambales"
+ },
+ {
+  "slug": "zamboanga-del-norte",
+  "name": "Zamboanga del Norte"
+ },
+ {
+  "slug": "zamboanga-del-sur",
+  "name": "Zamboanga del Sur"
+ },
+ {
+  "slug": "zamboanga-sibugay",
+  "name": "Zamboanga Sibugay"
+ }
+]
