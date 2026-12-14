@@ -1,8 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createBlock, deleteBlock } from "@/lib/blocks";
+import { isDate, isTime } from "@/lib/dates";
+import { RuleError } from "@/lib/errors";
 import { fields, guarded, wholeNumber } from "@/lib/action";
-import { cancelBooking, completeBooking, renewToken, saveAdminNotes } from "@/lib/bookings";
+import { cancelBooking, completeBooking, createBooking, renewToken, saveAdminNotes } from "@/lib/bookings";
 import { getDb } from "@/lib/db";
 import { recordPayment, rejectPayment, verifyPayment } from "@/lib/payments";
 import type { PaymentKind } from "@/lib/types";
@@ -78,5 +82,63 @@ export async function renewLinkAction(_p: LinkResult, data: FormData): Promise<L
     const token = await renewToken(await getDb(), id(data, "bookingId"));
     const base = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
     return { ok: true, message: "New link made. The old link no longer works. Copy it now: it is not shown again.", link: `${base}/booking/${token}` };
+  });
+}
+
+// ── Staff bookings and blocks ─────────────────────────────────────────────
+
+
+/** A phone or walk-in booking: same rules, but today and past dates are allowed and the first payment may be cash. */
+export async function createStaffBookingAction(_p: ActionResult, data: FormData): Promise<ActionResult> {
+  let destination = "";
+  const result = await guarded(async () => {
+    const f = fields(data, ["date", "slotId", "guests", "name", "mobile", "email", "occasion", "notes", "method", "reference", "idempotencyKey"] as const);
+    const db = await getDb();
+    const slot = await db.get<{ id: number; package_id: number }>("select id, package_id from package_slots where id = $1", [wholeNumber(f.slotId) || 0]);
+    if (!slot) throw new RuleError("Choose a package and time slot.");
+    const booking = await createBooking(db, {
+      packageId: slot.package_id,
+      slotId: slot.id,
+      date: f.date,
+      guests: wholeNumber(f.guests),
+      name: f.name,
+      mobile: f.mobile,
+      email: f.email,
+      occasion: f.occasion,
+      notes: f.notes,
+      idempotencyKey: f.idempotencyKey,
+      source: "staff",
+      paymentMethod: f.method === "cash" ? "cash" : "gcash",
+      reference: f.reference,
+      confirmNow: data.get("confirmNow") === "on",
+    });
+    refresh();
+    destination = `/admin/bookings/${booking.id}`;
+    return { ok: true, message: "" };
+  });
+  if (destination) redirect(destination);
+  return result;
+}
+
+export async function createBlockAction(_p: ActionResult, data: FormData): Promise<ActionResult> {
+  return guarded(async () => {
+    const f = fields(data, ["space", "startDate", "startTime", "endDate", "endTime", "reason"] as const);
+    if (!isDate(f.startDate) || !isDate(f.endDate) || !isTime(f.startTime) || !isTime(f.endTime)) throw new RuleError("Enter a valid start and end date and time.");
+    await createBlock(await getDb(), {
+      hallId: f.space === "villa" ? null : wholeNumber(f.space),
+      startAt: `${f.startDate} ${f.startTime}`,
+      endAt: `${f.endDate} ${f.endTime}`,
+      reason: f.reason,
+    });
+    refresh();
+    return { ok: true, message: "Block added. Guests can no longer book that space for that time." };
+  });
+}
+
+export async function deleteBlockAction(_p: ActionResult, data: FormData): Promise<ActionResult> {
+  return guarded(async () => {
+    await deleteBlock(await getDb(), id(data, "blockId"));
+    refresh();
+    return { ok: true, message: "Block removed." };
   });
 }
