@@ -1,6 +1,5 @@
-import Image from "next/image";
-import Link from "next/link";
 import { ArrowRight, Clock, Users } from "@/components/icons";
+import { Photo } from "./photo";
 import type { PackageView } from "@/lib/catalog";
 import { formatSlotTimes } from "@/lib/dates";
 import { guestsLabel } from "@/lib/format";
@@ -11,12 +10,12 @@ export function PackageCard({ pkg }: { pkg: PackageView }) {
     <article className="lift zoom group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card">
       <div className="relative aspect-[4/3] overflow-hidden bg-secondary">
         {pkg.image && (
-          <Image src={pkg.image} alt={`Placeholder for a photo of ${pkg.name}`} fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover" />
+          <Photo src={pkg.image} alt={`Placeholder for a photo of ${pkg.name}`} sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" />
         )}
       </div>
       <div className="flex flex-1 flex-col p-5">
         <h3 className="display text-2xl">
-          <Link href={`/packages/${pkg.code}`} className="after:absolute after:inset-0">{pkg.name}</Link>
+          <a href={`/packages/${pkg.code}`} className="after:absolute after:inset-0">{pkg.name}</a>
         </h3>
         <p className="mt-2 text-sm text-muted-foreground">{pkg.summary}</p>
         <ul className="mt-4 space-y-1.5 text-sm">

@@ -12,6 +12,10 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    // The public site uses plain anchors on purpose (see components/ui/button.tsx): less script on phones.
+    rules: { "@next/next/no-html-link-for-pages": "off" },
+  },
+  {
     ignores: [
       "node_modules/**",
       ".next/**",

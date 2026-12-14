@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { site } from "@/content/site";
 
@@ -12,10 +11,10 @@ const LINKS = [
 
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <Link href="/" className={`inline-flex flex-col leading-none ${className}`} aria-label={`${site.name}, home`}>
+    <a href="/" className={`inline-flex flex-col leading-none ${className}`} aria-label={`${site.name}, home`}>
       <span className="display text-[1.45rem]">Villa Wellsha</span>
       <span className="mt-1 text-[0.6rem] font-semibold uppercase tracking-[0.24em] opacity-70">Events &amp; Staycation</span>
-    </Link>
+    </a>
   );
 }
 
@@ -29,9 +28,9 @@ export function SiteHeader() {
         <Logo />
         <nav aria-label="Main" className="hidden items-center gap-7 text-sm font-medium lg:flex">
           {LINKS.map((link) => (
-            <Link key={link.href} href={link.href} className="py-2 text-foreground/80 underline-offset-8 hover:text-foreground hover:underline">
+            <a key={link.href} href={link.href} className="py-2 text-foreground/80 underline-offset-8 hover:text-foreground hover:underline">
               {link.label}
-            </Link>
+            </a>
           ))}
         </nav>
         <div className="flex items-center gap-2">
@@ -43,9 +42,9 @@ export function SiteHeader() {
             </summary>
             <nav aria-label="Main, phone" className="absolute right-0 top-12 w-60 rounded-xl border border-border bg-card p-2 shadow-xl">
               {LINKS.map((link) => (
-                <Link key={link.href} href={link.href} className="block rounded-lg px-4 py-3 text-base font-medium hover:bg-muted">
+                <a key={link.href} href={link.href} className="block rounded-lg px-4 py-3 text-base font-medium hover:bg-muted">
                   {link.label}
-                </Link>
+                </a>
               ))}
             </nav>
           </details>

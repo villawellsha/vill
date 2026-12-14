@@ -1,5 +1,4 @@
 import * as React from "react";
-import Link from "next/link";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
@@ -34,9 +33,13 @@ export function Button({ className, variant, size, ...props }: ButtonProps) {
   return <button className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }
 
-/** A link that looks like a button. */
+/**
+ * A link that looks like a button. A plain anchor: the public pages are
+ * server-rendered and carry no per-link script, which keeps them fast on phones.
+ */
 export function ButtonLink({
-  className, variant, size, ...props
-}: React.ComponentProps<typeof Link> & VariantProps<typeof buttonVariants>) {
-  return <Link className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  className, variant, size, prefetch: _prefetch, ...props
+}: React.AnchorHTMLAttributes<HTMLAnchorElement> & VariantProps<typeof buttonVariants> & { href: string; prefetch?: boolean }) {
+  void _prefetch;
+  return <a className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }

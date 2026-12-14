@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, ChevronLeft, Clock, Door, Users } from "@/components/icons";
+import { Photo } from "@/components/site/photo";
 import { PriceCalculator } from "@/components/site/price-calculator";
 import { ButtonLink } from "@/components/ui/button";
 import { site } from "@/content/site";
@@ -37,7 +37,7 @@ export default async function PackagePage({ params }: Props) {
       <div className="mt-4 grid gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:gap-14">
         <div>
           <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-secondary">
-            {pkg.image && <Image src={pkg.image} alt={`Placeholder for a photo of ${pkg.name}`} fill priority sizes="(min-width: 1024px) 700px, 100vw" className="object-cover" />}
+            {pkg.image && <Photo src={pkg.image} alt={`Placeholder for a photo of ${pkg.name}`} priority sizes="(min-width: 1024px) 700px, 100vw" />}
           </div>
           <p className="eyebrow mt-8 text-primary">{site.groups[pkg.group_name].title}</p>
           <h1 className="display mt-3 text-[2.25rem] md:text-[3.25rem]">{pkg.name}</h1>

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { site } from "@/content/site";
 import { Logo } from "./header";
 
@@ -21,9 +20,9 @@ export function SiteFooter() {
         <div className="text-sm">
           <h2 className="eyebrow opacity-70">Before you book</h2>
           <ul className="mt-4 space-y-1">
-            <li><Link className="inline-block py-1.5 underline-offset-4 hover:underline" href="/availability">Check availability</Link></li>
-            <li><Link className="inline-block py-1.5 underline-offset-4 hover:underline" href="/rules">House rules</Link></li>
-            <li><Link className="inline-block py-1.5 underline-offset-4 hover:underline" href="/privacy">Privacy notice</Link></li>
+            <li><a className="inline-block py-1.5 underline-offset-4 hover:underline" href="/availability">Check availability</a></li>
+            <li><a className="inline-block py-1.5 underline-offset-4 hover:underline" href="/rules">House rules</a></li>
+            <li><a className="inline-block py-1.5 underline-offset-4 hover:underline" href="/privacy">Privacy notice</a></li>
           </ul>
         </div>
       </div>

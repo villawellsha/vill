@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { ArrowRight } from "@/components/icons";
+import { Photo } from "@/components/site/photo";
 import { PackageCard } from "@/components/site/package-card";
 import { QuickCheck } from "@/components/site/quick-check";
 import { EmptyNote, Section, SectionHeading } from "@/components/site/section";
@@ -24,7 +24,7 @@ export default async function HomePage() {
     <>
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-accent text-white">
-        <Image src={site.hero.image} alt={site.hero.imageAlt} fill priority fetchPriority="high" sizes="100vw" quality={60} className="-z-20 object-cover" />
+        <Photo src={site.hero.image} alt={site.hero.imageAlt} priority sizes="100vw" quality={60} className="-z-20" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#1a1410]/85 via-[#1a1410]/45 to-[#1a1410]/25" />
         <div className="mx-auto flex min-h-[34rem] max-w-6xl flex-col justify-end px-4 pb-8 pt-24 md:min-h-[40rem] md:px-6 md:pb-12">
           <p className="eyebrow rise">{site.hero.eyebrow}</p>
@@ -42,10 +42,10 @@ export default async function HomePage() {
           <p className="eyebrow text-primary">Welcome</p>
           <h2 className="display mt-3 text-[2rem] md:text-[2.75rem]">{site.welcome.title}</h2>
           {site.welcome.paragraphs.map((p) => (<p key={p} className="mt-5 text-base text-muted-foreground md:text-lg">{p}</p>))}
-          <ButtonLink href="/packages" variant="outline" className="mt-8">See all packages <ArrowRight width={16} height={16} /></ButtonLink>
+          <ButtonLink href="/packages" prefetch={false} variant="outline" className="mt-8">See all packages <ArrowRight width={16} height={16} /></ButtonLink>
         </div>
         <div className="relative aspect-[6/7] overflow-hidden rounded-t-[10rem] rounded-b-xl bg-secondary">
-          <Image src={site.welcome.image} alt={site.welcome.imageAlt} fill sizes="(min-width: 768px) 40vw, 100vw" className="object-cover" />
+          <Photo src={site.welcome.image} alt={site.welcome.imageAlt} sizes="(min-width: 768px) 40vw, 100vw" />
         </div>
       </Section>
 
@@ -90,7 +90,7 @@ export default async function HomePage() {
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {site.gallery.map((g) => (
                 <li key={g.src} className="relative aspect-[4/5] overflow-hidden rounded-lg bg-white/10">
-                  <Image src={g.src} alt={g.alt} fill sizes="(min-width: 768px) 20vw, 50vw" className="object-cover" />
+                  <Photo src={g.src} alt={g.alt} sizes="(min-width: 768px) 20vw, 50vw" />
                 </li>
               ))}
             </ul>
@@ -109,7 +109,7 @@ export default async function HomePage() {
             </article>
           ))}
         </div>
-        <ButtonLink href="/promos" variant="link" className="mt-6 h-auto px-0">All offers and payment terms</ButtonLink>
+        <ButtonLink href="/promos" prefetch={false} variant="link" className="mt-6 h-auto px-0">All offers and payment terms</ButtonLink>
       </Section>
 
       {/* Closing call to action */}
@@ -118,8 +118,8 @@ export default async function HomePage() {
           <h2 className="display mx-auto max-w-2xl text-[2.25rem] md:text-[3.25rem]">{site.closing.title}</h2>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground md:text-lg">{site.closing.body}</p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <ButtonLink href="/book" size="lg" className="w-full sm:w-auto">Book now</ButtonLink>
-            <ButtonLink href="/availability" size="lg" variant="outline" className="w-full sm:w-auto">Check availability</ButtonLink>
+            <ButtonLink href="/book" prefetch={false} size="lg" className="w-full sm:w-auto">Book now</ButtonLink>
+            <ButtonLink href="/availability" prefetch={false} size="lg" variant="outline" className="w-full sm:w-auto">Check availability</ButtonLink>
           </div>
         </Section>
       </div>
