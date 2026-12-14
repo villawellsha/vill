@@ -67,7 +67,7 @@ export function FormMessage({ state, className }: { state: ActionResult; classNa
             state.ok ? "border-green-300 bg-green-50 text-green-900" : "border-red-300 bg-red-50 text-red-900",
           )}
         >
-          <span className="font-semibold">{state.ok ? "Saved. " : "Not saved. "}</span>
+          
           {state.message}
         </p>
       )}
