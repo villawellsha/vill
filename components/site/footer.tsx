@@ -7,7 +7,7 @@ export function SiteFooter({ settings }: { settings: Settings }) {
     <footer className="mt-auto border-t bg-primary text-primary-foreground">
       <div className="container-page grid gap-10 py-14 md:grid-cols-3">
         <div>
-          <p className="font-display text-2xl font-semibold">Villa Wellsha</p>
+          <p className="font-display text-2xl font-medium">Villa Wellsha</p>
           <p className="mt-2 text-primary-foreground/75">Event place and Airbnb</p>
           <address className="mt-4 not-italic text-primary-foreground/75">{settings.address}</address>
         </div>

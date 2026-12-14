@@ -72,7 +72,7 @@ export default function HomePage() {
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 to-black/20" />
         <div className="container-page pb-14 pt-32 md:pb-24">
           <p className="mb-4 text-sm font-semibold uppercase tracking-[0.16em] text-white/85">Event place and Airbnb · Novaliches, Quezon City</p>
-          <h1 className="max-w-3xl text-[2.6rem] font-semibold leading-[1.05] tracking-tight text-white sm:text-6xl md:text-7xl">
+          <h1 className="max-w-3xl text-[2.6rem] font-medium leading-[1.05] tracking-tight text-white sm:text-6xl md:text-7xl">
             The whole villa. Just your party.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-white/90 md:text-xl">
@@ -111,7 +111,7 @@ export default function HomePage() {
             <li key={slug} className="bg-card">
               <Link href={href} className="group flex h-full min-h-40 flex-col p-6 transition-colors hover:bg-accent-soft md:p-8">
                 <Icon aria-hidden className="size-7 text-accent" strokeWidth={1.5} />
-                <h3 className="mt-5 text-2xl font-semibold">{title}</h3>
+                <h3 className="mt-5 text-2xl font-medium">{title}</h3>
                 <p className="mt-2 text-muted-foreground">{line}</p>
                 <span className="mt-auto pt-5 font-medium text-accent">
                   See packages <span aria-hidden className="inline-block transition-transform group-hover:translate-x-1">→</span>
@@ -171,7 +171,7 @@ export default function HomePage() {
             <dl className="grid gap-8 text-center sm:grid-cols-3">
               {stats.map((s) => (
                 <div key={s.label}>
-                  <dd className="font-display text-5xl font-semibold">{s.value}</dd>
+                  <dd className="font-display text-5xl font-medium">{s.value}</dd>
                   <dt className="mt-2 text-primary-foreground/75">
                     {s.label} {s.is_placeholder ? <PlaceholderTag /> : null}
                   </dt>
@@ -229,7 +229,7 @@ export default function HomePage() {
               {t.popular ? (
                 <p className="absolute -top-3.5 left-7 rounded-full bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">Most popular</p>
               ) : null}
-              <h3 className="text-2xl font-semibold">{t.name}</h3>
+              <h3 className="text-2xl font-medium">{t.name}</h3>
               <p className="mt-2 min-h-12 text-muted-foreground">{t.forWho}</p>
               <ul className="my-6 space-y-3">
                 {t.bullets.map((b) => (

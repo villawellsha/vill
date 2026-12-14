@@ -1,8 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="Hero photo">
-  <rect width="1920" height="1080" fill="#d9d5cd"/>
-  <path d="M0 1080 L576 594 L960 842.4 L1382.3999999999999 486 L1920 864 L1920 1080 Z" fill="#c8c3b9"/>
-  <circle cx="1536" cy="259.2" r="75.60000000000001" fill="#c8c3b9"/>
-  <text x="50%" y="46%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="77" font-weight="700" fill="#6f6a60">PLACEHOLDER</text>
-  <text x="50%" y="54%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="45" fill="#6f6a60">Hero photo</text>
-  <text x="50%" y="60%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="34" fill="#857f74">Supply: wide shot of the villa at its best</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="Hero photo placeholder">
+  <rect width="1920" height="1080" fill="#5f7868"/>
+  <path d="M0 1080 L537.6 540 L960 799.2 L1420.8 432 L1920 777.6 L1920 1080 Z" fill="#4c6556"/>
+  <circle cx="1574.3999999999999" cy="259.2" r="64.8" fill="#7d937f"/>
+  <text x="1872" y="150" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" letter-spacing="3" fill="#e9ece3">PLACEHOLDER: SUPPLY A HERO PHOTO</text>
 </svg>

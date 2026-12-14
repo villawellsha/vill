@@ -51,7 +51,7 @@ export function InquiryForm({ type, token, minDate }: { type: InquiryType; token
   if (state.status === "ok") {
     return (
       <div role="status" aria-live="polite" className="py-6 text-center">
-        <p className="font-display text-3xl font-semibold">{copy.thanksTitle}</p>
+        <p className="font-display text-3xl font-medium">{copy.thanksTitle}</p>
         <p className="mt-3 text-lg text-muted-foreground">{copy.thanksBody}</p>
       </div>
     );

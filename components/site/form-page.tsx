@@ -16,7 +16,7 @@ export function FormPage({ type, eyebrow, title, lead, asideTitle }: { type: Inq
           <InquiryForm type={type} token={issueFormToken()} minDate={todayManila()} />
         </div>
         <aside>
-          <h2 className="text-2xl font-semibold">{asideTitle}</h2>
+          <h2 className="text-2xl font-medium">{asideTitle}</h2>
           <div className="mt-4">
             <ContactDetails settings={settings} />
           </div>

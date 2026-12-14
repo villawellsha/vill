@@ -27,7 +27,7 @@ export function PackageCard({ pkg, sampleRates, priority }: { pkg: Package; samp
       </div>
       <div className="flex flex-1 flex-col p-5">
         <p className="text-sm font-semibold uppercase tracking-[0.12em] text-accent">{pkg.kind === "stay" ? "Stay" : "Event"}</p>
-        <h3 className="mt-1 text-2xl font-semibold">
+        <h3 className="mt-1 text-2xl font-medium">
           <Link href={`/packages/${pkg.slug}`} className="after:absolute after:inset-0 relative">
             {pkg.name}
           </Link>

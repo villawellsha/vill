@@ -83,7 +83,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Sea
           </ul>
         ) : (
           <div className="mt-10 rounded-lg border border-dashed bg-card p-10 text-center">
-            <h2 className="text-2xl font-semibold">{all.length ? "No package matches that filter" : "Packages are being set up"}</h2>
+            <h2 className="text-2xl font-medium">{all.length ? "No package matches that filter" : "Packages are being set up"}</h2>
             <p className="mx-auto mt-2 max-w-md text-muted-foreground">
               {all.length ? "Try a different type or occasion, or ask us for a custom quote." : "Message us and we will tell you what is available for your date."}
             </p>

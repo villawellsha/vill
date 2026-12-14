@@ -3,35 +3,36 @@
 /* Design tokens. Every colour, radius and font in the app comes from here, so
    the look can be changed in one place (see the design pass in DECISIONS.md). */
 :root {
-  --background: #fafaf7;
-  --foreground: #1c1b19;
+  /* Garden Estate: deep garden green, soft leaf-white, one brass accent. */
+  --background: #f6f7f2;
+  --foreground: #18261f;
   --card: #ffffff;
-  --card-foreground: #1c1b19;
-  --muted: #f0efea;
-  --muted-foreground: #5f5c55;
-  --border: #dedbd3;
-  --input: #c9c5bb;
-  --primary: #1c1b19;
+  --card-foreground: #18261f;
+  --muted: #e9ece3;
+  --muted-foreground: #4f5b53;
+  --border: #d6dbd0;
+  --input: #b9c1b4;
+  --primary: #1f3b2d;
   --primary-foreground: #ffffff;
-  --accent: #8a5a12;
+  --accent: #7f5c15;
   --accent-foreground: #ffffff;
-  --accent-soft: #f6ecd9;
-  --destructive: #b3261e;
+  --accent-soft: #f1e8d2;
+  --destructive: #a3271f;
   --destructive-foreground: #ffffff;
-  --ring: #8a5a12;
-  --radius: 0.5rem;
+  --ring: #7f5c15;
+  --radius: 0.375rem;
 
   /* Booking status colours (admin calendar and badges). */
-  --status-pending: #92600a;
-  --status-pending-bg: #fdf0cf;
-  --status-confirmed: #1d6b3a;
-  --status-confirmed-bg: #dcf3e3;
-  --status-ongoing: #1a56a8;
-  --status-ongoing-bg: #dbe9fb;
-  --status-done: #55524b;
-  --status-done-bg: #ebe9e3;
+  --status-pending: #7a5206;
+  --status-pending-bg: #fbecc4;
+  --status-confirmed: #1b6336;
+  --status-confirmed-bg: #d9f0df;
+  --status-ongoing: #1a4f9c;
+  --status-ongoing-bg: #dae7f9;
+  --status-done: #4f5b53;
+  --status-done-bg: #e6e9e1;
   --status-off: #8c2a22;
-  --status-off-bg: #f8e1de;
+  --status-off-bg: #f7e0dc;
 }
 
 @theme inline {
@@ -79,7 +80,9 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    line-height: 1.15;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.12;
     text-wrap: balance;
   }
   :focus-visible {
@@ -106,10 +109,10 @@
   .hatch {
     background-image: repeating-linear-gradient(
       135deg,
-      #e4e2dc 0,
-      #e4e2dc 6px,
-      #f4f3ef 6px,
-      #f4f3ef 12px
+      var(--border) 0,
+      var(--border) 6px,
+      var(--muted) 6px,
+      var(--muted) 12px
     );
   }
   /* Scroll reveal: content is visible by default; only animated when motion is OK

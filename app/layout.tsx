@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Figtree, Fraunces } from "next/font/google";
 import "./globals.css";
 
 // Fonts are wired through CSS variables so the design pass can swap them here only.
-const body = Geist({ variable: "--font-body", subsets: ["latin"], display: "swap" });
-const heading = Geist({ variable: "--font-heading", subsets: ["latin"], display: "swap" });
+const body = Figtree({ variable: "--font-body", subsets: ["latin"], display: "swap" });
+// The heading face sets the hero headline, so it is preloaded.
+const heading = Fraunces({ variable: "--font-heading", subsets: ["latin"], display: "swap", axes: ["opsz"], preload: true });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),

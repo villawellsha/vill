@@ -61,7 +61,7 @@ export default async function PackagePage({ params, searchParams }: Props) {
       <div className="mt-10 grid gap-12 lg:grid-cols-[3fr_2fr]">
         <div>
           <Eyebrow>{pkg.kind === "stay" ? "Overnight stay" : "Event package"}</Eyebrow>
-          <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">{pkg.name}</h1>
+          <h1 className="text-4xl font-medium tracking-tight md:text-5xl">{pkg.name}</h1>
           <p className="mt-3 text-xl text-muted-foreground">{pkg.tagline}</p>
           <p className="mt-5 text-lg">{pkg.description}</p>
           {pkg.occasions.length ? (
@@ -74,7 +74,7 @@ export default async function PackagePage({ params, searchParams }: Props) {
             </p>
           ) : null}
 
-          <h2 className="mt-10 text-2xl font-semibold">What is included</h2>
+          <h2 className="mt-10 text-2xl font-medium">What is included</h2>
           {inclusions.length ? (
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {inclusions.map((inc) => (
@@ -90,7 +90,7 @@ export default async function PackagePage({ params, searchParams }: Props) {
             <p className="mt-3 text-muted-foreground">Ask us what this package includes for your date.</p>
           )}
 
-          <h2 className="mt-10 text-2xl font-semibold">Rates</h2>
+          <h2 className="mt-10 text-2xl font-medium">Rates</h2>
           {sample ? (
             <p className="mt-3 rounded-md border border-dashed border-[var(--status-pending)] bg-[var(--status-pending-bg)] p-3 text-[var(--status-pending)]">
               These are sample rates. Message us to confirm the current rate for your date.
@@ -133,7 +133,7 @@ export default async function PackagePage({ params, searchParams }: Props) {
         </div>
 
         <aside id="availability" className="h-fit rounded-lg border bg-card p-5 md:p-6 lg:sticky lg:top-24">
-          <h2 className="text-2xl font-semibold">Availability</h2>
+          <h2 className="text-2xl font-medium">Availability</h2>
           <p className="mb-5 mt-1 text-muted-foreground">Tap a free date to start your booking.</p>
           <AvailabilityCalendar
             month={month}

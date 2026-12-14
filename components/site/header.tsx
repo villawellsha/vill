@@ -15,7 +15,7 @@ export function SiteHeader() {
         Skip to content
       </a>
       <div className="container-page flex h-16 items-center justify-between gap-4">
-        <Link href="/" className="flex min-h-11 items-center font-display text-xl font-semibold tracking-tight">
+        <Link href="/" className="flex min-h-11 items-center font-display text-xl font-medium tracking-tight">
           Villa Wellsha
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">

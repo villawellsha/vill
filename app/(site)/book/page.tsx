@@ -156,7 +156,7 @@ export default async function BookPage({ searchParams }: { searchParams: Search 
             <span key={s} className={`h-1.5 flex-1 rounded-full ${i < stepNo ? "bg-accent" : "bg-border"}`} />
           ))}
         </div>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight md:text-4xl">{TITLES[step]}</h1>
+        <h1 className="mt-5 text-3xl font-medium tracking-tight md:text-4xl">{TITLES[step]}</h1>
         {step !== "kind" && step !== "when" && whenSummary ? (
           <p className="mt-2 text-muted-foreground">
             {kind === "stay" ? "Stay" : "Event"} · {whenSummary} · {pax} guest{pax > 1 ? "s" : ""}
@@ -167,7 +167,7 @@ export default async function BookPage({ searchParams }: { searchParams: Search 
 
       {!hasPackages ? (
         <div className="rounded-lg border border-dashed bg-card p-8 text-center">
-          <h2 className="text-2xl font-semibold">Online booking is not open yet</h2>
+          <h2 className="text-2xl font-medium">Online booking is not open yet</h2>
           <p className="mx-auto mt-2 max-w-md text-muted-foreground">Send us your date and we will reply with what is available.</p>
           <Button asChild variant="accent" className="mt-6">
             <Link href="/quote">Send your date</Link>
@@ -256,7 +256,7 @@ export default async function BookPage({ searchParams }: { searchParams: Search 
             </ul>
           ) : (
             <div className="rounded-lg border border-dashed bg-card p-8 text-center">
-              <h2 className="text-2xl font-semibold">Nothing is free for that</h2>
+              <h2 className="text-2xl font-medium">Nothing is free for that</h2>
               <p className="mx-auto mt-2 max-w-md text-muted-foreground">
                 The villa is booked or closed on that date, or no package fits {pax} guest{pax > 1 ? "s" : ""}. Try another date, or ask us for a custom quote.
               </p>

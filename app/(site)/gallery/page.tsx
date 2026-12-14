@@ -37,7 +37,7 @@ export default function GalleryPage() {
           </ul>
         ) : (
           <div className="rounded-lg border border-dashed bg-card p-10 text-center">
-            <h2 className="text-2xl font-semibold">Photos are coming soon</h2>
+            <h2 className="text-2xl font-medium">Photos are coming soon</h2>
             <p className="mx-auto mt-2 max-w-md text-muted-foreground">Message us and we will send photos, or book a free visit to see the villa yourself.</p>
             <Button asChild variant="accent" className="mt-6">
               <Link href="/consultation">Book a free visit</Link>

@@ -31,7 +31,7 @@ export function Eyebrow({ children, className }: { children: React.ReactNode; cl
 }
 
 export function SectionHeading({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <h2 className={cn("text-3xl font-semibold tracking-tight md:text-[2.75rem]", className)}>{children}</h2>;
+  return <h2 className={cn("text-3xl font-medium tracking-tight md:text-[2.75rem]", className)}>{children}</h2>;
 }
 
 export function PageHeader({ eyebrow, title, lead }: { eyebrow?: string; title: string; lead?: string }) {
@@ -39,7 +39,7 @@ export function PageHeader({ eyebrow, title, lead }: { eyebrow?: string; title: 
     <div className="border-b bg-muted">
       <div className="container-page py-12 md:py-16">
         {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-        <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">{title}</h1>
+        <h1 className="text-4xl font-medium tracking-tight md:text-5xl">{title}</h1>
         {lead ? <p className="mt-4 max-w-2xl text-lg text-muted-foreground">{lead}</p> : null}
       </div>
     </div>

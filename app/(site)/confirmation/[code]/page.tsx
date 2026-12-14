@@ -32,7 +32,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ c
   return (
     <div className="container-page max-w-2xl py-10 md:py-16">
       <p className="text-sm font-semibold uppercase tracking-[0.14em] text-accent">Booking {booking.code}</p>
-      <h1 className="mt-2 text-4xl font-semibold tracking-tight md:text-5xl">{copy.title}</h1>
+      <h1 className="mt-2 text-4xl font-medium tracking-tight md:text-5xl">{copy.title}</h1>
       <p className="mt-4 text-xl">
         Thank you, {firstName}. {copy.lead}
         {booking.status === "pending" ? (
@@ -74,7 +74,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ c
 
       {booking.status === "pending" ? (
         <>
-          <h2 className="mt-10 text-2xl font-semibold">What happens next</h2>
+          <h2 className="mt-10 text-2xl font-medium">What happens next</h2>
           <ol className="mt-4 space-y-4">
             {[
               ["We check your date", "The host reviews your request and replies by text or call within 24 hours."],

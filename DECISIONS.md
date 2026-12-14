@@ -93,3 +93,7 @@ Newest at the bottom.
     existing bookings keep their package.
 28. **Not built in v1:** reordering gallery images, and editing or deleting a
     recorded payment (record a correcting payment instead).
+29. **Design direction: Garden Estate** (owner's pick, option A of three):
+    deep garden green, soft leaf-white, one brass accent; Fraunces for headings,
+    Figtree for text. Applied through the tokens in `app/globals.css` and the
+    two fonts in `app/layout.tsx`; no colour is hard-coded in components.

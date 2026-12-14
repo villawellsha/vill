@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Gallery photo 7">
-  <rect width="1200" height="900" fill="#d9d5cd"/>
-  <path d="M0 900 L360 495.00000000000006 L600 702 L864 405 L1200 720 L1200 900 Z" fill="#c8c3b9"/>
-  <circle cx="960" cy="216" r="63.00000000000001" fill="#c8c3b9"/>
-  <text x="50%" y="46%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="64" font-weight="700" fill="#6f6a60">PLACEHOLDER</text>
-  <text x="50%" y="54%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="38" fill="#6f6a60">Gallery photo 7</text>
-  <text x="50%" y="60%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="28" fill="#857f74">Supply: a real photo of the villa</text>
+  <rect width="1200" height="900" fill="#cfd6cb"/>
+  <path d="M0 900 L360 495.00000000000006 L600 702 L864 405 L1200 720 L1200 900 Z" fill="#bcc5b8"/>
+  <circle cx="960" cy="216" r="63.00000000000001" fill="#bcc5b8"/>
+  <text x="50%" y="46%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="64" font-weight="700" fill="#4f5b53">PLACEHOLDER</text>
+  <text x="50%" y="54%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="38" fill="#4f5b53">Gallery photo 7</text>
+  <text x="50%" y="60%" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="28" fill="#5f6b63">Supply: a real photo of the villa</text>
 </svg>
