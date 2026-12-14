@@ -22,8 +22,14 @@ const toInquiry = (r: Row): Inquiry => ({
 export function listInquiries(filter: { type?: InquiryType; status?: InquiryStatus } = {}): Inquiry[] {
   const where: string[] = [];
   const args: string[] = [];
-  if (filter.type) (where.push("type = ?"), args.push(filter.type));
-  if (filter.status) (where.push("status = ?"), args.push(filter.status));
+  if (filter.type) {
+    where.push("type = ?");
+    args.push(filter.type);
+  }
+  if (filter.status) {
+    where.push("status = ?");
+    args.push(filter.status);
+  }
   const sql = `SELECT * FROM inquiries ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC, id DESC`;
   return (getDb().prepare(sql).all(...args) as Row[]).map(toInquiry);
 }

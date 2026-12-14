@@ -53,3 +53,28 @@ Newest at the bottom.
     set or nobody can sign in. Sessions last 12 hours.
 15. **Unauthenticated non-GET requests to /admin get a 401** from the proxy
     rather than a redirect; server actions also call `requireAdmin()`.
+16. **Commits for steps 4–6.** The homepage's contact section needs the contact
+    form, so the form component, its server action and the email notifier land
+    in the step 4 commit; step 6 adds the consultation and quote pages and the
+    tests for the spam protection.
+17. **Consultation and quote forms have their own pages** (`/consultation`,
+    `/quote`), linked from the "Ways to book" tiers.
+18. **Booking flow state.** Kind, dates, guest count and package are in the URL
+    (shareable, back-button safe, works without JavaScript through step ③).
+    Name, mobile, email and requests are deliberately NOT put in the URL (URLs
+    end up in history and server logs); they are held in the browser tab
+    (sessionStorage) between the details and review steps.
+19. **Spam protection.** The render time is carried in an HMAC-signed token, so
+    a bot cannot fake "I waited 3 seconds". Honeypot or too-fast submissions get
+    the normal thank-you and are not saved. Form limit: 5 per 10 minutes per
+    IP; booking requests: 5 per hour per IP. The honeypot/3-second rule applies
+    to the three forms, not to the booking flow (which takes far longer and is
+    rate-limited).
+20. **Confirmation page privacy.** Booking codes are sequential, so
+    `/confirmation/[code]` shows only the guest's first name and no contact
+    details, and is excluded from search engines.
+21. **If the GCash number is still the "set me" placeholder**, the confirmation
+    page does not print it; it says the number will be sent on confirmation.
+22. **Production hides "Placeholder: …" passages** in the about and location
+    copy, in addition to placeholder reviews and stats. Placeholder images stay
+    visible (they are labelled as placeholders inside the image).

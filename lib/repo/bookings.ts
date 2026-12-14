@@ -60,10 +60,22 @@ export interface BookingFilter {
 export function listBookings(f: BookingFilter = {}): BookingRow[] {
   const where: string[] = [];
   const args: string[] = [];
-  if (f.status) (where.push("b.status = ?"), args.push(f.status));
-  if (f.kind) (where.push("b.kind = ?"), args.push(f.kind));
-  if (f.from) (where.push("b.end_at >= ?"), args.push(f.from));
-  if (f.to) (where.push("b.start_at < ?"), args.push(f.to));
+  if (f.status) {
+    where.push("b.status = ?");
+    args.push(f.status);
+  }
+  if (f.kind) {
+    where.push("b.kind = ?");
+    args.push(f.kind);
+  }
+  if (f.from) {
+    where.push("b.end_at >= ?");
+    args.push(f.from);
+  }
+  if (f.to) {
+    where.push("b.start_at < ?");
+    args.push(f.to);
+  }
   if (f.search) {
     where.push("(b.code LIKE ? OR b.guest_name LIKE ? OR b.mobile LIKE ?)");
     const q = `%${f.search}%`;
