@@ -64,7 +64,7 @@ export function FormMessage({ state, className }: { state: ActionResult; classNa
           role={state.ok ? "status" : "alert"}
           className={cn(
             "mt-2 rounded-md border px-3 py-2 text-sm",
-            state.ok ? "border-green-300 bg-green-50 text-green-900" : "border-red-300 bg-red-50 text-red-900",
+            state.ok ? "border-good/40 bg-good-soft" : "border-bad/40 bg-bad-soft",
           )}
         >
           <span className="font-semibold">{state.ok ? "Saved. " : "Not saved. "}</span>
@@ -72,7 +72,7 @@ export function FormMessage({ state, className }: { state: ActionResult; classNa
         </p>
       )}
       {state.warnings && state.warnings.length > 0 && (
-        <ul className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <ul className="mt-2 rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm">
           {state.warnings.map((warning) => (
             <li key={warning}>
               <span className="font-semibold">Check: </span>
