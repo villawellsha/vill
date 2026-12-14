@@ -85,12 +85,13 @@ export default async function HomePage() {
         <Img src={hero} alt="A villa pool lit at dusk, illustrating an evening event" fill priority sizes="100vw" className="-z-20 object-cover" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#061a33]/90 via-[#061a33]/45 to-[#061a33]/25" />
         <div className="container-page flex min-h-[70svh] flex-col justify-end pb-10 pt-28 md:min-h-[78svh] md:pb-16">
-          <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-white/90">Villa Wellsha · Novaliches, Quezon City</p>
-          <h1 className="max-w-3xl text-[2.5rem] font-semibold leading-[1.05] tracking-tight text-white sm:text-6xl md:text-7xl">
-            Stay grand. Celebrate bigger.
+          <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-white/90">Stay grand. Celebrate bigger. · Novaliches, Quezon City</p>
+          <h1 className="max-w-4xl text-[2.1rem] font-semibold leading-[1.08] tracking-tight text-white sm:text-5xl md:text-6xl">
+            At Villa Wellsha, your party gets the whole villa to itself.
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-white/90 md:text-xl">
-            The whole villa, just your party. One booking at a time, so you never share the place.
+          <p className="mt-5 max-w-2xl text-lg text-white/90 md:text-xl">
+            We take one booking at a time for birthdays, baptisms, weddings, reunions, company meetings and overnight stays. Pick your date below.
+            You see the total and the deposit before you send anything, and the host replies within 24 hours.
           </p>
           <form action="/book" method="get" className="mt-8 grid gap-3 rounded-md bg-white p-4 text-foreground shadow-2xl sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_0.8fr_auto] lg:items-end lg:p-5">
             <label className="block">
