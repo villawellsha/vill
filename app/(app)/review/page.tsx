@@ -9,7 +9,9 @@ import type { Tile } from "@/lib/kpi/charts";
 import { buildReview, verdict } from "@/lib/kpi/review";
 import { referenceWeek } from "@/lib/kpi/series";
 import { manilaDate } from "@/lib/kpi/weeks";
+import { getDb } from "@/lib/db";
 import { dashboardWeeks, firstParam, pageData } from "@/lib/page-data";
+import { autoCount } from "@/lib/pull";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Monday review" };
@@ -59,6 +61,8 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const review = buildReview(ds, week);
   const v = verdict(review.scorecard, review.alarms.length);
   const picker = dashboardWeeks(ds, currentWeek, week);
+  // SPEC-07 section 6.4: how many of the week's values came from the other systems.
+  const counted = await autoCount(await getDb(), week);
 
   return (
     <article className="review mx-auto max-w-4xl">
@@ -84,6 +88,12 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
       >
         {review.headline}
       </p>
+      {counted.auto > 0 && (
+        <p className="-mt-2 mb-4 text-sm text-muted-foreground" data-auto-count>
+          <span className="num font-semibold text-foreground">{counted.auto}</span> of this week&rsquo;s <span className="num">{counted.total}</span> entered{" "}
+          {counted.total === 1 ? "value" : "values"} {counted.auto === 1 ? "was" : "were"} filled in automatically from the other systems; the rest {counted.total - counted.auto === 1 ? "was" : "were"} typed or imported.
+        </p>
+      )}
 
       {/* Scorecard as a compact table */}
       <Section title="Scorecard" className="mb-3">

@@ -7,6 +7,7 @@ import { roleForPassword } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { clearFailures, lockedMinutes, recordFailure } from "@/lib/lockout";
 import { authConfig, createSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session";
+import { SUITE_SESSION_COOKIE } from "@/lib/suite/session";
 import type { ActionResult } from "@/lib/utils";
 
 const schema = z.object({ password: z.string().min(1, "Enter the password.").max(200) });
@@ -48,6 +49,13 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
 }
 
 export async function logout(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
+  // Signed in through the launcher: that session ends here too, and the launcher is where to go next.
+  const viaSuite = store.get(SUITE_SESSION_COOKIE)?.value;
+  if (viaSuite) {
+    store.delete(SUITE_SESSION_COOKIE);
+    redirect("/suite");
+  }
   redirect("/login");
 }

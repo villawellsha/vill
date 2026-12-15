@@ -14,6 +14,7 @@ import { verdict } from "@/lib/kpi/review";
 import { referenceWeek } from "@/lib/kpi/series";
 import { weekRangeLabel } from "@/lib/kpi/weeks";
 import { dashboardWeeks, firstParam, pageData } from "@/lib/page-data";
+import { catchUpPull } from "@/lib/pull-lazy";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,8 @@ const VERDICT_ICON = { good: "✓", bad: "▲", warn: "◌" } as const;
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const role = await requireSession();
   const owner = role === "owner";
+  // SPEC-07: a Monday pull that was missed runs after this response. Does nothing when no system is linked.
+  if (owner) await catchUpPull();
   const { ds, currentWeek } = await pageData();
   const week = referenceWeek(ds, currentWeek, firstParam((await searchParams).week));
 

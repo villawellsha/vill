@@ -82,7 +82,9 @@ export function missingNotices(ds: Dataset, week: string): Notice[] {
   for (const metric of activeMetrics(ds)) {
     if (valueAt(ds, metric, week) !== null) continue;
     if (metric.kind === "entered") {
-      out.push({ metric, text: `No data for ${metric.name} this week` });
+      // SPEC-07: when the automatic pull for this metric failed, say why.
+      const reason = metric.source_app ? ds.pullFailures?.get(week)?.get(metric.source_app) : undefined;
+      out.push({ metric, text: `No data for ${metric.name} this week${reason ? `: ${reason}` : ""}` });
       continue;
     }
     const def = DERIVED[metric.key];

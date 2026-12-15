@@ -1,3 +1,6 @@
+import { METRIC_SOURCE } from "./metric-defs";
+import { SUITE_SCHEMA } from "./suite/schema";
+
 // Postgres. Every table lives in the app's own schema (search_path is set on
 // connect), never in "public". Dates are text "YYYY-MM-DD" so the rule code
 // compares them as strings. Every week_start is a Monday: checked here and in code.
@@ -23,6 +26,7 @@ export const SCHEMA: string[] = [
     placement text not null check (placement in ('scorecard','ops','none')),
     target double precision check (target is null or target >= 0),
     alarm_weeks integer check (alarm_weeks is null or alarm_weeks >= 1),
+    source_app text check (source_app in ('book','stock','shop','hr')),
     sort integer not null default 0,
     active boolean not null default true,
     system boolean not null default false
@@ -39,7 +43,7 @@ export const SCHEMA: string[] = [
     metric_id integer not null references metrics(id) on delete restrict,
     week_start text not null ${MONDAY},
     value double precision not null check (value >= 0),
-    source text not null check (source in ('manual','csv')),
+    source text not null check (source in ('manual','csv','auto')),
     updated_at timestamptz not null default now(),
     unique (metric_id, week_start)
   )`,
@@ -68,4 +72,47 @@ export const SCHEMA: string[] = [
    $fn$`,
   `drop trigger if exists entries_no_derived on entries`,
   `create trigger entries_no_derived before insert or update on entries for each row execute function entries_no_derived()`,
+
+  // ── SPEC-07: the suite ────────────────────────────────────────────────────
+  // A database made before the suite gains the new column and the new entry
+  // source here; on a new one these statements change nothing.
+  `alter table metrics add column if not exists source_app text check (source_app in ('book','stock','shop','hr'))`,
+  `do $suite$
+   begin
+     if exists (
+       select 1 from pg_constraint c
+       join pg_class t on t.oid = c.conrelid
+       join pg_namespace n on n.oid = t.relnamespace
+       where n.nspname = current_schema() and t.relname = 'entries' and c.conname = 'entries_source_check'
+         and pg_get_constraintdef(c.oid) not like '%auto%'
+     ) then
+       alter table entries drop constraint entries_source_check;
+       alter table entries add constraint entries_source_check check (source in ('manual','csv','auto'));
+     end if;
+   end
+   $suite$`,
+  // Where each automatic metric comes from (section 6.4). Staff pay, utilities,
+  // marketing and other expenses have no source and stay manual.
+  `update metrics set source_app = case key ${Object.entries(METRIC_SOURCE).map(([key, app]) => `when '${key}' then '${app}'`).join(" ")} end
+   where source_app is null and key in (${Object.keys(METRIC_SOURCE).map((key) => `'${key}'`).join(", ")})`,
+  // The latest figure each source app gave for a metric and week. It is kept
+  // even when a hand-typed entry stands, so the entry page can show it beside
+  // that entry ("automatic: ₱64,000") and offer "Use automatic".
+  `create table if not exists auto_values (
+    metric_id integer not null references metrics(id) on delete cascade,
+    week_start text not null ${MONDAY},
+    value double precision not null check (value >= 0),
+    fetched_at text not null,
+    primary key (metric_id, week_start)
+  )`,
+  // One row per week and source app: how the last pull went (SUITE-NOTES section 4).
+  `create table if not exists suite_pulls (
+    week text not null,
+    app text not null check (app in ('book','stock','shop','hr')),
+    status text not null check (status in ('ok','failed')),
+    fetched_at text not null,
+    reason text,
+    primary key (week, app)
+  )`,
+  ...SUITE_SCHEMA,
 ];

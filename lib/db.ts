@@ -1,7 +1,9 @@
 import "server-only";
 import { ensureSchema, type Db } from "./db-core";
 import { openFromEnv } from "./db-open";
+import { ensureSuiteMetrics } from "./pull";
 import { seed } from "./seed";
+import { readSuiteConfig } from "./suite/config";
 
 // One connection (pool) per server process, created once. `globalThis` keeps it
 // across hot reloads in development.
@@ -12,6 +14,8 @@ async function boot(): Promise<Db> {
   const { isNew } = await ensureSchema(db);
   // Seed on first boot: a fresh database starts with 26 weeks of placeholder data.
   if (isNew) await seed(db);
+  // SPEC-07: the metrics of the source apps that are linked. Nothing happens when none is.
+  await ensureSuiteMetrics(db, readSuiteConfig("kpi"));
   return db;
 }
 

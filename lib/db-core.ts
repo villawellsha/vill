@@ -1,4 +1,4 @@
-import { defaultSort, METRIC_DEFS } from "./metric-defs";
+import { defaultSort, METRIC_DEFS, METRIC_SOURCE } from "./metric-defs";
 import { SCHEMA } from "./schema";
 
 /**
@@ -66,8 +66,8 @@ export async function loadMetricDefinitions(db: Db): Promise<void> {
   await insertMany(
     db,
     "metrics",
-    ["key", "name", "help", "unit", "direction", "category", "kind", "aggregation", "placement", "target", "alarm_weeks", "sort", "system"],
-    METRIC_DEFS.map((m, i) => [m.key, m.name, m.help, m.unit, m.direction, m.category, m.kind, m.aggregation, m.placement, m.target, m.alarm_weeks, defaultSort(m.key, i), m.system]),
+    ["key", "name", "help", "unit", "direction", "category", "kind", "aggregation", "placement", "target", "alarm_weeks", "sort", "system", "source_app"],
+    METRIC_DEFS.map((m, i) => [m.key, m.name, m.help, m.unit, m.direction, m.category, m.kind, m.aggregation, m.placement, m.target, m.alarm_weeks, defaultSort(m.key, i), m.system, METRIC_SOURCE[m.key] ?? null]),
   );
 }
 

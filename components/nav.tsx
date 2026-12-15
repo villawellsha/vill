@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/review", label: "Review", owner: false },
   { href: "/entry", label: "Enter week", owner: true },
   { href: "/metrics", label: "Metrics", owner: true },
+  { href: "/integration", label: "Integration", owner: true },
 ];
 
 /** Links a viewer cannot use are not shown. */

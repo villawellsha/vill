@@ -31,6 +31,8 @@ export type Metric = {
   active: boolean;
   /** feeds a derived metric, so it cannot be archived */
   system: boolean;
+  /** SPEC-07: the suite app this metric is pulled from; null or absent = typed by hand. */
+  source_app?: string | null;
 };
 
 /** A value is a number or missing (null). Missing is never turned into zero. */
@@ -45,4 +47,6 @@ export type Dataset = {
   overrides: Map<string, Map<string, number>>;
   /** week -> owner's note */
   notes: Map<string, string>;
+  /** SPEC-07: week -> source app -> why the last automatic pull failed, in plain words. */
+  pullFailures?: Map<string, Map<string, string>>;
 };

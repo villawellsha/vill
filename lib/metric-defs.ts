@@ -76,3 +76,46 @@ export function defaultSort(key: string, index: number): number {
   const place = SCORECARD_ORDER.indexOf(key);
   return place >= 0 ? (place + 1) * 10 : 100 + index * 10;
 }
+
+// ── SPEC-07 section 6.4: automatic metrics ──────────────────────────────────
+
+export const SOURCE_APPS = ["book", "stock", "shop", "hr"] as const;
+export type SourceApp = (typeof SOURCE_APPS)[number];
+
+/** Which app each automatic metric is pulled from. A metric that is not here is typed by hand. */
+export const METRIC_SOURCE: Record<string, SourceApp> = {
+  revenue: "book",
+  cash_collected: "book",
+  enquiries: "book",
+  reservations: "book",
+  confirmed: "book",
+  bookings_held: "book",
+  weekend_slots_pct: "book",
+  cancellations: "book",
+  overdue_balances: "book",
+  direct_costs: "stock",
+  shop_cogs: "stock",
+  losses_value: "stock",
+  low_stock_items: "stock",
+  shop_revenue: "shop",
+  shop_orders: "shop",
+  attendance_pct: "hr",
+  late_count: "hr",
+};
+
+/**
+ * The seven metrics the suite adds. They are created when their source app is
+ * linked (lib/pull.ts), not on a stand-alone dashboard. No targets: those are
+ * the owner's to set. Shop cost of goods and losses sit under Operations, not
+ * Costs, so the dashboard's cost stack keeps comparing booking costs with
+ * booking revenue (SPEC-07 assumption 11: the shop is reported separately).
+ */
+export const SUITE_METRIC_DEFS: MetricDef[] = [
+  def("shop_revenue", "Shop revenue", "Subtotal of shop orders placed this week, not cancelled", "peso", "up", "revenue", "sum", "none", null, null),
+  def("shop_orders", "Shop orders", "Shop orders placed this week, not cancelled", "count", "up", "ops", "sum", "none", null, null),
+  def("shop_cogs", "Shop cost of goods", "Inventory value of items sold through the shop this week", "peso", "down", "ops", "sum", "none", null, null),
+  def("losses_value", "Stock losses", "Inventory value written off by negative adjustments this week", "peso", "down", "ops", "sum", "none", null, null),
+  def("low_stock_items", "Low stock items", "Items low or out of stock at the end of the week", "count", "down", "ops", "average", "none", null, null),
+  def("attendance_pct", "Attendance", "Days present out of scheduled working days, all current employees", "percent", "up", "ops", "average", "none", null, null),
+  def("late_count", "Late arrivals", "Late arrivals recorded this week", "count", "down", "ops", "sum", "none", null, null),
+];

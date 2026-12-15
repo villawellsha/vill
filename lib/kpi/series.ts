@@ -9,15 +9,22 @@ import { addWeeks, isMonday, weeksOfMonth } from "./weeks";
 
 /** Reads everything the calculation layer needs in three queries. */
 export async function loadDataset(db: Db): Promise<Dataset> {
-  const [metrics, entries, overrides, notes] = await Promise.all([
+  const [metrics, entries, overrides, notes, failures] = await Promise.all([
     db.all<Metric>(
-      `select id, key, name, help, unit, direction, category, kind, aggregation, placement, target, alarm_weeks, sort, active, system
+      `select id, key, name, help, unit, direction, category, kind, aggregation, placement, target, alarm_weeks, sort, active, system, source_app
        from metrics order by sort, id`,
     ),
     db.all<{ key: string; week_start: string; value: number }>("select m.key, e.week_start, e.value from entries e join metrics m on m.id = e.metric_id"),
     db.all<{ key: string; week_start: string; target: number }>("select m.key, o.week_start, o.target from targets_override o join metrics m on m.id = o.metric_id"),
     db.all<{ week_start: string; text: string }>("select week_start, text from notes"),
+    db.all<{ week: string; app: string; reason: string | null }>("select week, app, reason from suite_pulls where status = 'failed'"),
   ]);
+  const pullFailures = new Map<string, Map<string, string>>();
+  for (const f of failures) {
+    let byApp = pullFailures.get(f.week);
+    if (!byApp) pullFailures.set(f.week, (byApp = new Map()));
+    byApp.set(f.app, f.reason ?? "it did not answer");
+  }
   const nest = <T>(rows: T[], key: (r: T) => string, week: (r: T) => string, value: (r: T) => number) => {
     const out = new Map<string, Map<string, number>>();
     for (const r of rows) {
@@ -32,6 +39,7 @@ export async function loadDataset(db: Db): Promise<Dataset> {
     values: nest(entries, (r) => r.key, (r) => r.week_start, (r) => r.value),
     overrides: nest(overrides, (r) => r.key, (r) => r.week_start, (r) => r.target),
     notes: new Map(notes.map((n) => [n.week_start, n.text])),
+    pullFailures,
   };
 }
 

@@ -1,0 +1,7 @@
+{
+  "crons": [
+    { "path": "/api/suite/cron", "schedule": "15 18 * * *" },
+    { "path": "/api/suite/cron?job=pull", "schedule": "0 22 * * 0" },
+    { "path": "/api/suite/cron?job=pull", "schedule": "0 4 * * 1" }
+  ]
+}
