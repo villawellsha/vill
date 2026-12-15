@@ -37,8 +37,9 @@ export function lastCompletedWeek(now: Date = new Date()): string {
  * to run on every boot: existing keys are left exactly as they are. Returns
  * how many were added.
  */
-export async function ensureSuiteMetrics(db: Db, config: SuiteConfig): Promise<number> {
-  const linked = linkedSources(config);
+export async function ensureSuiteMetrics(db: Db, config: SuiteConfig | null): Promise<number> {
+  // Null = every source app, for the demo data.
+  const linked: readonly SourceApp[] = config ? linkedSources(config) : SOURCE_APPS;
   const wanted = SUITE_METRIC_DEFS.filter((m) => linked.includes(METRIC_SOURCE[m.key]));
   if (wanted.length === 0) return 0;
   const have = new Set((await db.all<{ key: string }>("select key from metrics")).map((r) => r.key));
