@@ -1,6 +1,8 @@
 // Session cookie signing. Uses Web Crypto so it runs in middleware as well as
 // in server actions and route handlers. The cookie holds the role, the typed
 // name and an expiry, signed with HMAC-SHA256.
+import { readSuiteConfig } from "./suite/config";
+import { verifySessionValue } from "./suite/session";
 import type { Actor, Role } from "./types";
 
 export const SESSION_COOKIE = "stock_session";
@@ -90,11 +92,47 @@ export async function verifySessionToken(token: string | undefined, secret: stri
   }
 }
 
-/** The signed-in role and name, or null. */
+/** The signed-in role and name from the app's own cookie, or null. */
 export async function readSession(cookieValue: string | undefined): Promise<Actor | null> {
   const config = authConfig();
   if (!config.ready) return null;
   return verifySessionToken(cookieValue, config.secret);
+}
+
+/**
+ * Who is signed in, from either cookie (SPEC-07 section 5). A valid suite
+ * session wins: the launcher is the main way in, the app's own login the
+ * fallback. Suite Owner is the owner here; suite Manager is the owner without
+ * cost corrections, the ledger check and the integration page; suite Staff is staff.
+ * The name is the one in the suite session.
+ */
+export async function resolveActor(ownCookie: string | undefined, suiteCookie: string | undefined): Promise<Actor | null> {
+  if (suiteCookie) {
+    const session = await verifySessionValue({ config: readSuiteConfig("stock") }, suiteCookie);
+    if (session) {
+      if (session.role === "owner") return { role: "owner", name: session.name, via: "suite" };
+      if (session.role === "manager") return { role: "owner", name: session.name, manager: true, via: "suite" };
+      return { role: "staff", name: session.name, via: "suite" };
+    }
+  }
+  const own = await readSession(ownCookie);
+  return own ? { ...own, via: "own" } : null;
+}
+
+/** Owner pages a suite Manager may not open (section 5: "Owner, without cost corrections and /debug"; the status page is Owner only). */
+export function managerMayOpen(pathname: string): boolean {
+  return !/^\/(debug|integration)(\/|$)/.test(pathname);
+}
+
+/** Whether this person may open this page. Hiding a link is not enough: middleware and pages both ask. */
+export function mayOpen(actor: Actor, pathname: string): boolean {
+  if (actor.role === "staff") return staffMayOpen(pathname);
+  return actor.manager ? managerMayOpen(pathname) : true;
+}
+
+/** Where a person starts, and where they are sent from a page they may not open. */
+export function landingPath(actor: Actor): string {
+  return actor.role === "owner" ? "/dashboard" : "/use";
 }
 
 /** Pages a staff session may open. Everything else sends staff to /use. */

@@ -9,7 +9,7 @@ import { parseQty, withUnit } from "@/lib/qty";
 import { adjustAction, correctCostAction } from "./actions";
 
 /** Owner only. Movements cannot be edited, so mistakes are corrected with these two ledger entries. */
-export function OwnerTools({ itemId, unit, name, qty }: { itemId: number; unit: string; name: string; qty: number }) {
+export function OwnerTools({ itemId, unit, name, qty, canCorrectCost = true }: { itemId: number; unit: string; name: string; qty: number; canCorrectCost?: boolean }) {
   const [reason, setReason] = React.useState("damaged");
   return (
     <div className="mb-4 grid gap-4 lg:grid-cols-2">
@@ -63,7 +63,8 @@ export function OwnerTools({ itemId, unit, name, qty }: { itemId: number; unit: 
         </CardContent>
       </Card>
 
-      <Card>
+      {/* The suite Manager is the owner without cost corrections (SPEC-07 section 5). */}
+      {canCorrectCost && <Card>
         <CardHeader>
           <CardTitle>Correct cost</CardTitle>
           <span className="text-xs text-muted-foreground">For a receipt typed with the wrong price. Never changes the quantity.</span>
@@ -88,7 +89,7 @@ export function OwnerTools({ itemId, unit, name, qty }: { itemId: number; unit: 
             </div>
           </ActionForm>
         </CardContent>
-      </Card>
+      </Card>}
     </div>
   );
 }

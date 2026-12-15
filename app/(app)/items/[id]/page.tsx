@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { DocLink, SignedQty, SupplierOrPurpose, TypeBadge } from "@/components/movement-bits";
 import { PageHeader } from "@/components/page-header";
 import { KindBadge, StatusBadge } from "@/components/status";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, Table, Td, Th } from "@/components/ui/table";
@@ -39,6 +40,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       <PageHeader title={item.name} description={`${item.sku} · ${item.category}`}>
         <KindBadge kind={item.kind} />
         <StatusBadge status={item.status} />
+        {item.soldInShop && <Badge tone="blue">Sold in the shop</Badge>}
         {owner && (
           <Link href={`/items/${item.id}/edit`} className={buttonVariants({ variant: "outline" })}>Edit</Link>
         )}
@@ -58,7 +60,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         </CardContent>
       </Card>
 
-      {owner && <OwnerTools itemId={item.id} unit={item.unit} name={item.name} qty={item.qty} />}
+      {owner && <OwnerTools itemId={item.id} unit={item.unit} name={item.name} qty={item.qty} canCorrectCost={!actor.manager} />}
 
       <Card>
         <CardHeader>

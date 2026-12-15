@@ -24,10 +24,14 @@ const STAFF_LINKS = [
   { href: "/movements", label: "Movements" },
 ];
 
-/** Only the links the signed-in role can use. */
-export function Nav({ role }: { role: Role }) {
+/**
+ * Only the links the signed-in role can use. `hide` removes owner links this
+ * person may not open (the suite Manager); `extra` adds the suite pages when
+ * those links are switched on.
+ */
+export function Nav({ role, hide = [], extra = [] }: { role: Role; hide?: string[]; extra?: { href: string; label: string }[] }) {
   const pathname = usePathname();
-  const links = role === "owner" ? OWNER_LINKS : STAFF_LINKS;
+  const links = role === "owner" ? [...OWNER_LINKS.filter((link) => !hide.includes(link.href)), ...extra] : STAFF_LINKS;
   return (
     <nav aria-label="Sections">
       <ul className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible md:px-3 md:pb-0">

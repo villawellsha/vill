@@ -7,7 +7,7 @@ import { ItemPicker, type PickerHandle } from "@/components/posting/item-picker"
 import { BottomBar, ConfirmDialog, PostedCard, RemoveButton } from "@/components/posting/parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/input";
+import { Field, Input, Select } from "@/components/ui/input";
 import type { PickerItem } from "@/lib/items";
 import { parseQty, withUnit } from "@/lib/qty";
 import { PURPOSES, purposeLabel } from "@/lib/constants";
@@ -17,12 +17,23 @@ import { postUseAction } from "./actions";
 
 type Line = { key: number; item: PickerItem; qty: string };
 
-export function UseForm({ items }: { items: PickerItem[] }) {
+export type BookingChoice = { code: string; label: string };
+const NO_BOOKING = "";
+const OTHER_REF = "__other__";
+
+/**
+ * `bookings` come from the booking system (SPEC-07 6.2). With none, the
+ * reference is the plain text box it always was; with some, it is a picker
+ * with "Other reference" for free text.
+ */
+export function UseForm({ items, bookings = [], initialRef = "" }: { items: PickerItem[]; bookings?: BookingChoice[]; initialRef?: string }) {
   const router = useRouter();
   const [formKey, renewKey] = useFormKey();
   const [purpose, setPurpose] = React.useState("");
   const [purposeText, setPurposeText] = React.useState("");
-  const [refNo, setRefNo] = React.useState("");
+  const startsListed = bookings.some((b) => b.code === initialRef);
+  const [refNo, setRefNo] = React.useState(initialRef);
+  const [refChoice, setRefChoice] = React.useState(startsListed ? initialRef : initialRef ? OTHER_REF : NO_BOOKING);
   const [note, setNote] = React.useState("");
   const [lines, setLines] = React.useState<Line[]>([]);
   const [confirming, setConfirming] = React.useState(false);
@@ -79,6 +90,7 @@ export function UseForm({ items }: { items: PickerItem[] }) {
     setResult(null);
     setLines([]);
     setRefNo("");
+    setRefChoice(NO_BOOKING);
     setNote("");
     setError("");
     renewKey();
@@ -175,9 +187,34 @@ export function UseForm({ items }: { items: PickerItem[] }) {
 
       <Card>
         <CardContent className="grid gap-3 md:grid-cols-2">
-          <Field label="Booking code or other reference" htmlFor="refNo" hint="Optional.">
-            <Input id="refNo" value={refNo} onChange={(e) => setRefNo(e.target.value)} maxLength={60} className="h-12 text-base" />
-          </Field>
+          {bookings.length === 0 ? (
+            <Field label="Booking code or other reference" htmlFor="refNo" hint="Optional.">
+              <Input id="refNo" value={refNo} onChange={(e) => setRefNo(e.target.value)} maxLength={60} className="h-12 text-base" />
+            </Field>
+          ) : (
+            <div className="space-y-3">
+              <Field label="Booking" htmlFor="refChoice" hint="Optional. From the booking system: 3 days back to 7 days ahead, soonest first.">
+                <Select
+                  id="refChoice" className="h-12 text-base" value={refChoice}
+                  onChange={(e) => {
+                    setRefChoice(e.target.value);
+                    setRefNo(e.target.value === OTHER_REF || e.target.value === NO_BOOKING ? "" : e.target.value);
+                  }}
+                >
+                  <option value={NO_BOOKING}>No booking</option>
+                  {bookings.map((b) => (
+                    <option key={b.code} value={b.code}>{b.label}</option>
+                  ))}
+                  <option value={OTHER_REF}>Other reference (type it)</option>
+                </Select>
+              </Field>
+              {refChoice === OTHER_REF && (
+                <Field label="Booking code or other reference" htmlFor="refNo">
+                  <Input id="refNo" value={refNo} onChange={(e) => setRefNo(e.target.value)} maxLength={60} className="h-12 text-base" />
+                </Field>
+              )}
+            </div>
+          )}
           <Field label="Note" htmlFor="note" hint="Optional.">
             <Input id="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} className="h-12 text-base" />
           </Field>

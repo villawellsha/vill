@@ -6,7 +6,7 @@ import { act, fields } from "@/lib/action";
 import { RuleError } from "@/lib/db-core";
 import { parseQty } from "@/lib/qty";
 import {
-  addCategory, addSupplier, addUnit, deleteCategory, deleteSupplier, deleteUnit, renameCategory, renameUnit, saveMinimums, setSupplierActive, updateSupplier,
+  addCategory, addSupplier, addUnit, deleteCategory, deleteSupplier, deleteUnit, renameCategory, renameUnit, saveMinimums, setSupplierActive, setUnitWholeOnly, updateSupplier,
 } from "@/lib/settings";
 import type { ActionResult } from "@/lib/utils";
 import { idField } from "@/lib/zod-helpers";
@@ -30,7 +30,7 @@ export async function addNamedAction(_previous: ActionResult, data: FormData): P
 
 export async function updateNamedAction(_previous: ActionResult, data: FormData): Promise<ActionResult> {
   return act("owner", async ({ db, actor }) => {
-    const input = fields(data, ["kind", "id", "name", "contact", "intent"]);
+    const input = fields(data, ["kind", "id", "name", "contact", "intent", "wholeOnly"]);
     const what = kind.parse(input.kind);
     const id = idField("a row").parse(input.id);
     if (input.intent === "delete") {
@@ -45,7 +45,10 @@ export async function updateNamedAction(_previous: ActionResult, data: FormData)
       return done(input.intent === "activate" ? "Supplier is active again." : "Supplier deactivated: it no longer appears on the receive page.");
     }
     if (what === "category") await renameCategory(db, actor, id, input.name);
-    else if (what === "unit") await renameUnit(db, actor, id, input.name);
+    else if (what === "unit") {
+      await renameUnit(db, actor, id, input.name);
+      await setUnitWholeOnly(db, actor, id, input.wholeOnly === "1");
+    }
     else await updateSupplier(db, actor, id, { name: input.name, contact: input.contact });
     return done("Saved.");
   });

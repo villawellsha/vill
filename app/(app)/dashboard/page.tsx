@@ -1,3 +1,4 @@
+import { BookingPrompts } from "@/components/suite/booking-prompts";
 import Link from "next/link";
 import { DocLink, SignedQty, TypeBadge } from "@/components/movement-bits";
 import { PageHeader } from "@/components/page-header";
@@ -43,6 +44,7 @@ export default async function DashboardPage() {
           <Link href="/debug" className="underline underline-offset-2">Open the ledger check and rebuild</Link>.
         </p>
       )}
+      <BookingPrompts db={db} />
       {seeded && <SampleDataNote />}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Active items" value={data.activeItems} href="/items">

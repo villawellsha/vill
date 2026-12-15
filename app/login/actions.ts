@@ -8,7 +8,13 @@ import { getDb } from "@/lib/db";
 import { clearFailures, lockedMinutes, recordFailure } from "@/lib/lockout";
 import { authConfig, createSessionToken, NAME_MAX, SESSION_COOKIE, SESSION_HOURS } from "@/lib/session";
 import type { Role } from "@/lib/types";
+import { clearSuiteSession } from "@/lib/suite/next";
+import { SUITE_SESSION_COOKIE } from "@/lib/suite/session";
+import { suite } from "@/lib/suite-app";
 import type { ActionResult } from "@/lib/utils";
+
+/** The value of the name picker's "Other" choice (SPEC-07 section 5). */
+const OTHER = "__other__";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Type your name.").max(NAME_MAX, `Name: ${NAME_MAX} characters at most.`),
@@ -37,7 +43,9 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
   if (locked > 0) {
     return { ok: false, message: `Too many wrong attempts. Try again in ${locked} minute${locked === 1 ? "" : "s"}.` };
   }
-  const parsed = schema.safeParse({ name: data.get("name"), password: data.get("password") });
+  // The name is typed, or picked from hr's staff list with "Other" and free text as the fallback.
+  const picked = data.get("name");
+  const parsed = schema.safeParse({ name: picked === OTHER ? data.get("nameOther") : picked, password: data.get("password") });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   // Both comparisons always run, owner first.
@@ -54,6 +62,8 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
   }
 
   await clearFailures(db, ip);
+  // Logging in here replaces a suite session on this app: the person asked for this login.
+  if ((await cookies()).has(SUITE_SESSION_COOKIE)) await clearSuiteSession(suite);
   (await cookies()).set(SESSION_COOKIE, await createSessionToken({ role, name: parsed.data.name }, config.secret), {
     httpOnly: true,
     sameSite: "lax",
@@ -65,6 +75,8 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
 }
 
 export async function logout(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
+  if (store.has(SUITE_SESSION_COOKIE)) await clearSuiteSession(suite);
   redirect("/login");
 }

@@ -26,16 +26,18 @@ export type ItemView = {
   active: boolean;
   status: StockStatus;
   createdAt: string;
+  /** Flagged "Sold in the shop" (SPEC-07 6.3). */
+  soldInShop: boolean;
 };
 
 type Row = {
   id: number; sku: string; name: string; category_id: number; category: string; unit_id: number; unit: string; kind: Kind;
-  qty: number; avg_cost: number; min_on_hand: number; storage_note: string | null; active: boolean; created_at: string;
+  qty: number; avg_cost: number; min_on_hand: number; storage_note: string | null; active: boolean; created_at: string; sold_in_shop: boolean;
 };
 
 const SELECT = `
   select i.id, i.sku, i.name, i.category_id, c.name as category, i.unit_id, u.name as unit, i.kind, i.qty, i.avg_cost,
-         i.min_on_hand, i.storage_note, i.active, i.created_at
+         i.min_on_hand, i.storage_note, i.active, i.created_at, i.sold_in_shop
     from items i join categories c on c.id = i.category_id join units u on u.id = i.unit_id`;
 
 function toView(row: Row, viewer: Role): ItemView {
@@ -46,6 +48,7 @@ function toView(row: Row, viewer: Role): ItemView {
     avgCost: owner ? row.avg_cost : null,
     valueCentavos: owner ? valueCentavos(row.qty, row.avg_cost) : null,
     storageNote: row.storage_note, active: row.active, status: stockStatus(row), createdAt: row.created_at,
+    soldInShop: Boolean(row.sold_in_shop),
   };
 }
 
@@ -106,7 +109,25 @@ export async function hasUseMovement(db: Db, itemId: number): Promise<boolean> {
 
 export type ItemInput = {
   sku: string; name: string; categoryId: number; unitId: number; kind: Kind; minOnHand: number; storageNote: string | null;
+  /** "Sold in the shop" (SPEC-07 6.3). Left out = unchanged on an edit, off on a new item. */
+  soldInShop?: boolean;
 };
+
+/**
+ * The shop sells whole units only, so the flag is refused on an item whose
+ * unit allows decimals, on a reusable item, and while a fraction is on hand.
+ */
+async function checkSoldInShop(t: Db, input: { name: string; unitId: number; kind: Kind }, qty: number): Promise<void> {
+  if (input.kind !== "consumable") throw new RuleError("Only a consumable item can be sold in the shop.");
+  const unit = await t.get<{ name: string; whole_only: boolean }>("select name, whole_only from units where id = $1", [input.unitId]);
+  if (!unit?.whole_only) {
+    throw new RuleError(
+      `${input.name} cannot be sold in the shop: its unit (${unit?.name ?? "?"}) allows decimals, and the shop sells whole numbers only. ` +
+        "Choose a unit marked “whole numbers only” in Settings.",
+    );
+  }
+  if (qty % 1000 !== 0) throw new RuleError(`${input.name} cannot be sold in the shop while a fraction is on hand. Adjust it to a whole number first.`);
+}
 
 async function checkItemInput(t: Db, input: ItemInput, selfId: number | null): Promise<{ sku: string; name: string }> {
   const sku = input.sku.trim().toUpperCase();
@@ -129,13 +150,15 @@ export async function createItem(
   requireOwner(actor);
   return transaction(db, async (t) => {
     const { sku, name } = await checkItemInput(t, input, null);
+    const soldInShop = input.soldInShop === true;
+    if (soldInShop) await checkSoldInShop(t, { ...input, name }, input.openingQty ?? 0);
     const at = opts.seedAt ?? new Date().toISOString();
     const row = await t.get<{ id: number }>(
-      "insert into items (sku, name, category_id, unit_id, kind, min_on_hand, storage_note, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id",
-      [sku, name, input.categoryId, input.unitId, input.kind, input.minOnHand, input.storageNote?.trim() || null, at],
+      "insert into items (sku, name, category_id, unit_id, kind, min_on_hand, storage_note, created_at, sold_in_shop) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id",
+      [sku, name, input.categoryId, input.unitId, input.kind, input.minOnHand, input.storageNote?.trim() || null, at, soldInShop],
     );
     if (input.openingQty) {
-      await postReceipt(t, actor, { refNo: "OPENING", lines: [{ itemId: row!.id, qty: input.openingQty, unitCost: input.openingCost ?? 0 }] }, { seedAt: opts.seedAt });
+      await postReceipt(t, actor, { refNo: "OPENING", lines: [{ itemId: row!.id, qty: input.openingQty, unitCost: input.openingCost ?? 0 }] }, { seedAt: opts.seedAt, suite: opts.suite });
     }
     return row!.id;
   });
@@ -145,15 +168,17 @@ export async function createItem(
 export async function updateItem(db: Db, actor: Actor, id: number, input: ItemInput & { active: boolean }): Promise<void> {
   requireOwner(actor);
   await transaction(db, async (t) => {
-    const current = await t.get<{ kind: Kind }>("select kind from items where id = $1", [id]);
+    const current = await t.get<{ kind: Kind; qty: number; sold_in_shop: boolean }>("select kind, qty, sold_in_shop from items where id = $1", [id]);
     if (!current) throw new RuleError("That item no longer exists.");
     const { sku, name } = await checkItemInput(t, input, id);
     if (current.kind !== input.kind && (await hasUseMovement(t, id))) {
       throw new RuleError("The kind cannot be changed: this item already has use movements in the ledger.");
     }
+    const soldInShop = input.soldInShop ?? current.sold_in_shop;
+    if (soldInShop) await checkSoldInShop(t, { ...input, name }, current.qty);
     await t.run(
-      "update items set sku = $1, name = $2, category_id = $3, unit_id = $4, kind = $5, min_on_hand = $6, storage_note = $7, active = $8 where id = $9",
-      [sku, name, input.categoryId, input.unitId, input.kind, input.minOnHand, input.storageNote?.trim() || null, input.active, id],
+      "update items set sku = $1, name = $2, category_id = $3, unit_id = $4, kind = $5, min_on_hand = $6, storage_note = $7, active = $8, sold_in_shop = $10 where id = $9",
+      [sku, name, input.categoryId, input.unitId, input.kind, input.minOnHand, input.storageNote?.trim() || null, input.active, id, soldInShop],
     );
   });
 }

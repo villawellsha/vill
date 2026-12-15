@@ -5,8 +5,11 @@
 // first (the Postgres stand-in for BEGIN IMMEDIATE), re-reads the items,
 // validates every line, then writes all lines or none.
 import { manilaPeriod } from "./dates";
-import { requireOwner, RuleError, transaction, type Db } from "./db-core";
+import { requireFullOwner, requireOwner, RuleError, transaction, type Db } from "./db-core";
 import { round4, withUnit } from "./qty";
+import { enqueueEvent } from "./suite/outbox";
+import type { SuiteRuntime } from "./suite/types";
+import { suiteRuntime } from "./suite-link";
 import type { Actor, Kind } from "./types";
 
 import { ADJUST_REASONS, COUNT_REASON, PURPOSES } from "./constants";
@@ -21,12 +24,46 @@ export type PostOptions = {
   formKey?: string;
   /** Seed only: the timestamp to write. The app never passes this. */
   seedAt?: string;
+  /** Tests only: the suite settings to use instead of the environment's. */
+  suite?: SuiteRuntime;
 };
 
 export type PostedLine = { itemId: number; sku: string; name: string; unit: string; qtyDelta: number; newQty: number };
 export type PostResult = { docNo: string; duplicate: boolean; lines: PostedLine[] };
 
-type ItemState = { id: number; sku: string; name: string; unit: string; kind: Kind; qty: number; avg_cost: number; active: boolean };
+type ItemState = { id: number; sku: string; name: string; unit: string; kind: Kind; qty: number; avg_cost: number; active: boolean; sold_in_shop: boolean };
+
+// ── The shop link (SPEC-07 6.3) ─────────────────────────────────────────────
+
+/** Recorded as "who" on movements the shop caused. */
+export const SHOP_ACTOR: Actor = { role: "owner", name: "Shop (automatic)" };
+export const SHOP_SALE_PURPOSE = "shop_sale";
+export const SHOP_CANCEL_REASON = "shop order cancelled";
+export const SHOP_RECONCILE_REASON = "shop reconciliation";
+
+/** A shop variant is linked to an item that is active, consumable and flagged "Sold in the shop". */
+export function isLinked(item: { active: boolean; kind: Kind; sold_in_shop: boolean }): boolean {
+  return Boolean(item.active) && item.kind === "consumable" && Boolean(item.sold_in_shop);
+}
+
+/** The shop sells whole units only, so a flagged item never holds a fraction. */
+function wholeForShop(item: ItemState, qty: number): void {
+  if (item.sold_in_shop && qty % 1000 !== 0) {
+    throw new RuleError(`${item.name} is sold in the shop, so it moves in whole numbers only (no fractions of a ${item.unit}).`);
+  }
+}
+
+/**
+ * Tells the shop about a change it did not cause, as a signed difference in
+ * whole units (changes, never totals). The event row is written in the
+ * posting's own transaction, so it exists exactly when the movement does.
+ * Nothing is queued when the item is not linked or the shop link is off.
+ */
+async function tellShop(t: Db, item: ItemState, qtyDelta: number, reason: "receipt" | "adjustment" | "count" | "reconciliation", opts: PostOptions): Promise<boolean> {
+  if (!isLinked(item) || qtyDelta === 0) return false;
+  const id = await enqueueEvent(t, { target: "shop", type: "stock.changed", payload: { sku: item.sku, delta: qtyDelta / 1000, reason } }, opts.suite ?? suiteRuntime());
+  return id !== null;
+}
 
 // ── The two rules that decide the numbers ───────────────────────────────────
 
@@ -57,7 +94,7 @@ async function loadItem(t: Db, id: number, cache?: Map<number, ItemState>): Prom
   const cached = cache?.get(id);
   if (cached) return cached;
   const item = await t.get<ItemState>(
-    "select i.id, i.sku, i.name, u.name as unit, i.kind, i.qty, i.avg_cost, i.active from items i join units u on u.id = i.unit_id where i.id = $1",
+    "select i.id, i.sku, i.name, u.name as unit, i.kind, i.qty, i.avg_cost, i.active, i.sold_in_shop from items i join units u on u.id = i.unit_id where i.id = $1",
     [id],
   );
   if (!item) throw new RuleError("One of the items no longer exists. Reload the page and pick it again.");
@@ -99,16 +136,17 @@ async function rememberKey(t: Db, formKey: string | undefined, docNo: string, at
 type NewMovement = {
   itemId: number; type: "receive" | "use" | "adjust"; qtyDelta: number; unitCost: number; docNo: string; at: string; actor: Actor;
   refNo?: string | null; supplierId?: number | null; purpose?: string | null; purposeText?: string | null; reason?: string | null; note?: string | null;
+  bookingCode?: string | null;
 };
 
 /** Writes one ledger row and the item's cache in the same transaction. */
 async function writeMovement(t: Db, item: ItemState, m: NewMovement, newQty: number, newAvg: number): Promise<PostedLine> {
   if (newQty < 0 || newQty > 2 * MAX_QTY) throw new RuleError(`${item.name}: the resulting quantity is out of range.`);
   await t.run(
-    `insert into movements (item_id, type, qty_delta, unit_cost, doc_no, ref_no, supplier_id, purpose, purpose_text, reason, note, actor, actor_name, created_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+    `insert into movements (item_id, type, qty_delta, unit_cost, doc_no, ref_no, supplier_id, purpose, purpose_text, reason, note, actor, actor_name, created_at, booking_code)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
     [m.itemId, m.type, m.qtyDelta, m.unitCost, m.docNo, m.refNo ?? null, m.supplierId ?? null, m.purpose ?? null, m.purposeText ?? null,
-      m.reason ?? null, m.note ?? null, m.actor.role, m.actor.name, m.at],
+      m.reason ?? null, m.note ?? null, m.actor.role, m.actor.name, m.at, m.bookingCode ?? null],
   );
   await t.run("update items set qty = $1, avg_cost = $2 where id = $3", [newQty, newAvg, item.id]);
   item.qty = newQty;
@@ -163,6 +201,7 @@ export async function postReceipt(db: Db, actor: Actor, input: ReceiptInput, opt
     for (const line of input.lines) {
       const item = await loadItem(t, line.itemId, items);
       if (!item.active) throw new RuleError(`${item.name} is inactive and cannot be received. Reactivate it first.`);
+      wholeForShop(item, line.qty);
     }
     const docNo = await nextDocNo(t, "RCV", at);
     const lines: PostedLine[] = [];
@@ -178,6 +217,7 @@ export async function postReceipt(db: Db, actor: Actor, input: ReceiptInput, opt
           item.qty + line.qty, newAvg,
         ),
       );
+      await tellShop(t, item, line.qty, "receipt", opts);
     }
     await rememberKey(t, opts.formKey, docNo, at);
     return { docNo, duplicate: false, lines };
@@ -210,6 +250,7 @@ export async function postUse(db: Db, actor: Actor, input: UseInput, opts: PostO
       const item = await loadItem(t, line.itemId, items);
       if (item.kind === "reusable") throw new RuleError(`${item.name} is a reusable item. Record damage or loss as an adjustment.`);
       if (!item.active) throw new RuleError(`${item.name} is inactive and cannot be used. Reactivate it first.`);
+      wholeForShop(item, line.qty);
       totals.set(item.id, (totals.get(item.id) ?? 0) + line.qty);
     }
     // Hard block: the total asked for an item, across all lines, against what is on hand now.
@@ -219,6 +260,10 @@ export async function postUse(db: Db, actor: Actor, input: UseInput, opts: PostO
         throw new RuleError(`Cannot use ${withUnit(total, item.unit)} of ${item.name} — only ${withUnit(item.qty, item.unit)} on hand.`);
       }
     }
+    // A reference that is a booking the booking system told us about is stored as that booking's code (SPEC-07 6.2).
+    let refNo = clean(input.refNo, 60);
+    const booking = refNo ? await t.get<{ code: string }>("select code from bookings_ref where upper(code) = upper($1)", [refNo]) : undefined;
+    if (booking) refNo = booking.code;
     const docNo = await nextDocNo(t, "USE", at);
     const lines: PostedLine[] = [];
     for (const line of input.lines) {
@@ -226,7 +271,8 @@ export async function postUse(db: Db, actor: Actor, input: UseInput, opts: PostO
       lines.push(
         await writeMovement(
           t, item,
-          { itemId: item.id, type: "use", qtyDelta: -line.qty, unitCost: item.avg_cost, docNo, at, actor, refNo: clean(input.refNo, 60), purpose: input.purpose, purposeText, note: clean(input.note) },
+          { itemId: item.id, type: "use", qtyDelta: -line.qty, unitCost: item.avg_cost, docNo, at, actor, refNo, purpose: input.purpose, purposeText, note: clean(input.note),
+            bookingCode: booking?.code ?? null },
           item.qty - line.qty, item.avg_cost,
         ),
       );
@@ -254,6 +300,7 @@ export async function postAdjustment(db: Db, actor: Actor, input: AdjustInput, o
     if (earlier) return earlier;
     const at = opts.seedAt ?? new Date().toISOString();
     const item = await loadItem(t, input.itemId);
+    wholeForShop(item, input.qtyDelta);
     const newQty = item.qty + input.qtyDelta;
     if (newQty < 0) {
       throw new RuleError(`Cannot remove ${withUnit(-input.qtyDelta, item.unit)} of ${item.name} — only ${withUnit(item.qty, item.unit)} on hand.`);
@@ -265,6 +312,7 @@ export async function postAdjustment(db: Db, actor: Actor, input: AdjustInput, o
         reason: reason.code === "other" ? `Other: ${reasonText}` : reason.label, note: clean(input.note) },
       newQty, item.avg_cost,
     );
+    await tellShop(t, item, input.qtyDelta, "adjustment", opts);
     await rememberKey(t, opts.formKey, docNo, at);
     return { docNo, duplicate: false, lines: [line] };
   });
@@ -275,7 +323,7 @@ export type CostCorrectionInput = { itemId: number; newCost: number; reason: str
 /** Sets a new average cost with a zero-quantity ledger entry. */
 export async function postCostCorrection(db: Db, actor: Actor, input: CostCorrectionInput, opts: PostOptions = {}): Promise<PostResult> {
   checkActor(actor);
-  requireOwner(actor);
+  requireFullOwner(actor);
   if (!Number.isFinite(input.newCost) || input.newCost < 0 || input.newCost > 1e9) throw new RuleError("The new average cost must be 0 or more.");
   const reason = clean(input.reason, 120);
   if (!reason) throw new RuleError("Type a reason for the cost correction.");
@@ -373,6 +421,7 @@ export async function postCount(db: Db, actor: Actor, sessionId: number, opts: P
             "Stock moved after the count started. Count that item again, then post.",
         );
       }
+      wholeForShop(item, line.variance);
       items.push(item);
     }
     const lines: PostedLine[] = [];
@@ -385,6 +434,8 @@ export async function postCount(db: Db, actor: Actor, sessionId: number, opts: P
           item.qty + line.variance, item.avg_cost,
         ),
       );
+      // A count posted here is always pushed to the shop.
+      await tellShop(t, item, line.variance, "count", opts);
     }
     await t.run("update count_sessions set status = 'posted', posted_at = $1, posted_by = $2 where id = $3", [at, actor.name, sessionId]);
     return { docNo: session.doc_no, duplicate: false, lines };
@@ -399,6 +450,92 @@ export async function discardCount(db: Db, actor: Actor, sessionId: number, opts
       opts.seedAt ?? new Date().toISOString(), actor.name, sessionId,
     ]);
   });
+}
+
+// ── Postings the shop link makes (SPEC-07 6.3) ──────────────────────────────
+// Called by lib/shop.ts from inside the transaction that records the event.
+// None of them tells the shop anything: the shop already knows (no loop).
+
+export type ShopLine = { itemId: number; qty: number };
+
+/** One use per line at the item's average cost, purpose "Shop sale", reference the order code. */
+export async function postShopSale(db: Db, orderCode: string, lines: ShopLine[], opts: PostOptions = {}): Promise<PostResult> {
+  checkLines(lines);
+  return transaction(db, async (t) => {
+    const at = opts.seedAt ?? new Date().toISOString();
+    const items = new Map<number, ItemState>();
+    const totals = new Map<number, number>();
+    for (const line of lines) {
+      const item = await loadItem(t, line.itemId, items);
+      if (!isLinked(item)) throw new RuleError(`${item.name} is not sold in the shop.`);
+      wholeForShop(item, line.qty);
+      totals.set(item.id, (totals.get(item.id) ?? 0) + line.qty);
+    }
+    for (const [itemId, total] of totals) {
+      const item = items.get(itemId)!;
+      if (total > item.qty) throw new RuleError(`Cannot use ${withUnit(total, item.unit)} of ${item.name} — only ${withUnit(item.qty, item.unit)} on hand.`);
+    }
+    const docNo = await nextDocNo(t, "USE", at);
+    const posted: PostedLine[] = [];
+    for (const line of lines) {
+      const item = items.get(line.itemId)!;
+      posted.push(
+        await writeMovement(
+          t, item,
+          { itemId: item.id, type: "use", qtyDelta: -line.qty, unitCost: item.avg_cost, docNo, at, actor: SHOP_ACTOR, refNo: clean(orderCode, 60), purpose: SHOP_SALE_PURPOSE },
+          item.qty - line.qty, item.avg_cost,
+        ),
+      );
+    }
+    return { docNo, duplicate: false, lines: posted };
+  });
+}
+
+/**
+ * Quantity adjustments made for the shop link, all under one document:
+ * a cancelled order coming back ("shop order cancelled", by the shop) or
+ * "Shop is right" on the reconciliation page ("shop reconciliation", by a person).
+ */
+export async function postShopAdjustment(
+  db: Db, actor: Actor, input: { reason: typeof SHOP_CANCEL_REASON | typeof SHOP_RECONCILE_REASON; refNo?: string | null; lines: { itemId: number; qtyDelta: number }[] }, opts: PostOptions = {},
+): Promise<PostResult> {
+  checkActor(actor);
+  requireOwner(actor);
+  if (input.lines.length === 0 || input.lines.length > MAX_LINES) throw new RuleError("Nothing to adjust.");
+  for (const line of input.lines) {
+    if (!Number.isInteger(line.qtyDelta) || line.qtyDelta === 0 || Math.abs(line.qtyDelta) > MAX_QTY) throw new RuleError("Every adjustment needs a quantity.");
+  }
+  return transaction(db, async (t) => {
+    const at = opts.seedAt ?? new Date().toISOString();
+    const items: ItemState[] = [];
+    for (const line of input.lines) {
+      const item = await loadItem(t, line.itemId);
+      wholeForShop(item, line.qtyDelta);
+      if (item.qty + line.qtyDelta < 0) {
+        throw new RuleError(`Cannot remove ${withUnit(-line.qtyDelta, item.unit)} of ${item.name} — only ${withUnit(item.qty, item.unit)} on hand.`);
+      }
+      items.push(item);
+    }
+    const docNo = await nextDocNo(t, "ADJ", at);
+    const posted: PostedLine[] = [];
+    for (const [index, line] of input.lines.entries()) {
+      const item = items[index];
+      posted.push(
+        await writeMovement(
+          t, item,
+          { itemId: item.id, type: "adjust", qtyDelta: line.qtyDelta, unitCost: item.avg_cost, docNo, at, actor, reason: input.reason, refNo: clean(input.refNo, 60) },
+          item.qty + line.qtyDelta, item.avg_cost,
+        ),
+      );
+    }
+    return { docNo, duplicate: false, lines: posted };
+  });
+}
+
+/** "Inventory is right": the shop is sent the difference; the ledger does not move. False when the shop link is off. */
+export async function sendShopDifference(db: Db, itemId: number, deltaUnits: number, opts: PostOptions = {}): Promise<boolean> {
+  if (!Number.isInteger(deltaUnits) || deltaUnits === 0) throw new RuleError("There is no difference to send.");
+  return transaction(db, async (t) => tellShop(t, await loadItem(t, itemId), deltaUnits * 1000, "reconciliation", opts));
 }
 
 // ── The cache must equal the ledger ─────────────────────────────────────────
@@ -450,7 +587,7 @@ export async function checkLedger(db: Db): Promise<LedgerDiff[]> {
 
 /** Overwrites the cache with the replay. Returns how many items were fixed. */
 export async function rebuildFromLedger(db: Db, actor: Actor): Promise<number> {
-  requireOwner(actor);
+  requireFullOwner(actor);
   return transaction(db, async (t) => {
     const diffs = await checkLedger(t);
     for (const diff of diffs) {

@@ -1,21 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readSession, SESSION_COOKIE, staffMayOpen } from "@/lib/session";
+import { landingPath, mayOpen, resolveActor, SESSION_COOKIE } from "@/lib/session";
+import { SUITE_SESSION_COOKIE } from "@/lib/suite/session";
 
-// Protects every route except /login, and keeps staff out of owner pages.
-// Pages, server actions and CSV routes check the cookie themselves as well.
+// Protects every route except /login, and keeps each role to its own pages.
+// Accepts the app's own session or the suite session (SPEC-07 section 5).
+// Pages, server actions and CSV routes check the cookies themselves as well.
+// /api/suite/ is not behind the login: each route there checks a signature
+// (or, for /api/suite/enter, a single-use token) and returns nothing without one.
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const actor = await readSession(request.cookies.get(SESSION_COOKIE)?.value);
 
   let response: NextResponse;
-  if (pathname === "/login") {
+  if (pathname.startsWith("/api/suite/")) {
     response = NextResponse.next();
-  } else if (!actor) {
-    response = NextResponse.redirect(new URL("/login", request.url));
-  } else if (actor.role === "staff" && !staffMayOpen(pathname)) {
-    response = NextResponse.redirect(new URL("/use", request.url));
   } else {
-    response = NextResponse.next();
+    const actor = await resolveActor(request.cookies.get(SESSION_COOKIE)?.value, request.cookies.get(SUITE_SESSION_COOKIE)?.value);
+    if (pathname === "/login") {
+      response = NextResponse.next();
+    } else if (!actor) {
+      response = NextResponse.redirect(new URL("/login", request.url));
+    } else if (!mayOpen(actor, pathname)) {
+      response = NextResponse.redirect(new URL(landingPath(actor), request.url));
+    } else {
+      response = NextResponse.next();
+    }
   }
   response.headers.set("X-Robots-Tag", "noindex");
   response.headers.set("Cache-Control", "no-store");

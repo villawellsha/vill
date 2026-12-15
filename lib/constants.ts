@@ -8,7 +8,9 @@ export const PURPOSES = [
   { code: "other", label: "Other" },
 ] as const;
 export type PurposeCode = (typeof PURPOSES)[number]["code"];
-export const purposeLabel = (code: string | null) => PURPOSES.find((p) => p.code === code)?.label ?? "";
+/** Posted by the shop link only (SPEC-07 6.3): never offered on the Use form. */
+export const SHOP_SALE = { code: "shop_sale", label: "Shop sale" } as const;
+export const purposeLabel = (code: string | null) => (code === SHOP_SALE.code ? SHOP_SALE.label : PURPOSES.find((p) => p.code === code)?.label ?? "");
 
 export const ADJUST_REASONS = [
   { code: "damaged", label: "Damaged" },

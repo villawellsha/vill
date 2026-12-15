@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { addNamedAction, updateNamedAction } from "./actions";
 
-type Row = { id: number; name: string; inUse: boolean; contact?: string; active?: boolean };
+type Row = { id: number; name: string; inUse: boolean; contact?: string; active?: boolean; wholeOnly?: boolean };
 
 /** Add, rename, and delete (only when nothing uses it). Suppliers can also be deactivated. */
 export function NamedList({ kind, rows, noun, emptyHint }: { kind: "category" | "unit" | "supplier"; rows: Row[]; noun: string; emptyHint: string }) {
@@ -31,6 +31,12 @@ export function NamedList({ kind, rows, noun, emptyHint }: { kind: "category" | 
                     <label className="sr-only" htmlFor={`contact-${row.id}`}>Contact for {row.name}</label>
                     <Input id={`contact-${row.id}`} name="contact" defaultValue={row.contact} maxLength={120} placeholder="Contact" className="min-w-0 flex-1 basis-56" />
                   </>
+                )}
+                {kind === "unit" && (
+                  <label className="flex items-center gap-1.5 whitespace-nowrap text-xs" title="Counted in whole numbers (pc, pack). Needed before an item in this unit can be sold in the shop.">
+                    <input type="checkbox" name="wholeOnly" value="1" defaultChecked={row.wholeOnly === true} className="size-4" />
+                    Whole numbers only
+                  </label>
                 )}
                 {supplier && (row.active ? <Badge tone="green">Active</Badge> : <Badge tone="grey">Inactive</Badge>)}
                 <SubmitButton size="sm" variant="secondary" name="intent" value="save">Save</SubmitButton>

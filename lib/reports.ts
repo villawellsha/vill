@@ -5,6 +5,7 @@ import { toCsv, type CsvCell } from "./csv";
 import { addDays, daysBetween, formatDateTime, manilaDate, manilaToIso } from "./dates";
 import { requireOwner, RuleError, type Db } from "./db-core";
 import { centavosPlain, qtyPlain, valueCentavos } from "./qty";
+import { SHOP_SALE } from "./constants";
 import { PURPOSES } from "./stock";
 import type { Actor } from "./types";
 
@@ -75,6 +76,9 @@ export async function usageByPurpose(db: Db, today: string) {
     const value = totals.get(p.code) ?? 0;
     return { purpose: p.code as string, label: p.label as string, valueCentavos: value, sharePct: share(value, totalCentavos) };
   });
+  // Shop sales (SPEC-07 6.3) get their own row once there are any.
+  const shop = totals.get(SHOP_SALE.code) ?? 0;
+  if (shop > 0) rows.push({ purpose: SHOP_SALE.code, label: SHOP_SALE.label, valueCentavos: shop, sharePct: share(shop, totalCentavos) });
   return { rows, totalCentavos };
 }
 

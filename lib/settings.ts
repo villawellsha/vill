@@ -111,7 +111,24 @@ export async function saveMinimums(db: Db, actor: Actor, rows: { itemId: number;
   });
 }
 
-export type Named = { id: number; name: string; inUse: boolean };
+/**
+ * Whether a unit is counted in whole numbers only (pc, pack) or allows
+ * decimals (kg, L). Only whole-number units can be sold in the shop, so it
+ * cannot be opened to decimals while an item in it is flagged (SPEC-07 6.3).
+ */
+export async function setUnitWholeOnly(db: Db, actor: Actor, id: number, wholeOnly: boolean): Promise<void> {
+  requireOwner(actor);
+  await transaction(db, async (t) => {
+    if (!wholeOnly) {
+      const flagged = await t.get<{ name: string }>("select name from items where unit_id = $1 and sold_in_shop order by name limit 1", [id]);
+      if (flagged) throw new RuleError(`This unit must stay whole numbers only: ${flagged.name} is sold in the shop. Untick “Sold in the shop” on its items first.`);
+    }
+    const { rowCount } = await t.run("update units set whole_only = $1 where id = $2", [wholeOnly, id]);
+    if (rowCount === 0) throw new RuleError("That unit no longer exists.");
+  });
+}
+
+export type Named = { id: number; name: string; inUse: boolean; wholeOnly?: boolean };
 export type SupplierRow = Named & { contact: string; active: boolean };
 
 export async function listCategories(db: Db): Promise<Named[]> {
@@ -121,7 +138,7 @@ export async function listCategories(db: Db): Promise<Named[]> {
   );
 }
 export async function listUnits(db: Db): Promise<Named[]> {
-  return db.all<Named>(`select u.id, u.name, exists (select 1 from items i where i.unit_id = u.id) as "inUse" from units u order by u.name`);
+  return db.all<Named>(`select u.id, u.name, u.whole_only as "wholeOnly", exists (select 1 from items i where i.unit_id = u.id) as "inUse" from units u order by u.name`);
 }
 export async function listSuppliers(db: Db): Promise<SupplierRow[]> {
   return db.all<SupplierRow>(

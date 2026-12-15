@@ -48,7 +48,7 @@ export async function createSchema(db: Db): Promise<void> {
 }
 
 /** Bump when lib/schema.ts changes, so running copies apply it once. */
-export const SCHEMA_VERSION = "1";
+export const SCHEMA_VERSION = "2";
 
 /**
  * Empties the app's own schema by dropping every table and function inside
@@ -83,6 +83,12 @@ export class ForbiddenError extends RuleError {}
 
 export function requireOwner(actor: Actor): void {
   if (actor.role !== "owner") throw new ForbiddenError("Only the owner can do this. Ask the owner, or log in with the owner password.");
+}
+
+/** Cost corrections, the ledger check and the integration page: the owner, not the suite Manager. */
+export function requireFullOwner(actor: Actor): void {
+  requireOwner(actor);
+  if (actor.manager) throw new ForbiddenError("Only the owner can do this. A manager login cannot.");
 }
 
 export async function getMeta(db: Db, key: string): Promise<string | null> {

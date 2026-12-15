@@ -29,6 +29,8 @@ export type MovementView = {
   note: string | null;
   actor: Role;
   actorName: string;
+  /** The booking this use was recorded against, when the booking system told us about it (SPEC-07 6.2). */
+  bookingCode: string | null;
   /** Quantity on hand right after this movement (item history only). */
   balance: number | null;
 };
@@ -36,12 +38,12 @@ export type MovementView = {
 type Row = {
   id: number; created_at: string; doc_no: string; type: "receive" | "use" | "adjust"; item_id: number; sku: string; item_name: string; unit: string;
   qty_delta: number; unit_cost: number | null; ref_no: string | null; supplier: string | null; purpose: string | null; purpose_text: string | null;
-  reason: string | null; note: string | null; actor: Role; actor_name: string; balance?: number | null;
+  reason: string | null; note: string | null; actor: Role; actor_name: string; booking_code: string | null; balance?: number | null;
 };
 
 export const MOVEMENT_SELECT = `
   select m.id, m.created_at, m.doc_no, m.type, m.item_id, i.sku, i.name as item_name, u.name as unit, m.qty_delta, m.unit_cost,
-         m.ref_no, s.name as supplier, m.purpose, m.purpose_text, m.reason, m.note, m.actor, m.actor_name
+         m.ref_no, s.name as supplier, m.purpose, m.purpose_text, m.reason, m.note, m.actor, m.actor_name, m.booking_code
     from movements m
     join items i on i.id = m.item_id
     join units u on u.id = i.unit_id
@@ -71,11 +73,12 @@ export function toView(row: Row, viewer: Role): MovementView {
     note: row.note,
     actor: row.actor,
     actorName: row.actor_name,
+    bookingCode: row.booking_code ?? null,
     balance: row.balance ?? null,
   };
 }
 
-export type MovementFilters = { itemId?: number; type?: string; purpose?: string; from?: string; to?: string; page?: number };
+export type MovementFilters = { itemId?: number; type?: string; purpose?: string; from?: string; to?: string; page?: number; booking?: string };
 
 export async function listMovements(db: Db, viewer: Role, filters: MovementFilters) {
   const where: string[] = [];
@@ -87,6 +90,7 @@ export async function listMovements(db: Db, viewer: Role, filters: MovementFilte
   if (filters.itemId) add("m.item_id = ?", filters.itemId);
   if (filters.type === "receive" || filters.type === "use" || filters.type === "adjust") add("m.type = ?", filters.type);
   if (filters.purpose) add("m.purpose = ?", filters.purpose);
+  if (filters.booking) add("m.booking_code = ?", filters.booking);
   if (filters.from && isDate(filters.from)) add("m.created_at >= ?", manilaToIso(filters.from));
   if (filters.to && isDate(filters.to)) add("m.created_at < ?", manilaToIso(addDays(filters.to, 1)));
   const clause = where.length ? `where ${where.join(" and ")}` : "";

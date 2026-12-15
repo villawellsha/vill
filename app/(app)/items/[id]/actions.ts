@@ -42,7 +42,7 @@ const costSchema = z.object({
 });
 
 export async function correctCostAction(_previous: ActionResult, data: FormData): Promise<ActionResult> {
-  return act("owner", async ({ db, actor }) => {
+  return act("full-owner", async ({ db, actor }) => {
     const input = costSchema.parse(fields(data, ["formKey", "itemId", "newCost", "reason"]));
     const result = await postCostCorrection(db, actor, { itemId: input.itemId, newCost: input.newCost, reason: input.reason }, { formKey: input.formKey });
     revalidatePath(`/items/${input.itemId}`);

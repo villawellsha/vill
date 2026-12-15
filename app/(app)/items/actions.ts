@@ -16,13 +16,15 @@ const base = {
   kind: z.enum(["consumable", "reusable"], { message: "Choose a kind." }),
   minOnHand: qtyField("Minimum on hand"),
   storageNote: optionalText("Storage note", 200),
+  // A checkbox: "1" when ticked, missing (read as "") when not.
+  soldInShop: z.string().transform((v) => v === "1"),
 };
 const createSchema = z.object({ ...base, openingQty: optionalQty("Opening quantity"), openingCost: optionalCost("Opening unit cost") });
 const updateSchema = z.object({ ...base, id: idField("an item"), active: z.string() });
 
 export async function createItemAction(_previous: ActionResult, data: FormData): Promise<ActionResult> {
   return act("owner", async ({ db, actor }) => {
-    const input = createSchema.parse(fields(data, ["sku", "name", "categoryId", "unitId", "kind", "minOnHand", "storageNote", "openingQty", "openingCost"]));
+    const input = createSchema.parse(fields(data, ["sku", "name", "categoryId", "unitId", "kind", "minOnHand", "storageNote", "soldInShop", "openingQty", "openingCost"]));
     const id = await createItem(db, actor, input);
     revalidatePath("/items");
     redirect(`/items/${id}`);
@@ -31,7 +33,7 @@ export async function createItemAction(_previous: ActionResult, data: FormData):
 
 export async function updateItemAction(_previous: ActionResult, data: FormData): Promise<ActionResult> {
   return act("owner", async ({ db, actor }) => {
-    const input = updateSchema.parse(fields(data, ["id", "sku", "name", "categoryId", "unitId", "kind", "minOnHand", "storageNote", "active"]));
+    const input = updateSchema.parse(fields(data, ["id", "sku", "name", "categoryId", "unitId", "kind", "minOnHand", "storageNote", "soldInShop", "active"]));
     await updateItem(db, actor, input.id, { ...input, active: input.active === "1" });
     revalidatePath("/items");
     redirect(`/items/${input.id}`);

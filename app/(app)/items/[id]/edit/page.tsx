@@ -31,7 +31,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
             cancelHref={`/items/${item.id}`}
             values={{
               id: item.id, sku: item.sku, name: item.name, categoryId: item.categoryId, unitId: item.unitId, kind: item.kind,
-              minOnHand: qtyPlain(item.minOnHand), storageNote: item.storageNote ?? "", active: item.active,
+              minOnHand: qtyPlain(item.minOnHand), storageNote: item.storageNote ?? "", active: item.active, soldInShop: item.soldInShop,
             }}
           />
         </CardContent>

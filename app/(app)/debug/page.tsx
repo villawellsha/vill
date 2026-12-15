@@ -3,7 +3,7 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
-import { requireOwnerPage } from "@/lib/auth";
+import { requireFullOwnerPage } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { formatPeso, withUnit } from "@/lib/qty";
 import { checkLedger } from "@/lib/stock";
@@ -12,7 +12,7 @@ import { rebuildAction } from "./actions";
 export const metadata = { title: "Ledger check" };
 
 export default async function DebugPage() {
-  await requireOwnerPage();
+  await requireFullOwnerPage();
   const db = await getDb();
   const [diffs, counts] = await Promise.all([
     checkLedger(db),

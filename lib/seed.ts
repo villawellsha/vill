@@ -30,6 +30,8 @@ const STAFF: Actor[] = [
 ];
 
 const UNITS = ["pc", "pack", "box", "bottle", "roll", "kg", "L", "gal", "tank", "set"];
+/** Weighed or poured: these keep decimals. Every other unit is counted in whole numbers. */
+const DECIMAL_UNITS = ["kg", "L", "gal"];
 const SUPPLIERS = [
   { name: "Sample Sari-Sari Wholesale (fictional)", contact: "0900 000 0001 · orders@sample-wholesale.example" },
   { name: "Demo Pool and Cleaning Depot (fictional)", contact: "0900 000 0002 · sales@demo-depot.example" },
@@ -129,7 +131,7 @@ export async function seed(db: Db, today: string = manilaToday()): Promise<void>
     const day = (offset: number, time: string) => manilaToIso(addDays(today, offset), time);
 
     const unitIds = new Map<string, number>();
-    for (const name of UNITS) unitIds.set(name, (await t.get<{ id: number }>("insert into units (name) values ($1) returning id", [name]))!.id);
+    for (const name of UNITS) unitIds.set(name, (await t.get<{ id: number }>("insert into units (name, whole_only) values ($1, $2) returning id", [name, !DECIMAL_UNITS.includes(name)]))!.id);
     const supplierIds: number[] = [];
     for (const s of SUPPLIERS) supplierIds.push((await t.get<{ id: number }>("insert into suppliers (name, contact) values ($1, $2) returning id", [s.name, s.contact]))!.id);
 

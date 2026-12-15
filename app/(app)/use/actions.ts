@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { act } from "@/lib/action";
+import { act, fields } from "@/lib/action";
+import { dismissPrompt } from "@/lib/bookings";
 import { postUse, type PostResult } from "@/lib/stock";
 import type { ActionResult } from "@/lib/utils";
 import { formKeyField, optionalText, qtyField } from "@/lib/zod-helpers";
@@ -26,5 +27,15 @@ export async function postUseAction(payload: unknown): Promise<ActionResult<Post
     const result = await postUse(db, actor, input, { formKey: input.formKey });
     revalidatePath("/", "layout");
     return { ok: true, message: `Posted as ${result.docNo}.`, data: result };
+  });
+}
+
+/** Dismisses a finished-booking reminder (SPEC-07 6.2). Anyone signed in. */
+export async function dismissPromptAction(_previous: ActionResult, data: FormData): Promise<ActionResult> {
+  return act("any", async ({ db, actor }) => {
+    const code = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/, "That reminder no longer exists.").parse(fields(data, ["code"]).code);
+    await dismissPrompt(db, actor, code);
+    revalidatePath("/", "layout");
+    return { ok: true, message: "Dismissed." };
   });
 }
