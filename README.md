@@ -36,6 +36,7 @@ Production: `npm run build && npm run start`. Login is refused until `OWNER_PASS
 | `DB_SCHEMA` | Postgres schema holding this app's tables. Default `stock`. Never `public` |
 | `ALLOW_REMOTE_RESET` | Must be `1` before `db:reset` / `db:empty` will touch a `DATABASE_URL` database |
 | `PGLITE_DIR` | Optional: another folder for the local database |
+| `SUITE_*`, `CRON_SECRET` | The links to the villa's other systems. All optional: see "Suite links" below |
 
 See `.env.example`.
 
@@ -48,6 +49,7 @@ See `.env.example`.
 | `npm run lint` | ESLint |
 | `npm run db:reset` | Drops this app's tables and loads the placeholder data again |
 | `npm run db:empty` | Drops this app's tables and recreates them empty |
+| `npm run suite:demo` | Drops this app's tables and loads demo data that agrees with the other five apps' demos (see "Suite links") |
 
 The two `db:` scripts only ever touch the app's own schema, never drop the schema itself, and refuse to
 run against `DATABASE_URL` unless `ALLOW_REMOTE_RESET=1`. For the local database, stop the server first
@@ -71,6 +73,124 @@ suppliers and items.
 - The role and name on a movement come from the signed cookie, never from a form. Staff never
   receive a cost or value figure: the server nulls them before rendering.
 
+## Suite links (SPEC-07)
+
+This app is one of six (`site`, `hr`, `shop`, `book`, `stock`, `kpi`). Each keeps its own database;
+everything between them is signed HTTPS JSON. **Every link is optional**: with every `SUITE_URL_*`
+unset the app behaves exactly as `SPEC.md` describes, and no page makes an outbound request.
+The shared code is `lib/suite/`, copied unchanged from `/home/user/apps/suite-kit` (its 97 tests run
+with this app's own). The exact JSON is fixed by `/home/user/apps/SUITE-CONTRACT.md`.
+
+### Variables
+
+| Name | Purpose |
+|---|---|
+| `SUITE_SECRET` | Signs requests between apps. Unset = every `/api/suite/` request gets 401 and nothing is sent; `/integration` says so |
+| `SUITE_SESSION_SECRET` | Signs the suite login. Must differ from `SUITE_SECRET`. Unset = only this app's own login works |
+| `SUITE_URL_BOOK`, `_SHOP`, `_HR`, `_KPI` | Base address of each neighbour. Unset = that link is off |
+| `SUITE_URL_STOCK` | This app's own address, used in the links it gives to `book` and `shop` (falls back to the address the request came in on) |
+| `SUITE_BYPASS_<APP>` | Optional Vercel deployment-protection bypass value for that neighbour |
+| `CRON_SECRET` | Lets Vercel Cron call `/api/suite/cron` |
+
+### The cron, and how messages are delivered
+
+There is no timer. A change another app must hear about is written to `suite_outbox` **in the same
+transaction** as the ledger movement, then delivered right after the response is sent. Anything still
+waiting is tried again whenever this app receives a signed request, when the owner opens
+`/integration`, and once a day by the cron in `vercel.json` (`15 18 * * *` → `/api/suite/cron`).
+Retries wait 1, 5, 15, 60 minutes, then 6 hours; after 7 days (or a 422 from the receiver) the message
+is marked failed, a red banner appears in the header, and `/integration` (owner only) shows what
+failed and why, with **Retry now** and a **Send test** per neighbour.
+
+### When a neighbour is down
+
+Nothing here fails. Messages wait in the queue and are delivered in order when it is back; an event
+delivered twice is applied once (`suite_inbox`). Reads fall back to the last good answer with an
+"as of" time: the login name picker keeps hr's last staff list; the reconciliation page says the shop
+did not answer and switches its two buttons off until it does.
+
+### What this app receives, sends and answers
+
+| | |
+|---|---|
+| `POST /api/suite/events` from `book` | `booking.confirmed` / `.changed` / `.cancelled` / `.completed`, payload `{"code","date","start","end","ends_next_day","package","guests","status"}`. Kept in `bookings_ref`; any other field is ignored and never stored |
+| `POST /api/suite/events` from `shop` | `order.placed` / `order.cancelled`, payload `{"code","lines":[{"sku","quantity"}]}` |
+| sends to `shop` | `stock.changed`, payload `{"sku","delta","reason"}`; `delta` is a signed whole number, `reason` is `receipt`, `adjustment`, `count` or `reconciliation` |
+| `GET /api/suite/bookings/costs?codes=A,B` (`book`; 1 to 50 codes, else 400) | `{"costs":[{"code","value_centavos","movements","url"}]}`; a code never heard of is left out, a known booking with nothing recorded has `0` and `0` |
+| `GET /api/suite/items?sellable=1` (`shop`; anything else 400) | `{"items":[{"sku","name","unit","quantity","url"}]}` |
+| `GET /api/suite/kpi?week=YYYY-MM-DD` (`kpi`; a Monday, else 400) | `{"week","complete","values":{"direct_costs","shop_cogs","losses_value","low_stock_items"}}`, whole pesos rounded half up |
+| `GET /api/suite/summary` (`kpi`) | `{"line":"6 items low"}`, `""` when nothing is low |
+| `GET /api/suite/health` (any suite app), `GET /api/suite/cron`, `GET /api/suite/enter?t=` | as in the contract |
+| asks `hr` | `GET /api/suite/staff`, for the login name picker (remembered 1 hour) |
+| asks `shop` | `GET /api/suite/variants?linked=1`, for the reconciliation page (always asked afresh) |
+
+### One login
+
+`/api/suite/enter?t=…` takes the launcher's single-use token and sets this app's own suite session
+cookie. Middleware and every server action accept **either** that or this app's own login. The name on
+every movement comes from the session.
+
+| Suite role | Here |
+|---|---|
+| Owner | Owner |
+| Manager | Owner, without cost corrections, the ledger check (`/debug`) and `/integration` |
+| Staff | Staff (never sees a cost, on any page old or new) |
+
+When both cookies are present the suite session wins; logging in or out here clears it on this app.
+This app's own login page stays as the fallback, and picks the name from hr's staff list with
+"Other" and free text when the hr link is on.
+
+### Booking link
+
+The Use form's reference becomes a picker of bookings from 3 days back to 7 days ahead (free text is
+still allowed, and with the link off it is the plain text box it always was). A use whose reference is
+a known booking code stores it in `movements.booking_code`; `/movements?booking=CODE` lists those
+uses. When a booking completes, "VW-… finished: record what was used." shows on the home screen
+(dashboard for the owner, Use for staff) until a use is posted for it or it is dismissed.
+
+### Shop link
+
+An item is **linked** when it is active, consumable and ticked "Sold in the shop", and a shop variant
+has the same SKU. The shop sells whole units, so the tick is refused unless the item's unit is marked
+"Whole numbers only" in Settings and nothing fractional is on hand; a ticked item then moves in whole
+numbers only. `order.placed` posts one use per line at average cost (purpose "Shop sale", reference the
+order code, who "Shop (automatic)"); `order.cancelled` posts an adjustment back ("shop order
+cancelled"). Receipts, adjustments and count variances on a linked item send `stock.changed`; movements
+caused by shop events send nothing back. The **Reconciliation** page (owner and manager) lists linked
+items whose number differs from the shop's once nothing is pending either way, with "Inventory is
+right" (sends the difference) and "Shop is right" (posts an adjustment, reason "shop reconciliation").
+
+### Demo data
+
+`npm run suite:demo` empties this app's schema and loads the usual placeholder stock, changed so it
+agrees with the neighbours' demos (`lib/suite-demo.ts` is the one file to edit if theirs change):
+names on movements are hr's fictional staff; seeded uses refer to the booking system's sample bookings
+on their dates; three items carry the SKUs and quantities of three shop variants (`BL-SOP-LAV` 40,
+`BL-SOP-UNS` 25, `BL-HNY-250` 38). It queues nothing for any neighbour. It refuses
+`NODE_ENV=production` always, and a `DATABASE_URL` unless `ALLOW_REMOTE_RESET=1`.
+
+### Choices made where SPEC-07 and the contract are silent
+
+1. **A sale larger than what is on hand uses what is there** and records the rest as the shortfall
+   (rather than using nothing). A line whose SKU is unknown or not ticked posts nothing and is recorded
+   as a shortfall for its full quantity. The event is accepted either way.
+2. **A cancelled order gives back only what inventory took for it**, and settles that order's
+   shortfalls, so a sale that was short does not create stock on cancellation.
+3. **"A unit that allows decimals"** did not exist in the data model. Units gained a "Whole numbers
+   only" tick (Settings). On a database from before the links, units named pc, pcs, piece, pack, box,
+   bottle, roll, set, tank, jar, bar, can, sachet or pair are ticked once, automatically.
+4. **A use recorded by hand on a linked item is not sent to the shop** (SPEC-07 lists receipts,
+   adjustments and count variances only). It shows on the reconciliation page as a difference.
+5. **`booking_code` is stored only when the booking is already known** at the time of the use. The
+   ledger is immutable, so a use typed before the booking event arrived keeps its free-text reference
+   and is not counted in that booking's costs.
+6. **`low_stock_items` for a finished week** is worked out from the ledger as of the end of that
+   Sunday, against today's minimums and active flags (those have no history).
+7. **A week that has not started** returns `"complete": false` with empty `values`.
+8. **`/integration` is closed to the Manager** as well as to Staff (SPEC-07 4.4 says "Owner only").
+9. The Reconciliation and Integration links appear in the menu only while the shop link, or any link,
+   is switched on.
+
 ## Layout
 
 - `lib/db-core.ts` the `Db` interface, transaction helper, schema create/empty;
@@ -79,7 +199,10 @@ suppliers and items.
   `lib/dashboard.ts`, `lib/settings.ts` rule and read modules; `lib/seed.ts` the placeholder data.
 - `components/ui/` shadcn-style components **written by hand** (the shadcn registry was not
   reachable from the build environment, so the CLI could not be used).
-- `tests/` the spec's section 8 tests, written before the engine.
+- `tests/` the spec's section 8 tests, written before the engine; `tests/suite-*.test.ts` are SPEC-07's.
+- `lib/suite/` the shared kit (unchanged copy); `lib/suite-link.ts`, `lib/suite-app.ts` the adapter and the
+  suite object; `lib/bookings.ts`, `lib/shop.ts`, `lib/kpi.ts` the three links; `lib/suite-handlers.ts` and
+  `lib/suite-endpoints.ts` what is received and answered; `lib/suite-demo.ts` the demo data.
 
 ## Deviations from the spec, and why
 
@@ -101,8 +224,13 @@ suppliers and items.
 9. A quantity adjustment is entered as Remove/Add plus a positive quantity rather than a signed number,
    which is harder to get wrong on a phone. The ledger stores the signed quantity.
 10. Booking references in the seed (`VW-2611-0004` style) are made-up free text, as the spec says.
+11. **SPEC-07 changes** (its section 10): `bookings_ref`, `movements.booking_code`, the "Sold in the shop"
+    flag, the purpose "Shop sale", the completed-booking prompt and the reconciliation page were added,
+    and "a link to the booking system" is no longer a non-goal. See "Suite links".
 
 ## For the owner to decide or supply
 
 - Real `OWNER_PASSWORD`, `STAFF_PASSWORD`, `SESSION_SECRET`, and the Supabase `DATABASE_URL`.
+- For the suite: `SUITE_SECRET`, `SUITE_SESSION_SECRET`, the `SUITE_URL_*` addresses and `CRON_SECRET`
+  on Vercel; which units are whole-number units; which items are sold in the shop.
 - The real item list, minimums and suppliers (after `npm run db:empty`).

@@ -9,6 +9,9 @@ import { addDays, manilaPeriod, manilaToIso } from "./dates";
 import { setMeta, transaction, type Db } from "./db-core";
 import { manilaToday } from "./dates";
 import { createItem } from "./items";
+import { applyBookingEvent } from "./bookings";
+import { readSuiteConfig } from "./suite/config";
+import { DEMO_OWNER, DEMO_SHOP_ITEMS, DEMO_STAFF, demoBookings } from "./suite-demo";
 import { checkLedger, postAdjustment, postCostCorrection, postCount, postReceipt, postUse, saveCountLine, startCount, type PurposeCode } from "./stock";
 import type { Actor, Kind } from "./types";
 
@@ -22,12 +25,22 @@ function mulberry32(seed: number) {
   };
 }
 
-const OWNER: Actor = { role: "owner", name: "Carmela" };
-const STAFF: Actor[] = [
+const PLAIN_OWNER: Actor = { role: "owner", name: "Carmela" };
+const PLAIN_STAFF: Actor[] = [
   { role: "staff", name: "Jun" },
   { role: "staff", name: "Liza" },
   { role: "staff", name: "Paolo" },
 ];
+
+export type SeedOptions = {
+  /**
+   * `npm run suite:demo` (SPEC-07 section 7): the same placeholder stock, but
+   * with hr's fictional staff as the names on movements, the booking system's
+   * sample bookings as the references on uses, and three items sold in the
+   * shop with the shop variants' SKUs and quantities.
+   */
+  demo?: boolean;
+};
 
 const UNITS = ["pc", "pack", "box", "bottle", "roll", "kg", "L", "gal", "tank", "set"];
 /** Weighed or poured: these keep decimals. Every other unit is counted in whole numbers. */
@@ -123,7 +136,10 @@ const q = (units: number) => Math.round(units * 1000);
  * days of movements end yesterday. Fails loudly if the ledger does not match
  * the cache or the number of low-stock items is not exactly 6.
  */
-export async function seed(db: Db, today: string = manilaToday()): Promise<void> {
+export async function seed(db: Db, today: string = manilaToday(), options: SeedOptions = {}): Promise<void> {
+  const demo = options.demo === true;
+  const OWNER: Actor = demo ? { role: "owner", name: DEMO_OWNER } : PLAIN_OWNER;
+  const STAFF: Actor[] = demo ? DEMO_STAFF.map((name) => ({ role: "staff", name })) : PLAIN_STAFF;
   await transaction(db, async (t) => {
     const rand = mulberry32(20261213);
     const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list.length)];
@@ -159,6 +175,31 @@ export async function seed(db: Db, today: string = manilaToday()): Promise<void>
         { seedAt: day(-60, `08:${String(CATEGORIES.indexOf(category) * 5).padStart(2, "0")}:00`) },
       );
       live.push(...added);
+    }
+
+    // Demo only: what the booking system would have told us, and the shop goods.
+    const demoBookingOn = new Map<number, string>();
+    if (demo) {
+      for (const booking of demoBookings(today)) {
+        const type = booking.status === "completed" ? "booking.completed" : booking.status === "cancelled" ? "booking.cancelled" : "booking.confirmed";
+        await applyBookingEvent(t, type, booking, day(-60, "06:00:00"));
+        const offset = Math.round((Date.parse(booking.date) - Date.parse(today)) / 86400000);
+        // The most recent finished booking is left without a use, so its reminder shows on the home screen.
+        if (booking.status === "completed" && offset < -3) demoBookingOn.set(offset, booking.code);
+      }
+      // The shop already holds these quantities: load them without telling it (no links during the seed).
+      const quiet = { config: readSuiteConfig("stock", {}) };
+      const categoryId = (await t.get<{ id: number }>("insert into categories (name) values ('Shop Goods') returning id"))!.id;
+      const lines: { itemId: number; qty: number; unitCost: number }[] = [];
+      for (const item of DEMO_SHOP_ITEMS) {
+        const id = await createItem(
+          t, OWNER,
+          { sku: item.sku, name: item.name, categoryId, unitId: unitIds.get("pc")!, kind: "consumable", minOnHand: q(item.min), storageNote: "Shop shelf, stockroom", soldInShop: true },
+          { seedAt: day(-60, "07:40:00"), suite: quiet },
+        );
+        lines.push({ itemId: id, qty: q(item.quantity), unitCost: item.cost });
+      }
+      await postReceipt(t, OWNER, { supplierId: supplierIds[0], refNo: "OPENING", note: "Opening balance", lines }, { seedAt: day(-60, "08:40:00"), suite: quiet });
     }
 
     let receiptNo = 4100;
@@ -228,7 +269,13 @@ export async function seed(db: Db, today: string = manilaToday()): Promise<void>
         const at = day(offset, `${String(hour).padStart(2, "0")}:${String(Math.floor(rand() * 60)).padStart(2, "0")}:00`);
         await postUse(
           t, rand() < 0.1 ? OWNER : staff(),
-          { purpose, purposeText: purpose === "other" ? "Staff pantry" : null, refNo: booking ? `VW-${manilaPeriod(at)}-${String(bookingNo++).padStart(4, "0")}` : null, lines },
+          {
+            purpose, purposeText: purpose === "other" ? "Staff pantry" : null, lines,
+            // Plain seed: made-up free-text codes. Demo: the booking held that day, when there was one.
+            refNo: demo
+              ? (purpose === "guest_rooms" || purpose === "event" ? demoBookingOn.get(offset) ?? null : null)
+              : booking ? `VW-${manilaPeriod(at)}-${String(bookingNo++).padStart(4, "0")}` : null,
+          },
           { seedAt: at },
         );
         hour += 1;
