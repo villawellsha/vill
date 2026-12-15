@@ -65,6 +65,27 @@ export type Booking = {
   idempotency_key: string;
   created_at: string;
   updated_at: string;
+  /** Who took a staff booking. Null for website bookings and older rows. */
+  staff_name: string | null;
+  cancelled_at: string | null;
+};
+
+export type EnquiryStatus = "new" | "replied" | "booked" | "closed";
+
+export type Enquiry = {
+  id: number;
+  name: string;
+  mobile: string;
+  occasion: string;
+  preferred_date: string | null;
+  guests: number | null;
+  message: string;
+  status: EnquiryStatus;
+  notes: string | null;
+  handled_by: string | null;
+  booking_id: number | null;
+  created_at: string;
+  updated_at: string;
 };
 
 export type PaymentKind = "deposit" | "balance" | "full" | "damage_deposit" | "damage_refund" | "refund" | "credit";

@@ -6,7 +6,9 @@ import { z } from "zod";
 import { passwordMatches } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { clearFailures, lockedMinutes, recordFailure } from "@/lib/lockout";
-import { authConfig, createSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session";
+import { authConfig, createSessionToken, hasValidSession, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session";
+import { readSuiteConfig } from "@/lib/suite/config";
+import { launcherUrl, SUITE_SESSION_COOKIE } from "@/lib/suite/session";
 import type { ActionResult } from "@/lib/utils";
 
 const schema = z.object({ password: z.string().min(1, "Enter the password.").max(200) });
@@ -46,7 +48,12 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
   redirect("/admin");
 }
 
+/** Signs out of both logins on this app: the app's own and the suite session. */
 export async function logout(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
-  redirect("/admin/login");
+  const store = await cookies();
+  const viaSuite = !(await hasValidSession(store.get(SESSION_COOKIE)?.value)) && store.has(SUITE_SESSION_COOKIE);
+  store.delete(SESSION_COOKIE);
+  store.delete(SUITE_SESSION_COOKIE);
+  // Someone who came through the launcher goes back to it; everyone else to this app's own login.
+  redirect((viaSuite && launcherUrl({ config: readSuiteConfig("book") })) || "/admin/login");
 }

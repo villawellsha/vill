@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/auth";
 import Link from "next/link";
 import { linkButton, PageTitle, primaryLink } from "@/components/admin-ui";
 import { OverdueBadge, StatusBadge } from "@/components/status";
@@ -16,6 +17,7 @@ type Search = { status?: string; from?: string; to?: string; q?: string };
 const STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "cancelled"];
 
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireAccess("manage");
   const params = await searchParams;
   const status = STATUSES.includes(params.status as BookingStatus) ? (params.status as BookingStatus) : "";
   const from = params.from && isDate(params.from) ? params.from : "";

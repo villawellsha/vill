@@ -92,7 +92,7 @@ export async function renewLinkAction(_p: LinkResult, data: FormData): Promise<L
 export async function createStaffBookingAction(_p: ActionResult, data: FormData): Promise<ActionResult> {
   let destination = "";
   const result = await guarded(async () => {
-    const f = fields(data, ["date", "slotId", "guests", "name", "mobile", "email", "occasion", "notes", "method", "reference", "idempotencyKey"] as const);
+    const f = fields(data, ["date", "slotId", "guests", "name", "mobile", "email", "occasion", "notes", "method", "reference", "idempotencyKey", "staffName", "enquiryId"] as const);
     const db = await getDb();
     const slot = await db.get<{ id: number; package_id: number }>("select id, package_id from package_slots where id = $1", [wholeNumber(f.slotId) || 0]);
     if (!slot) throw new RuleError("Choose a package and time slot.");
@@ -111,6 +111,8 @@ export async function createStaffBookingAction(_p: ActionResult, data: FormData)
       paymentMethod: f.method === "cash" ? "cash" : "gcash",
       reference: f.reference,
       confirmNow: data.get("confirmNow") === "on",
+      staffName: f.staffName,
+      enquiryId: f.enquiryId ? wholeNumber(f.enquiryId) || 0 : null,
     });
     refresh();
     destination = `/admin/bookings/${booking.id}`;

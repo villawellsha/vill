@@ -37,7 +37,7 @@ export async function savePackageAction(_p: ActionResult, data: FormData): Promi
     refresh();
     if (id === null) created = saved;
     return { ok: true, message: "Package saved. Existing bookings keep their own price." };
-  });
+  }, "owner");
   if (created) redirect(`/admin/packages/${created}`);
   return result;
 }
@@ -49,7 +49,7 @@ export async function removePackageAction(_p: ActionResult, data: FormData): Pro
     refresh();
     gone = outcome === "deleted";
     return { ok: true, message: "This package has bookings, so it was switched off instead of deleted. Guests can no longer book it." };
-  });
+  }, "owner");
   if (gone) redirect("/admin/packages");
   return result;
 }
@@ -62,7 +62,7 @@ export async function saveSlotAction(_p: ActionResult, data: FormData): Promise<
     });
     refresh();
     return { ok: true, message: f.slotId ? "Time slot saved." : "Time slot added." };
-  });
+  }, "owner");
 }
 
 export async function removeSlotAction(_p: ActionResult, data: FormData): Promise<ActionResult> {
@@ -70,7 +70,7 @@ export async function removeSlotAction(_p: ActionResult, data: FormData): Promis
     const outcome = await removeSlot(await getDb(), wholeNumber(String(data.get("slotId") ?? "")));
     refresh();
     return { ok: true, message: outcome === "deleted" ? "Time slot deleted." : "This slot has bookings, so it was switched off instead of deleted." };
-  });
+  }, "owner");
 }
 
 export async function saveSettingsAction(_p: ActionResult, data: FormData): Promise<ActionResult> {
@@ -87,5 +87,5 @@ export async function saveSettingsAction(_p: ActionResult, data: FormData): Prom
     });
     refresh();
     return { ok: true, message: "Settings saved. They apply to new bookings from now on." };
-  });
+  }, "owner");
 }

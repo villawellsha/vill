@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/auth";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PageTitle } from "@/components/admin-ui";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +10,7 @@ import { saveSettingsAction } from "../packages/actions";
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
+  await requireAccess("owner");
   const s = await getSettings(await getDb());
   return (
     <>

@@ -4,9 +4,11 @@ import { z } from "zod";
 import { evaluateSlot, loadNearby, slotWindow } from "./availability";
 import { formatSlotTimes, isDate, manilaNow, manilaToday } from "./dates";
 import { insertId, RuleError, SlotTakenError, writeTx, type Db } from "./db-core";
+import { linkEnquiryToBooking } from "./enquiries";
 import { assertReferenceFree, normalizeReference } from "./payments";
 import { depositFor, priceFor } from "./pricing";
 import { nextStatus } from "./status";
+import { queueBookingEvent } from "./suite-events";
 import type { Booking, Package, Slot } from "./types";
 
 export { nextStatus } from "./status";
@@ -70,6 +72,10 @@ const requestSchema = z.object({
   confirmNow: z.boolean().optional().default(false),
   /** Honeypot: people never see this field, so anything in it is a bot. */
   website: z.string().nullish(),
+  /** Staff bookings: who took it (a display name from the HR staff list, or free text). */
+  staffName: z.string().trim().max(80, "The staff name is too long.").nullish().transform((v) => (v ? v : null)),
+  /** Staff bookings started from an enquiry (SPEC-07 section 6.1): the enquiry is linked to the booking. */
+  enquiryId: z.number({ message: "That enquiry was not found." }).int("That enquiry was not found.").positive("That enquiry was not found.").nullish().transform((v) => v ?? null),
 });
 
 /** What the booking form sends. Prices and totals are not part of it: the server works them out. */
@@ -148,18 +154,22 @@ export async function createBooking(db: Db, raw: BookingRequest, now: Date = new
       t,
       `insert into bookings (code, token_hash, package_id, slot_id, hall_id, rooms_needed, event_date, start_at, end_at,
          guests, occasion, customer_name, mobile, email, notes, package_snapshot, slot_snapshot,
-         price_total, deposit_due, damage_deposit, status, source, idempotency_key, created_at, updated_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $24)`,
+         price_total, deposit_due, damage_deposit, status, source, idempotency_key, created_at, updated_at, staff_name)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $24, $25)`,
       [code, hashToken(token), pkg.id, slot.id, pkg.hall_id, pkg.rooms_needed, input.date, window.startAt, window.endAt,
         input.guests, input.occasion, input.name, input.mobile, input.email, input.notes, pkg.name,
         `${slot.label}, ${formatSlotTimes(slot.start_time, slot.end_time, slot.ends_next_day)}`,
-        total, deposit.due, pkg.damage_deposit, settled ? "confirmed" : "pending", input.source, input.idempotencyKey, stamp],
+        total, deposit.due, pkg.damage_deposit, settled ? "confirmed" : "pending", input.source, input.idempotencyKey, stamp,
+        staff ? input.staffName : null],
     );
     await t.run(
       `insert into payments (booking_id, kind, amount, method, reference, status, created_at, verified_at)
        values ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [id, deposit.full ? "full" : "deposit", deposit.due, input.paymentMethod, reference, settled ? "verified" : "submitted", stamp, settled ? stamp : null],
     );
+    if (staff && input.enquiryId !== null) await linkEnquiryToBooking(t, input.enquiryId, id, stamp);
+    // The stockroom hears about a booking once it is confirmed (SPEC-07 section 6.2).
+    if (settled) await queueBookingEvent(t, id, "booking.confirmed");
     return { id, code, token, created: true };
   });
 }
@@ -190,7 +200,9 @@ export async function cancelBooking(db: Db, id: number, reason: string, now: Dat
   await writeTx(db, async (t) => {
     const booking = await load(t, id);
     const to = nextStatus(booking.status, "cancel");
-    await t.run("update bookings set status = $1, cancel_reason = $2, updated_at = $3 where id = $4", [to, why, now.toISOString(), id]);
+    await t.run("update bookings set status = $1, cancel_reason = $2, updated_at = $3, cancelled_at = $3 where id = $4", [to, why, now.toISOString(), id]);
+    // The stockroom only ever heard about confirmed bookings.
+    if (booking.status === "confirmed") await queueBookingEvent(t, id, "booking.cancelled");
   });
 }
 
@@ -201,6 +213,7 @@ export async function completeBooking(db: Db, id: number, now: Date = new Date()
     const to = nextStatus(booking.status, "complete");
     if (manilaNow(now) < booking.start_at) throw new RuleError("A booking can be marked completed only once it has started.");
     await t.run("update bookings set status = $1, updated_at = $2 where id = $3", [to, now.toISOString(), id]);
+    await queueBookingEvent(t, id, "booking.completed");
   });
 }
 

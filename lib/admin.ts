@@ -127,3 +127,39 @@ export const touchesDate = (item: { start_at: string; end_at: string }, date: st
   item.start_at.slice(0, 10) <= date && item.end_at >= `${date} 00:01`;
 
 export { manilaNow };
+
+// ── Staff view (SPEC-07 section 5) ────────────────────────────────────────
+
+/** What the Staff role sees of a booking: no payment details and no contact details. */
+export type NearBooking = {
+  code: string;
+  package: string;
+  slot: string;
+  start_at: string;
+  end_at: string;
+  guests: number;
+  occasion: string | null;
+  guest: string;
+  note: string | null;
+  status: BookingStatus;
+};
+
+/**
+ * Today's and tomorrow's bookings for the Staff role, including overnight
+ * stays still in the house. Built from a fixed list of columns: prices,
+ * payments, mobile numbers and emails are never read.
+ */
+export async function nearBookings(db: Db, now: Date = new Date()): Promise<{ today: NearBooking[]; tomorrow: NearBooking[]; dates: { today: string; tomorrow: string } }> {
+  const today = manilaToday(now);
+  const tomorrow = addDays(today, 1);
+  const rows = await db.all<NearBooking>(
+    `select code, package_snapshot as package, slot_snapshot as slot, start_at, end_at, guests, occasion,
+            customer_name as guest, notes as note, status
+       from bookings
+      where status <> 'cancelled' and start_at <= $2 and end_at >= $1
+      order by start_at, id`,
+    [`${today} 00:00`, `${tomorrow} 23:59`],
+  );
+  const on = (date: string) => rows.filter((b) => b.start_at.slice(0, 10) <= date && b.end_at.slice(0, 10) >= date);
+  return { today: on(today), tomorrow: on(tomorrow), dates: { today, tomorrow } };
+}

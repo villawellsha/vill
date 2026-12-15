@@ -2,6 +2,8 @@
 // times are Manila local time as text "YYYY-MM-DD HH:MM" (they sort in time
 // order); created_at / updated_at are ISO 8601 UTC text, as the spec defines.
 // Flags are integers 0/1. Run one statement at a time by ensureSchema().
+import { SUITE_SCHEMA } from "./suite/schema";
+
 export const SCHEMA: string[] = [
   `create table if not exists halls (
     id integer generated always as identity primary key,
@@ -104,4 +106,30 @@ export const SCHEMA: string[] = [
   `create index if not exists idx_payments_booking on payments(booking_id)`,
   `create index if not exists idx_payments_reference on payments(reference)`,
   `create index if not exists idx_slots_package on package_slots(package_id)`,
+
+  // ── SPEC-07 (suite integration). Added columns are nullable, so a database
+  // made before the integration keeps working and is upgraded on the next boot.
+  // Who took a staff booking (a display name from the HR staff list, or free text).
+  `alter table bookings add column if not exists staff_name text`,
+  // When a booking was cancelled (updated_at also moves when notes are saved).
+  `alter table bookings add column if not exists cancelled_at text`,
+  // Enquiries sent by the website's contact form (section 6.1).
+  `create table if not exists enquiries (
+    id integer generated always as identity primary key,
+    name text not null,
+    mobile text not null,
+    occasion text not null default '',
+    preferred_date text,
+    guests integer,
+    message text not null default '',
+    status text not null default 'new' check (status in ('new','replied','booked','closed')),
+    notes text,
+    handled_by text,
+    booking_id integer references bookings(id),
+    created_at text not null,
+    updated_at text not null
+  )`,
+  `create index if not exists idx_enquiries_status_created on enquiries(status, created_at)`,
+  // The kit's own tables: outbox, inbox, used enter tokens, remembered reads, neighbour checks.
+  ...SUITE_SCHEMA,
 ];

@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/auth";
 import Link from "next/link";
 import { PageTitle } from "@/components/admin-ui";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import { PackageForm } from "./package-form";
 export const metadata = { title: "Packages" };
 
 export default async function PackagesAdminPage() {
+  await requireAccess("owner");
   const db = await getDb();
   const packages = await listPackages(db);
   const halls = await listHalls(db);

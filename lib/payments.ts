@@ -3,6 +3,7 @@ import { z } from "zod";
 import { addMinutes, manilaNow } from "./dates";
 import { insertId, RuleError, writeTx, type Db } from "./db-core";
 import { nextStatus } from "./status";
+import { queueBookingEvent } from "./suite-events";
 import type { Booking, Payment, PaymentKind } from "./types";
 
 /** Upper-case, spaces removed. Throws unless it is 8 to 20 letters or digits. */
@@ -139,7 +140,9 @@ export async function recordPayment(db: Db, bookingId: number, input: RecordPaym
 async function confirmIfFirst(db: Db, booking: Booking, kind: PaymentKind, stamp: string) {
   if (booking.status !== "pending" || !["deposit", "balance", "full"].includes(kind)) return;
   const to = nextStatus(booking.status, "verify_first_payment");
-  await db.run("update bookings set status = $1, updated_at = $2 where id = $3 and status = 'pending'", [to, stamp, booking.id]);
+  const changed = await db.run("update bookings set status = $1, updated_at = $2 where id = $3 and status = 'pending'", [to, stamp, booking.id]);
+  // The stockroom hears about a booking once it is confirmed (SPEC-07 section 6.2); `db` is the caller's transaction.
+  if (changed.rowCount === 1) await queueBookingEvent(db, booking.id, "booking.confirmed");
 }
 
 async function loadSubmitted(db: Db, paymentId: number): Promise<Payment> {
@@ -171,7 +174,7 @@ export async function rejectPayment(db: Db, paymentId: number, now: Date = new D
     if (booking.status === "pending" && first?.id === paymentId) {
       const to = nextStatus(booking.status, "reject_first_payment");
       await t.run(
-        "update bookings set status = $1, cancel_reason = $2, updated_at = $3 where id = $4 and status = 'pending'",
+        "update bookings set status = $1, cancel_reason = $2, updated_at = $3, cancelled_at = $3 where id = $4 and status = 'pending'",
         [to, "The payment could not be verified.", stamp, booking.id],
       );
     }

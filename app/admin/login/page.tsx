@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Input, Label } from "@/components/ui/input";
 import { authConfig } from "@/lib/session";
+import { readSuiteConfig } from "@/lib/suite/config";
+import { launcherUrl } from "@/lib/suite/session";
 import { login } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +12,8 @@ export const metadata: Metadata = { title: "Staff login", robots: { index: false
 
 export default function LoginPage() {
   const config = authConfig();
+  // The suite launcher is the usual way in; this page stays as the fallback (SPEC-07 section 5).
+  const launcher = launcherUrl({ config: readSuiteConfig("book") });
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-10">
       <p className="eyebrow text-primary">Villa Wellsha</p>
@@ -24,6 +28,12 @@ export default function LoginPage() {
         <Input id="password" name="password" type="password" autoComplete="current-password" required autoFocus />
         <SubmitButton className="mt-4 w-full" pendingText="Checking…">Log in</SubmitButton>
       </ActionForm>
+      {launcher && (
+        <p className="mt-6 text-sm text-muted-foreground">
+          This password is the owner&apos;s. Managers and staff sign in at the{" "}
+          <a href={launcher} className="text-primary underline underline-offset-4">suite launcher</a>.
+        </p>
+      )}
       <Link href="/" className="mt-8 text-sm text-muted-foreground underline underline-offset-4">Back to the website</Link>
     </main>
   );

@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/auth";
 import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { linkButton, PageTitle, primaryLink } from "@/components/admin-ui";
@@ -10,6 +11,9 @@ import { listHalls } from "@/lib/catalog";
 import { addMinutes, addMonths, formatDate, formatDateTime, formatMonth, formatTime, isDate, isMonth, manilaToday, monthDates, weekday } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
+import { asOfLabel } from "@/lib/suite/cache";
+import { suite } from "@/lib/suite-app";
+import { readOnLeave, type OnLeave } from "@/lib/suite-reads";
 import type { Block, Booking, Hall } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { createBlockAction, deleteBlockAction } from "../actions";
@@ -24,6 +28,7 @@ const BLOCK_STYLE = "border-dashed border-foreground/50 bg-[repeating-linear-gra
 type Search = { month?: string; day?: string };
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireAccess("manage");
   const params = await searchParams;
   const db = await getDb();
   const today = manilaToday();
@@ -33,6 +38,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const halls = await listHalls(db);
   const settings = await getSettings(db);
   const { bookings, blocks } = await calendarRange(db, dates[0], dates[dates.length - 1]);
+  // SPEC-07 section 6.5: staffing next to the day's events. Asked only for the chosen day; never fails the page.
+  const onLeave: OnLeave = day ? await readOnLeave(suite, day) : { state: "off" };
 
   const hallIndex = (id: number | null) => (id === null ? -1 : halls.findIndex((h) => h.id === id));
   const style = (id: number | null) => (id === null ? ROOM_STYLE : HALL_STYLES[hallIndex(id) % HALL_STYLES.length] ?? ROOM_STYLE);
@@ -99,7 +106,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <Card className="border-dashed"><EmptyState title="Choose a day">Tap a day in the calendar to see each hall and the rooms in use by time.</EmptyState></Card>
         ) : (
           <DayView
-            day={day} halls={halls} prep={settings.prepMinutes} roomsTotal={settings.guestRoomsTotal}
+            day={day} isToday={day === today} onLeave={onLeave} halls={halls} prep={settings.prepMinutes} roomsTotal={settings.guestRoomsTotal}
             bookings={bookings.filter((b) => touchesDate(b, day) || touchesDate({ start_at: b.start_at, end_at: addMinutes(b.end_at, settings.prepMinutes) }, day))}
             blocks={blocks.filter((k) => touchesDate(k, day))}
             style={style} hallName={hallName}
@@ -111,9 +118,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 }
 
 function DayView({
-  day, halls, bookings, blocks, prep, roomsTotal, style, hallName,
+  day, isToday, onLeave, halls, bookings, blocks, prep, roomsTotal, style, hallName,
 }: {
-  day: string; halls: Hall[]; bookings: Booking[]; blocks: Block[]; prep: number; roomsTotal: number;
+  day: string; isToday: boolean; onLeave: OnLeave; halls: Hall[]; bookings: Booking[]; blocks: Block[]; prep: number; roomsTotal: number;
   style: (id: number | null) => string; hallName: (id: number | null) => string;
 }) {
   const busyEnd = (b: Booking) => addMinutes(b.end_at, prep);
@@ -137,6 +144,19 @@ function DayView({
         <h2 className="text-xl font-semibold">{formatDate(day)}</h2>
         <Link href={`/admin/bookings/new?date=${day}`} className={primaryLink}>New staff booking on this day</Link>
       </div>
+      {onLeave.state === "ok" && (
+        <p className="mb-4 rounded-lg border border-border bg-card px-4 py-2.5 text-sm" data-testid="on-leave">
+          <span className="font-semibold">{isToday ? "On leave today" : "On leave this day"}: {onLeave.names.length}</span>
+          {onLeave.names.length > 0 && <span> · {onLeave.names.join(", ")}</span>}
+          <span className="ml-2 text-xs text-muted-foreground">From HR</span>
+          {onLeave.stale && <span role="status" className="ml-2 rounded border border-warn/30 bg-warn-soft px-1.5 py-0.5 text-xs text-warn">HR did not answer. As of {asOfLabel(onLeave.asOf)}.</span>}
+        </p>
+      )}
+      {onLeave.state === "down" && (
+        <p role="status" className="mb-4 rounded-lg border border-warn/30 bg-warn-soft px-4 py-2.5 text-sm text-warn" data-testid="on-leave">
+          The HR system did not answer, so who is on leave cannot be shown right now.
+        </p>
+      )}
       <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
           <CardHeader><CardTitle>Halls</CardTitle></CardHeader>

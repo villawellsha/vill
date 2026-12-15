@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -11,6 +12,9 @@ import { formatDateTime, formatSpan, formatStamp } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { formatMobile, peso } from "@/lib/format";
 import { KIND_LABEL } from "@/lib/payments";
+import { asOfLabel } from "@/lib/suite/cache";
+import { suite } from "@/lib/suite-app";
+import { pesoCentavos, readSuppliesUsed } from "@/lib/suite-reads";
 import { allowedActions } from "@/lib/status";
 import type { Hall } from "@/lib/types";
 import {
@@ -21,12 +25,16 @@ import { RenewLink } from "./renew-link";
 export const metadata = { title: "Booking" };
 
 export default async function BookingDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAccess("manage");
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const db = await getDb();
   const b = await getBooking(db, id);
   if (!b) notFound();
   const hall = b.hall_id ? await db.get<Hall>("select * from halls where id = $1", [b.hall_id]) : undefined;
+  // SPEC-07 section 6.2: what the stockroom recorded against this booking. Only the code is sent; never fails the page.
+  const supplies = b.status === "pending" ? ({ state: "off" } as const) : await readSuppliesUsed(suite, b.code);
+  const enquiry = await db.get<{ id: number }>("select id from enquiries where booking_id = $1 order by id limit 1", [b.id]);
   const actions = allowedActions(b.status);
   const started = manilaNow() >= b.start_at;
   const m = b.money;
@@ -57,11 +65,12 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
                 {fact("Guest", b.customer_name)}
                 {fact("Mobile", <a className="tabular text-primary underline underline-offset-4" href={`tel:${b.mobile}`}>{formatMobile(b.mobile)}</a>)}
                 {fact("Email", b.email ? <a className="break-all text-primary underline underline-offset-4" href={`mailto:${b.email}`}>{b.email}</a> : "Not given")}
-                {fact("Source", b.source === "online" ? "Website" : "Staff")}
+                {fact("Source", b.source === "online" ? "Website" : b.staff_name ? `Staff (${b.staff_name})` : "Staff")}
                 {fact("Booked", formatStamp(b.created_at))}
                 {fact("Last change", formatStamp(b.updated_at))}
               </dl>
               {b.notes && <p className="mt-4 rounded-md bg-muted px-3 py-2"><span className="text-xs font-semibold text-muted-foreground">Guest&apos;s note: </span>{b.notes}</p>}
+              {enquiry && <p className="mt-3 text-xs text-muted-foreground">Started from a website enquiry. <Link href="/admin/enquiries?status=booked" className="text-primary underline underline-offset-4">See booked enquiries</Link></p>}
               {b.status === "cancelled" && <p className="mt-4 rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-bad"><span className="font-semibold">Cancelled: </span>{b.cancel_reason}</p>}
             </CardContent>
           </Card>
@@ -143,6 +152,34 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
               <p className={`mt-4 text-xs ${b.overdue ? "font-semibold text-bad" : "text-muted-foreground"}`}>Balance and damage deposit due by {formatDateTime(m.dueAt)}.</p>
             </CardContent>
           </Card>
+
+          {supplies.state !== "off" && (
+            <Card data-testid="supplies-used">
+              <CardHeader><CardTitle>Supplies used</CardTitle></CardHeader>
+              <CardContent>
+                {supplies.state === "down" ? (
+                  <p role="status" className="rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-sm text-warn">The inventory system did not answer, so supplies used cannot be shown right now. Nothing is wrong with this booking.</p>
+                ) : (
+                  <>
+                    <p className="flex items-baseline justify-between gap-3">
+                      <span>Supplies used:</span>
+                      <span className="tabular text-lg font-semibold">{supplies.state === "ok" ? pesoCentavos(supplies.centavos) : "₱0.00"}</span>
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      From inventory.{" "}
+                      {supplies.state === "none" ? "Nothing has been recorded against this booking yet." : (
+                        <>
+                          {supplies.movements} {supplies.movements === 1 ? "use" : "uses"} recorded.{" "}
+                          {supplies.url && <a href={supplies.url} className="text-primary underline underline-offset-4">See them in inventory</a>}
+                        </>
+                      )}
+                    </p>
+                    {supplies.stale && <p role="status" className="mt-2 rounded-md border border-warn/30 bg-warn-soft px-3 py-1.5 text-xs text-warn">The inventory system did not answer. Showing the figure as of {asOfLabel(supplies.asOf)}.</p>}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader><CardTitle>Status</CardTitle></CardHeader>

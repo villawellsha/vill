@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -14,6 +15,7 @@ import { PackageForm } from "../package-form";
 export const metadata = { title: "Edit package" };
 
 export default async function EditPackagePage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAccess("owner");
   const id = Number((await params).id);
   const db = await getDb();
   const pkg = (await listPackages(db)).find((p) => p.id === id);

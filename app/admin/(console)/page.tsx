@@ -1,3 +1,4 @@
+import { requireAccess } from "@/lib/auth";
 import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { BookingLine, PageTitle, primaryLink } from "@/components/admin-ui";
@@ -13,6 +14,7 @@ import { rejectPaymentAction, verifyPaymentAction } from "./actions";
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
+  await requireAccess("manage");
   const db = await getDb();
   const d = await getDashboard(db);
   const today = manilaToday();
