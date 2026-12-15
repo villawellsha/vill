@@ -124,6 +124,8 @@ did not answer and switches its two buttons off until it does.
 | asks `hr` | `GET /api/suite/staff`, for the login name picker (remembered 1 hour) |
 | asks `shop` | `GET /api/suite/variants?linked=1`, for the reconciliation page (always asked afresh) |
 
+The comma in `codes=A,B` may be sent as it is or as `%2C`: Next re-encodes the query before the route sees it, and the kit's guard (fixed in `suite-kit` and in this copy) checks the signature against both forms.
+
 ### One login
 
 `/api/suite/enter?t=…` takes the launcher's single-use token and sets this app's own suite session

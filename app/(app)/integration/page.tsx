@@ -113,7 +113,7 @@ export default async function IntegrationPage() {
         )}
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Sent</CardTitle>
@@ -132,7 +132,7 @@ export default async function IntegrationPage() {
                     <Td className="whitespace-nowrap tabular">{formatDateTime(event.created_at)}</Td>
                     <Td className="whitespace-nowrap">{name(event.target)}</Td>
                     <Td className="whitespace-nowrap">{event.type}</Td>
-                    <Td className="min-w-48">
+                    <Td className="min-w-32">
                       {event.status === "sent" ? <Badge tone="green">Delivered</Badge> : event.status === "failed" ? <Badge tone="red">Failed</Badge> : <Badge tone="amber">Waiting</Badge>}
                       {event.status !== "sent" && event.last_error && <span className="mt-1 block text-xs text-muted-foreground">{event.last_error}</span>}
                       {event.status === "pending" && event.attempts > 0 && <span className="block text-xs text-muted-foreground">Tried {event.attempts} time{event.attempts === 1 ? "" : "s"}; next try {formatDateTime(event.next_try_at)}.</span>}
@@ -161,7 +161,7 @@ export default async function IntegrationPage() {
                     <Td className="whitespace-nowrap tabular">{formatDateTime(event.received_at)}</Td>
                     <Td className="whitespace-nowrap">{name(event.source)}</Td>
                     <Td className="whitespace-nowrap">{event.type}</Td>
-                    <Td className="min-w-48">{event.result === "ok" ? <Badge tone="green">Handled</Badge> : <><Badge tone="red">Refused</Badge><span className="mt-1 block text-xs text-muted-foreground">{event.result.replace(/^rejected: /, "")}</span></>}</Td>
+                    <Td className="min-w-32">{event.result === "ok" ? <Badge tone="green">Handled</Badge> : <><Badge tone="red">Refused</Badge><span className="mt-1 block text-xs text-muted-foreground">{event.result.replace(/^rejected: /, "")}</span></>}</Td>
                   </tr>
                 ))}
               </tbody>
