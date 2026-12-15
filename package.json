@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "db:reset": "tsx scripts/db.ts reset",
-    "db:empty": "tsx scripts/db.ts empty"
+    "db:empty": "tsx scripts/db.ts empty",
+    "suite:demo": "tsx scripts/suite-demo.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
