@@ -5,8 +5,8 @@ import { bookingRuntime, fetchPackages, type LivePackage } from "./booking";
 
 /** SPEC-07 section 3: the website may hold a copy of the packages for 10 minutes. */
 const CACHE_SECONDS = 600;
-/** A copy older than this was kept because a refresh failed: say when it is from. */
-const STALE_AFTER_MS = 15 * 60 * 1000;
+/** A copy older than the cache time is only ever shown because a refresh failed: say when it is from. */
+const STALE_AFTER_MS = CACHE_SECONDS * 1000;
 
 // The website has no database, so the copy lives in Next's own server-side
 // data cache. While a copy is fresh no request is made. When it is older than
