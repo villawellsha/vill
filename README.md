@@ -182,12 +182,11 @@ Choices made where the contract is silent:
 
 ### Demo data
 
-`npm run suite:demo` loads the ordinary demo seed and adds one made-up product, "Stockroom Items
-(demo)", whose three variants carry the SKUs and end quantities of three items in the inventory app's
-own seed: `AMN-0006` Cotton Buds Pack (60), `CLN-0006` Scrub Sponge (36), `KIT-0006` Tea Bags (10).
-When inventory's demo flags the same three items as sold in the shop, its reconciliation page starts
-clean. Local PGlite by default; refuses a `DATABASE_URL` unless `ALLOW_REMOTE_RESET=1`, and refuses
-`NODE_ENV=production` always.
+`npm run suite:demo` loads the ordinary demo seed and marks three of its variants as linked:
+`BL-HNY-250` (38), `BL-SOP-LAV` (40) and `BL-SOP-UNS` (25). The inventory app's own `suite:demo`
+creates three items flagged "Sold in the shop" with the same SKUs and quantities
+(`DEMO_SHOP_ITEMS` in its `lib/suite-demo.ts`), so its reconciliation page starts clean. Local PGlite
+by default; refuses a `DATABASE_URL` unless `ALLOW_REMOTE_RESET=1`, and refuses `NODE_ENV=production` always.
 
 ## Philippine address list
 
