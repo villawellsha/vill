@@ -33,12 +33,15 @@ export async function guardSuiteRequest(request: Request, options: { allow: read
     const body = method === "GET" || method === "HEAD" ? "" : await request.text();
     if (body.length > MAX_BODY_BYTES) return { ok: false, response: badRequest() };
     const url = new URL(request.url);
-    const result = await verifySignature(
-      rt,
-      { app: request.headers.get(HEADER_APP), timestamp: request.headers.get(HEADER_TIMESTAMP), signature: request.headers.get(HEADER_SIGNATURE) },
-      { method, path: url.pathname + url.search, body },
-      options.allow,
-    );
+    const presented = { app: request.headers.get(HEADER_APP), timestamp: request.headers.get(HEADER_TIMESTAMP), signature: request.headers.get(HEADER_SIGNATURE) };
+    let result = await verifySignature(rt, presented, { method, path: url.pathname + url.search, body }, options.allow);
+    // Next hands a route handler the query string re-encoded: a caller's
+    // "codes=A,B" arrives as "codes=A%2CB". The caller signed what it sent, so
+    // a signature that fails is checked once more against the comma form.
+    const commas = url.search.replace(/%2C/gi, ",");
+    if (!result.ok && result.why === "bad_signature" && commas !== url.search) {
+      result = await verifySignature(rt, presented, { method, path: url.pathname + commas, body }, options.allow);
+    }
     if (!result.ok) return { ok: false, response: unauthorized() };
     return {
       ok: true,

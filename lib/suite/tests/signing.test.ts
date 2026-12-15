@@ -63,6 +63,17 @@ describe("signed requests", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("accepts a signed GET whose commas the web server re-wrote as %2C on the way in", async () => {
+    // Next hands a route handler the query re-encoded, so "codes=A,B" arrives as "codes=A%2CB".
+    const sign = { method: "GET", path: "/api/suite/bookings/costs?codes=VW-1,VW-2" };
+    const result = await guard(await signed("book", sign, { path: "/api/suite/bookings/costs?codes=VW-1%2CVW-2" }));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.url.searchParams.get("codes")).toBe("VW-1,VW-2");
+    // Only the comma is forgiven: a different list is still refused.
+    await expectRejected(await signed("book", sign, { path: "/api/suite/bookings/costs?codes=VW-1%2CVW-3" }));
+    await expectRejected(await signed("book", sign, { path: "/api/suite/bookings/costs?codes=VW-1%2FVW-2" }));
+  });
+
   it("sends the three headers in the documented format", async () => {
     const headers = await signedHeaders(runtime("book", clock), { method: "POST", path: "/api/suite/events", body: BODY });
     expect(headers["X-Suite-App"]).toBe("book");
