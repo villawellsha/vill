@@ -188,6 +188,11 @@ describe("POST /api/suite/enquiries and the Enquiries page", () => {
     expect((await listEnquiries(db))[0]).toMatchObject({ preferred_date: null, guests: null });
   });
 
+  it("takes the enquiry exactly as the website sends it: no occasion chosen, mobile without spaces, no date, no guest count", async () => {
+    expect(await post({ name: "Juana Sample", mobile: "09171234567", occasion: "", preferred_date: null, guests: null, message: "Do you have parking?" })).toEqual({ status: 201, body: { ok: true } });
+    expect((await listEnquiries(db))[0]).toMatchObject({ mobile: "09171234567", occasion: "", preferred_date: null, guests: null, status: "new" });
+  });
+
   it("an enquiry that cannot be used is answered 422 with a plain reason, and nothing is stored", async () => {
     const bad: unknown[] = [
       { ...good, name: "" },

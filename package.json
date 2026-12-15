@@ -8,6 +8,7 @@
     "start": "next start -p 3204",
     "seed": "tsx scripts/db.ts seed",
     "db:empty": "tsx scripts/db.ts empty",
+    "suite:demo": "tsx scripts/suite-demo.ts",
     "photos": "node scripts/make-placeholders.mjs",
     "test": "vitest run",
     "lint": "eslint"
