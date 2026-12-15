@@ -13,12 +13,16 @@ const LINKS = [
   { href: "/settings", label: "Settings" },
 ];
 
-export function Nav() {
+const INTEGRATION = { href: "/integration", label: "Integration" };
+
+/** `showIntegration`: the status page is listed only once this app is linked to the others (SPEC-07). */
+export function Nav({ showIntegration = false }: { showIntegration?: boolean }) {
   const pathname = usePathname();
+  const links = showIntegration ? [...LINKS, INTEGRATION] : LINKS;
   return (
     <nav aria-label="Sections">
       <ul className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible md:px-3 md:pb-0">
-        {LINKS.map((link) => {
+        {links.map((link) => {
           const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
           return (
             <li key={link.href}>

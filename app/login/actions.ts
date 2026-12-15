@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { clearFailures, lockedMinutes, passwordMatches, recordFailure } from "@/lib/auth";
+import { ACCESS_COOKIES } from "@/lib/access";
 import { authConfig, createSessionToken, SESSION_COOKIE, SESSION_HOURS } from "@/lib/session";
 import type { ActionResult } from "@/lib/utils";
 
@@ -48,6 +49,9 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
 }
 
 export async function logout(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
+  // Also ends a session that came from the suite launcher, on this app only.
+  store.delete(ACCESS_COOKIES.suite);
   redirect("/login");
 }

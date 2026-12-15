@@ -7,7 +7,7 @@ import { BASE_SETTINGS, SCHEMA } from "./schema";
 import { seed } from "./seed";
 
 /** Raise this when SCHEMA changes, so running databases pick up the new tables on the next boot. */
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2; // 2: the suite kit's tables (SPEC-07)
 
 /** The schema that holds this app's tables: `DB_SCHEMA`, or `hr`. Never `public`. */
 export function schemaName(): string {

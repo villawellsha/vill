@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isLoggedIn } from "@/lib/auth";
+import { refusalTarget } from "@/lib/access";
+import { currentAccess } from "@/lib/auth";
 import { isMonth, manilaToday } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { audit } from "@/lib/db-core";
@@ -9,7 +10,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   // Checked here as well as in middleware.
-  if (!(await isLoggedIn())) return NextResponse.redirect(new URL("/login", request.url));
+  const access = await currentAccess();
+  if (!access.allowed) return NextResponse.redirect(new URL(refusalTarget(access), request.url));
 
   const month = request.nextUrl.searchParams.get("month") ?? "";
   if (!isMonth(month)) return new NextResponse("Choose a month, for example ?month=2026-07.", { status: 400 });

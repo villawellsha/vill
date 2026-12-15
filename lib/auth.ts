@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
 import * as lockout from "./lockout";
-import { hasValidSession, SESSION_COOKIE } from "./session";
+import { ACCESS_COOKIES, checkAccess, refusalTarget, type Access } from "./access";
 
 /** Timing-safe: both sides are hashed to the same length first. */
 export function passwordMatches(given: string, expected: string): boolean {
@@ -13,13 +13,27 @@ export function passwordMatches(given: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-export async function isLoggedIn(): Promise<boolean> {
-  return hasValidSession((await cookies()).get(SESSION_COOKIE)?.value);
+/**
+ * Who is asking: the app's own admin session, or the suite session with the
+ * Owner role (SPEC-07 section 5). The same check middleware makes.
+ */
+export async function currentAccess(): Promise<Access> {
+  const store = await cookies();
+  return checkAccess({ own: store.get(ACCESS_COOKIES.own)?.value, suite: store.get(ACCESS_COOKIES.suite)?.value });
 }
 
-/** Every page, server action and download calls this itself, as well as middleware. */
+export async function isLoggedIn(): Promise<boolean> {
+  return (await currentAccess()).allowed;
+}
+
+/**
+ * Every page, server action and download calls this itself, as well as
+ * middleware. A suite Manager or Staff is sent back to the launcher; anyone
+ * else who is not signed in goes to this app's login.
+ */
 export async function requireSession(): Promise<void> {
-  if (!(await isLoggedIn())) redirect("/login");
+  const access = await currentAccess();
+  if (!access.allowed) redirect(refusalTarget(access));
 }
 
 // ── Login lockout: five failures from one IP locks login for 15 minutes ─────

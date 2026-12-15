@@ -2,6 +2,8 @@
 // in `public`. Text columns use the "C" collation so that comparing and
 // sorting dates, times and names is byte-wise on every server, whatever its
 // locale. Ids are 32-bit so they arrive as plain numbers.
+import { SUITE_SCHEMA } from "./suite/schema";
+
 const T = `TEXT COLLATE "C"`;
 
 export const SCHEMA: string[] = [
@@ -142,6 +144,8 @@ export const SCHEMA: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_leave_emp_status ON leave_requests(employee_id, status)`,
   `CREATE INDEX IF NOT EXISTS idx_leave_dates ON leave_requests(date_from, date_to)`,
   `CREATE INDEX IF NOT EXISTS idx_employees_status ON employees(employment_status)`,
+  // The suite kit's own tables (SPEC-07): queue, inbox, used tokens, remembered answers, last checks.
+  ...SUITE_SCHEMA,
 ];
 
 /** Rows every database needs, even an "empty" one, so the app can run. */
