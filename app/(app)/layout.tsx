@@ -13,6 +13,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const viaSuite = await currentSuiteSession();
   // SPEC-07 section 4.4: a red banner while any event to another system has failed.
   const failed = role === "owner" ? await suite.failedEvents() : 0;
+  // A stand-alone dashboard keeps its original navigation: the status page is linked once any suite setting exists.
+  const config = suite.runtime().config;
+  const suiteConfigured = config.secretProblem !== "unset" || Object.values(config.urls).some((url) => url !== null);
   return (
     <div className="min-h-dvh">
       <header className="no-print sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
@@ -24,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {BRAND.short}
           </Link>
           <div className="order-last w-full min-w-0 sm:order-none sm:w-auto">
-            <Nav owner={role === "owner"} />
+            <Nav owner={role === "owner"} suite={suiteConfigured} />
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {viaSuite && (

@@ -9,16 +9,16 @@ const LINKS = [
   { href: "/review", label: "Review", owner: false },
   { href: "/entry", label: "Enter week", owner: true },
   { href: "/metrics", label: "Metrics", owner: true },
-  { href: "/integration", label: "Integration", owner: true },
+  { href: "/integration", label: "Integration", owner: true, suite: true },
 ];
 
-/** Links a viewer cannot use are not shown. */
-export function Nav({ owner }: { owner: boolean }) {
+/** Links a viewer cannot use are not shown; the suite's status page only when a suite setting exists. */
+export function Nav({ owner, suite = false }: { owner: boolean; suite?: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Sections" className="min-w-0">
       <ul className="flex gap-1 overflow-x-auto">
-        {LINKS.filter((link) => owner || !link.owner).map((link) => {
+        {LINKS.filter((link) => (owner || !link.owner) && (suite || !("suite" in link))).map((link) => {
           const active = pathname === link.href;
           return (
             <li key={link.href}>
