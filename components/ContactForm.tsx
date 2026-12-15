@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { sendEnquiry, type EnquiryState } from "@/app/actions";
 import {
+  ENQUIRY_FIELDS,
   MESSAGE_MAX,
   validateAll,
   validateField,
@@ -16,12 +17,14 @@ type Props = {
   mobileDisplay: string;
   mobileTel: string;
   messengerUrl: string;
+  /** Labels for the two optional booking questions; null hides them. */
+  bookingLabels?: { dateLabel: string; guestsLabel: string } | null;
 };
 
-const EMPTY: EnquiryFields = { name: "", mobile: "", occasion: "", message: "" };
+const EMPTY: EnquiryFields = { name: "", mobile: "", occasion: "", message: "", preferred_date: "", guests: "" };
 const INITIAL: EnquiryState = { status: "idle" };
 
-export function ContactForm({ occasions, mobileDisplay, mobileTel, messengerUrl }: Props) {
+export function ContactForm({ occasions, mobileDisplay, mobileTel, messengerUrl, bookingLabels = null }: Props) {
   const [state, formAction, pending] = useActionState(sendEnquiry, INITIAL);
   const [values, setValues] = useState<EnquiryFields>(EMPTY);
   // Errors found in the browser. A key set to undefined means "checked and fine",
@@ -125,9 +128,11 @@ export function ContactForm({ occasions, mobileDisplay, mobileTel, messengerUrl 
           name: errors.name,
           mobile: errors.mobile,
           occasion: errors.occasion,
+          preferred_date: errors.preferred_date,
+          guests: errors.guests,
           message: errors.message,
         });
-        const first = (["name", "mobile", "occasion", "message"] as const).find((f) => errors[f]);
+        const first = ENQUIRY_FIELDS.find((f) => errors[f]);
         if (first) {
           event.preventDefault();
           formRef.current?.querySelector<HTMLElement>(`#enquiry-${first}`)?.focus();
@@ -187,6 +192,37 @@ export function ContactForm({ occasions, mobileDisplay, mobileTel, messengerUrl 
           </select>
           {errorText("occasion")}
         </div>
+
+        {bookingLabels && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="enquiry-preferred_date" className="mb-1.5 block font-semibold">
+                {bookingLabels.dateLabel} <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <input
+                {...fieldProps("preferred_date")}
+                type="date"
+                className="field"
+                onChange={(event) => set("preferred_date", event.target.value)}
+              />
+              {errorText("preferred_date")}
+            </div>
+            <div>
+              <label htmlFor="enquiry-guests" className="mb-1.5 block font-semibold">
+                {bookingLabels.guestsLabel} <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <input
+                {...fieldProps("guests")}
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                className="field"
+                onChange={(event) => set("guests", event.target.value)}
+              />
+              {errorText("guests")}
+            </div>
+          </div>
+        )}
 
         <div>
           <div className="mb-1.5 flex items-baseline justify-between gap-3">

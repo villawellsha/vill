@@ -1,5 +1,7 @@
 // Shared by the form in the browser and the server action.
 
+import { isRealDate, manilaToday } from "./dates";
+
 export const MESSAGE_MAX = 1000;
 
 export type EnquiryFields = {
@@ -7,7 +9,13 @@ export type EnquiryFields = {
   mobile: string;
   occasion: string;
   message: string;
+  /** Optional, "YYYY-MM-DD". Asked only when the booking system is linked. */
+  preferred_date: string;
+  /** Optional, a whole number. Asked only when the booking system is linked. */
+  guests: string;
 };
+
+export const ENQUIRY_FIELDS = ["name", "mobile", "occasion", "preferred_date", "guests", "message"] as const;
 
 export type FieldErrors = Partial<Record<keyof EnquiryFields, string>>;
 
@@ -45,6 +53,15 @@ export function validateField(
       if (v.length > MESSAGE_MAX)
         return `Please keep your message under ${MESSAGE_MAX.toLocaleString("en")} characters.`;
       return undefined;
+    case "preferred_date":
+      if (!v) return undefined;
+      if (!isRealDate(v)) return "Please pick a date from the calendar.";
+      if (v < manilaToday()) return "Please pick today or a later date.";
+      return undefined;
+    case "guests":
+      if (!v) return undefined;
+      if (!/^\d{1,4}$/.test(v) || Number(v) < 1) return "Please enter the number of guests, like 40.";
+      return undefined;
   }
 }
 
@@ -53,7 +70,7 @@ export function validateAll(
   occasions: readonly string[] = [],
 ): FieldErrors {
   const errors: FieldErrors = {};
-  for (const key of ["name", "mobile", "occasion", "message"] as const) {
+  for (const key of ENQUIRY_FIELDS) {
     const error = validateField(key, fields[key], occasions);
     if (error) errors[key] = error;
   }

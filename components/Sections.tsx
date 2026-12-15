@@ -11,12 +11,12 @@ import {
 } from "@/lib/content";
 import { ContactForm } from "./ContactForm";
 import { Gallery } from "./Gallery";
-import { ArrowIcon, ChatIcon, CheckIcon, ChevronIcon, HighlightIcon, PhoneIcon, PinIcon } from "./Icons";
+import { ArrowIcon, ChatIcon, ChevronIcon, HighlightIcon, PhoneIcon, PinIcon } from "./Icons";
 import { MapEmbed } from "./MapEmbed";
 
-const { business, hero, about, pricing, contact } = site;
+const { business, hero, about, booking, contact } = site;
 
-function SectionHeader({
+export function SectionHeader({
   eyebrow,
   heading,
   intro,
@@ -204,70 +204,6 @@ export function GallerySection() {
   );
 }
 
-export function Pricing() {
-  if (visible.tiers.length === 0) return null;
-  return (
-    <section id="packages" aria-labelledby="packages-heading" className="section">
-      <div className="container-page">
-        <SectionHeader
-          id="packages-heading"
-          eyebrow={pricing.eyebrow}
-          heading={pricing.heading}
-          intro={pricing.intro}
-        />
-        <ul className="mt-14 grid items-stretch gap-6 lg:grid-cols-3 lg:gap-5">
-          {visible.tiers.map((tier) => {
-            const hasPrice = filled(tier.price);
-            return (
-              <li
-                key={tier.name}
-                className={
-                  tier.popular
-                    ? "on-accent relative flex flex-col rounded-card bg-accent p-7 text-on-accent shadow-xl shadow-accent/20 sm:p-9 lg:-my-5 lg:py-12"
-                    : "relative flex flex-col rounded-card border border-line bg-surface p-7 sm:p-8"
-                }
-              >
-                {tier.popular && (
-                  <p className="mb-4 inline-flex self-start rounded-full bg-on-accent px-3 py-1 text-sm font-bold uppercase tracking-wider text-accent">
-                    Most popular
-                  </p>
-                )}
-                <h3 className={tier.popular ? "text-3xl font-semibold tracking-tight" : "text-2xl font-semibold tracking-tight"}>
-                  {tier.name}
-                </h3>
-                {filled(tier.forWho) && (
-                  <p className={tier.popular ? "mt-2 text-on-accent/90" : "mt-2 text-muted"}>{tier.forWho}</p>
-                )}
-                <p className={`mt-6 font-heading font-semibold tracking-tight ${hasPrice ? "text-4xl" : "text-xl"}`}>
-                  {hasPrice ? tier.price : tier.priceNote}
-                </p>
-                {hasPrice && filled(tier.priceNote) && (
-                  <p className={tier.popular ? "mt-1 text-on-accent/90" : "mt-1 text-muted"}>{tier.priceNote}</p>
-                )}
-                {tier.bullets.length > 0 && (
-                  <ul className={`mt-6 space-y-3 border-t pt-6 ${tier.popular ? "border-on-accent/25" : "border-line"}`}>
-                    {tier.bullets.map((bullet) => (
-                      <li key={bullet} className="flex gap-3">
-                        <CheckIcon className={`mt-0.5 size-5 shrink-0 ${tier.popular ? "" : "text-accent"}`} />
-                        <span>{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="mt-auto pt-8">
-                  <a href="#contact" className={`btn w-full ${tier.popular ? "btn-inverse" : "btn-secondary"}`}>
-                    {tier.cta}
-                  </a>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
 export function Faq() {
   if (visible.faq.length === 0) return null;
   return (
@@ -348,7 +284,8 @@ export function Proof() {
   );
 }
 
-export function Contact() {
+/** `askBookingDetails`: true when the booking system is linked, which adds two optional questions. */
+export function Contact({ askBookingDetails = false }: { askBookingDetails?: boolean }) {
   return (
     <section id="contact" aria-labelledby="contact-heading" className="section">
       <div className="container-page">
@@ -364,6 +301,7 @@ export function Contact() {
             mobileDisplay={primaryMobile}
             mobileTel={primaryMobile ? telHref(primaryMobile) : ""}
             messengerUrl={business.messengerUrl}
+            bookingLabels={askBookingDetails ? booking.form : null}
           />
 
           <div className="space-y-8">

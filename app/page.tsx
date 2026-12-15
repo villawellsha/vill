@@ -8,14 +8,23 @@ import {
   GallerySection,
   Hero,
   Highlights,
-  Pricing,
   Proof,
   Services,
 } from "@/components/Sections";
+import { Pricing } from "@/components/Packages";
 import { site } from "@/content/site";
+import { bookingConfigured } from "@/lib/booking";
 import { primaryMobile, telHref } from "@/lib/content";
+import { getLivePackages } from "@/lib/packages";
 
-export default function Home() {
+// The page is built ahead of time and rebuilt at most every 10 minutes, which
+// is how a price changed in the booking system reaches the site with no
+// redeploy. With the booking link off, every rebuild gives the same page and
+// makes no outbound request.
+export const revalidate = 600;
+
+export default async function Home() {
+  const live = await getLivePackages();
   return (
     <>
       <a
@@ -32,10 +41,10 @@ export default function Home() {
         <Highlights />
         <About />
         <GallerySection />
-        <Pricing />
+        <Pricing live={live} />
         <Faq />
         <Proof />
-        <Contact />
+        <Contact askBookingDetails={bookingConfigured()} />
       </main>
       <Footer />
       <MobileBar

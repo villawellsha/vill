@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "check:content": "node --no-warnings scripts/check-content.mjs",
-    "check": "npm run lint && npm run typecheck && npm run build && npm run check:content"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:content",
+    "test": "vitest run"
   },
   "dependencies": {
     "next": "16.5.1",
@@ -18,12 +19,13 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

@@ -91,6 +91,51 @@ export type SiteContent = {
   galleryIntro: SectionIntro;
   gallery: GalleryPhoto[];
   pricing: SectionIntro & { tiers: PricingTier[] };
+  /**
+   * Wording used only when the packages come from the booking system.
+   * Names, prices, guest limits, time slots and inclusions are never written
+   * here: they are read from the booking system itself.
+   */
+  booking: {
+    heading: string;
+    intro: string;
+    /** Shown on a package the booking system has no price for. */
+    noPriceNote: string;
+    bookCta: string;
+    /** Small print under the cards. */
+    sourceNote: string;
+    /** Follows sourceNote when the copy shown is an old one: "as of Dec 15, 10:42 AM". */
+    asOfLabel: string;
+    /** {min} and {max} are replaced with the numbers from the booking system. */
+    guestsBetween: string;
+    guestsUpTo: string;
+    guestsFrom: string;
+    guestsExactly: string;
+    /** Used between two times: "8:00 AM to 2:00 PM". */
+    timeTo: string;
+    /** Added to a slot that ends after midnight. */
+    nextDay: string;
+    dateCheck: {
+      heading: string;
+      intro: string;
+      label: string;
+      button: string;
+      checking: string;
+      /** {date} is replaced with the date picked, written out in full. */
+      resultHeading: string;
+      available: string;
+      taken: string;
+      bookDate: string;
+      /** The booking system answered with no packages for that date. */
+      empty: string;
+      /** The booking system did not answer. Calm, with a way forward. */
+      failed: string;
+      invalid: string;
+      past: string;
+    };
+    /** Two optional questions added to the contact form. */
+    form: { dateLabel: string; guestsLabel: string };
+  };
   faqHeading: string;
   faq: FaqItem[];
   proofHeading: string;

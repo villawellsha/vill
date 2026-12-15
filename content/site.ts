@@ -233,6 +233,43 @@ export const site: SiteContent = {
     ],
   },
 
+  // ── Wording used when the booking system is linked ────────────────────────
+  //  Once the site is linked to the booking system, the Packages section shows
+  //  the packages, prices, guest limits, time slots and inclusions entered
+  //  THERE, and the cards above are kept as the fallback. Change a price in the
+  //  booking system, not here. These lines are only the words around them.
+  booking: {
+    heading: "Packages and rates",
+    intro: "Rates and time slots come straight from our booking calendar.",
+    noPriceNote: "Ask for today's rate",
+    bookCta: "Book this package",
+    sourceNote: "From our booking system",
+    asOfLabel: "as of",
+    guestsBetween: "{min} to {max} guests",
+    guestsUpTo: "Up to {max} guests",
+    guestsFrom: "{min} guests or more",
+    guestsExactly: "{max} guests",
+    timeTo: "to",
+    nextDay: "the next day",
+    dateCheck: {
+      heading: "Is your date open?",
+      intro: "Pick a date to see which packages are open.",
+      label: "Your date",
+      button: "Check this date",
+      checking: "Checking…",
+      resultHeading: "{date}",
+      available: "Available",
+      taken: "Not available",
+      bookDate: "Book this date",
+      empty: "No packages are listed for that date. Send us a message and we'll help.",
+      failed:
+        "We couldn't check the calendar just now. Send us your date in the form below and we'll confirm it.",
+      invalid: "Please pick a date from the calendar.",
+      past: "Please pick today or a later date.",
+    },
+    form: { dateLabel: "Preferred date", guestsLabel: "Number of guests" },
+  },
+
   // ── Questions and answers ─────────────────────────────────────────────────
   //  A question whose answer still starts with TODO is hidden. Replace the
   //  TODO line with your real answer and the question appears.
