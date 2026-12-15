@@ -70,7 +70,7 @@ export default async function HomePage() {
           <div>
             <p className="eyebrow text-accent">Best sellers</p>
             <h2 id="best-sellers" className="mt-2 font-display text-3xl tracking-tight sm:text-4xl">
-              The ones that keep selling out
+              Featured on the shelves
             </h2>
           </div>
           {featured.length > 0 && (
