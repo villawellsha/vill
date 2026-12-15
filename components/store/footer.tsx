@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { site } from "@/content/site";
 import { BrandMark } from "@/components/icons";
-import { brand } from "@/lib/brand";
+import { brand, hasContact } from "@/lib/brand";
 
 export function Footer() {
   return (
@@ -29,24 +29,32 @@ export function Footer() {
           </section>
 
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-1 lg:content-start">
+            {/* Contact details and social links appear only once real ones are set in lib/brand.ts. */}
+            {hasContact() && (
             <section aria-labelledby="contact-heading">
               <h2 id="contact-heading" className="eyebrow text-secondary-foreground/70">
                 Contact
               </h2>
               <ul className="mt-3 space-y-1 text-[0.95rem]">
+                {brand.contact.email && (
                 <li>
                   <a className="inline-block py-1.5 underline decoration-1 underline-offset-4 hover:no-underline" href={`mailto:${brand.contact.email}`}>
                     {brand.contact.email}
                   </a>
                 </li>
+                )}
+                {brand.contact.mobile && (
                 <li>
                   <a className="inline-block py-1.5 underline decoration-1 underline-offset-4 hover:no-underline" href={`tel:${brand.contact.mobile.replace(/\s/g, "")}`}>
                     {brand.contact.mobile}
                   </a>
                 </li>
-                <li className="py-1.5 text-secondary-foreground/75">{brand.contact.hours}</li>
+                )}
+                {brand.contact.hours && <li className="py-1.5 text-secondary-foreground/75">{brand.contact.hours}</li>}
               </ul>
             </section>
+            )}
+            {brand.social.length > 0 && (
             <section aria-labelledby="social-heading">
               <h2 id="social-heading" className="eyebrow text-secondary-foreground/70">
                 Follow along
@@ -66,6 +74,7 @@ export function Footer() {
                 ))}
               </ul>
             </section>
+            )}
           </div>
         </div>
 
@@ -79,9 +88,11 @@ export function Footer() {
             <Link href="/shop" className="py-2 underline-offset-4 hover:underline">
               Shop
             </Link>
-            <Link href="/#story" className="py-2 underline-offset-4 hover:underline">
-              Our story
-            </Link>
+            {site.story && (
+              <Link href="/#story" className="py-2 underline-offset-4 hover:underline">
+                Our story
+              </Link>
+            )}
           </nav>
         </div>
       </div>

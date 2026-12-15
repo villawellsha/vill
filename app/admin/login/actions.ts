@@ -7,6 +7,8 @@ import { passwordMatches } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { clearFailures, lockedMinutes, recordFailure } from "@/lib/lockout";
 import { authConfig, createSessionToken, SESSION_COOKIE, SESSION_SECONDS } from "@/lib/session";
+import { shopRuntime } from "@/lib/suite-core";
+import { launcherUrl, sessionCookieOptions, SUITE_SESSION_COOKIE } from "@/lib/suite/session";
 import type { ActionResult } from "@/lib/utils";
 
 const schema = z.object({ password: z.string().min(1, "Enter the password.").max(200, "That password is too long.") });
@@ -46,7 +48,12 @@ export async function login(_previous: ActionResult, data: FormData): Promise<Ac
   redirect("/admin");
 }
 
+/** Ends the shop's own session and the suite session on this app. Someone who came from the launcher goes back to it. */
 export async function logout(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
-  redirect("/admin/login");
+  const store = await cookies();
+  const rt = shopRuntime();
+  const fromSuite = !!store.get(SUITE_SESSION_COOKIE)?.value && !store.get(SESSION_COOKIE)?.value;
+  store.delete(SESSION_COOKIE);
+  store.set(SUITE_SESSION_COOKIE, "", { ...sessionCookieOptions(rt), maxAge: 0 });
+  redirect((fromSuite ? launcherUrl(rt) : null) ?? "/admin/login");
 }

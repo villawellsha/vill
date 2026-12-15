@@ -7,6 +7,9 @@ import { manilaDay, manilaDayRange } from "./format";
 import { findProvince, isValidPlace } from "./ph";
 import { getSettings } from "./settings";
 import { orderTotals, regionGroupFor } from "./shipping";
+import { shopRuntime, suiteDb } from "./suite-core";
+import { enqueueEvent } from "./suite/outbox";
+import type { SuiteRuntime } from "./suite/types";
 import type { OrderStatus, PaymentMethod, RegionGroup } from "./types";
 
 export const MAX_QTY = 20;
@@ -77,10 +80,21 @@ export async function nextOrderCode(db: Db, now: Date): Promise<string> {
   return prefix + String((row?.last ?? 0) + 1).padStart(4, "0");
 }
 
+/**
+ * The whole payload of `order.placed` and `order.cancelled` (SUITE-CONTRACT):
+ * the order code and, per linked line, SKU and quantity. Built from these two
+ * things only, so no customer detail can ever be in it.
+ */
+function orderEventPayload(code: string, lines: { sku: string; qty: number }[]): { code: string; lines: { sku: string; quantity: number }[] } {
+  return { code, lines: lines.map((line) => ({ sku: line.sku, quantity: line.qty })) };
+}
+
 type VariantForOrder = {
   variant_id: number;
   variant_name: string;
   variant_active: boolean;
+  sku: string;
+  linked: boolean;
   product_id: number;
   product_name: string;
   price: number;
@@ -93,8 +107,14 @@ const placeholders = (count: number, from = 1) => Array.from({ length: count }, 
  * Places an order (spec 4.1) in one write transaction: checks the variants,
  * takes the stock with a conditional UPDATE, prices the order from the
  * database, then stores the order and its snapshots. All or nothing.
+ *
+ * SPEC-07 6.3: the shop stays the gatekeeper (the stock rule above is
+ * unchanged). When the order has lines for variants linked to inventory, one
+ * `order.placed` event with only those lines is queued for `stock` in the same
+ * transaction: SKU and quantity, never anything about the customer. With
+ * SUITE_URL_STOCK unset nothing is queued and nothing else differs.
  */
-export async function placeOrder(db: Db, raw: unknown, now: Date = new Date()): Promise<PlaceResult> {
+export async function placeOrder(db: Db, raw: unknown, now: Date = new Date(), rt: SuiteRuntime = shopRuntime()): Promise<PlaceResult> {
   const parsed = checkoutSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -125,7 +145,7 @@ export async function placeOrder(db: Db, raw: unknown, now: Date = new Date()): 
 
       // 1. Every variant and its product must exist and be on sale.
       const found = await t.all<VariantForOrder>(
-        `select v.id as variant_id, v.name as variant_name, v.active as variant_active,
+        `select v.id as variant_id, v.name as variant_name, v.active as variant_active, v.sku, v.linked,
                 p.id as product_id, p.name as product_name, p.price, p.active as product_active
            from variants v join products p on p.id = v.product_id
           where v.id in (${placeholders(lines.length)})`,
@@ -177,11 +197,17 @@ export async function placeOrder(db: Db, raw: unknown, now: Date = new Date()): 
         [code, input.name, input.mobile, province.name, input.city, input.address, input.notes, group, input.paymentMethod,
           input.paymentMethod === "gcash" ? input.gcashRef : null, totals.subtotal, totals.shippingFee, totals.total, input.idempotencyKey, at],
       );
+      // 5. Tell inventory about the linked lines (queued here, sent after the response).
+      const linkedLines = lines.filter((line) => byId.get(line.variantId)!.linked && byId.get(line.variantId)!.sku !== "");
+      const queued =
+        linkedLines.length > 0 &&
+        (await enqueueEvent(suiteDb(t), { target: "stock", type: "order.placed", payload: orderEventPayload(code, linkedLines.map((line) => ({ sku: byId.get(line.variantId)!.sku, qty: line.qty }))) }, rt)) !== null;
       for (const line of lines) {
         const row = byId.get(line.variantId)!;
+        // `suite_sku` remembers that this line was reported, so a cancellation gives back exactly that.
         await t.run(
-          "insert into order_items (order_id, product_id, variant_id, name_snapshot, variant_snapshot, price_snapshot, qty) values ($1, $2, $3, $4, $5, $6, $7)",
-          [order!.id, row.product_id, row.variant_id, row.product_name, row.variant_name, row.price, line.qty],
+          "insert into order_items (order_id, product_id, variant_id, name_snapshot, variant_snapshot, price_snapshot, qty, suite_sku) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+          [order!.id, row.product_id, row.variant_id, row.product_name, row.variant_name, row.price, line.qty, queued && linkedLines.includes(line) ? row.sku : null],
         );
       }
       return { ok: true, code, orderId: order!.id, duplicate: false };
@@ -211,13 +237,15 @@ export const allowedActions = (status: OrderStatus): OrderAction[] => ACTION_ORD
 
 /**
  * Moves an order along the status table; anything else throws a RuleError.
- * Cancelling returns each item's quantity to its variant, once (spec 4.5).
+ * Cancelling returns each item's quantity to its variant, once (spec 4.5),
+ * and in the same step queues one `order.cancelled` for inventory with the
+ * lines that were reported when the order was placed (SPEC-07 6.3).
  */
-export async function applyOrderAction(db: Db, orderId: number, action: OrderAction, now: Date = new Date()): Promise<OrderStatus> {
+export async function applyOrderAction(db: Db, orderId: number, action: OrderAction, now: Date = new Date(), rt: SuiteRuntime = shopRuntime()): Promise<OrderStatus> {
   if (!isOrderAction(action)) throw new RuleError("That is not something an order can do.");
   const rule = TRANSITIONS[action];
   return writeTx(db, async (t) => {
-    const order = await t.get<{ status: OrderStatus; restocked_at: string | null }>("select status, restocked_at from orders where id = $1", [orderId]);
+    const order = await t.get<{ code: string; status: OrderStatus; restocked_at: string | null }>("select code, status, restocked_at from orders where id = $1", [orderId]);
     if (!order) throw new RuleError("That order does not exist.");
     if (!rule.from.includes(order.status)) {
       throw new RuleError(`This order is ${order.status}, so "${rule.label}" is not allowed. Reload the page to see its current status.`);
@@ -225,8 +253,10 @@ export async function applyOrderAction(db: Db, orderId: number, action: OrderAct
     const at = now.toISOString();
     let restockedAt = order.restocked_at;
     if (action === "cancel" && !restockedAt) {
-      const items = await t.all<{ variant_id: number; qty: number }>("select variant_id, qty from order_items where order_id = $1", [orderId]);
+      const items = await t.all<{ variant_id: number; qty: number; suite_sku: string | null }>("select variant_id, qty, suite_sku from order_items where order_id = $1 order by id", [orderId]);
       for (const item of items) await t.run("update variants set stock = stock + $1 where id = $2", [item.qty, item.variant_id]);
+      const reported = items.filter((item) => item.suite_sku !== null).map((item) => ({ sku: item.suite_sku!, qty: item.qty }));
+      if (reported.length > 0) await enqueueEvent(suiteDb(t), { target: "stock", type: "order.cancelled", payload: orderEventPayload(order.code, reported) }, rt);
       restockedAt = at;
     }
     await t.run("update orders set status = $1, restocked_at = $2, updated_at = $3 where id = $4", [rule.to, restockedAt, at, orderId]);

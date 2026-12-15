@@ -17,6 +17,8 @@ export default async function HomePage() {
   const settings = await getSettings(db);
   const [hero, featured, categories] = await Promise.all([getHeroProduct(db, settings.heroProductId), featuredProducts(db), listCategories(db)]);
   const instagram = brand.social.find((s) => s.label === "Instagram");
+  // Shown only when the owner has supplied a real story and real photographs (content/site.ts).
+  const story = site.story;
 
   return (
     <>
@@ -45,7 +47,7 @@ export default async function HomePage() {
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-6 lg:py-28">
             <p className="eyebrow text-secondary-foreground/75">{site.hero.eyebrow}</p>
             <h1 className="mt-3 max-w-[14ch] font-display text-[clamp(2.75rem,12vw,5.5rem)] leading-[0.95] tracking-tight">{site.hero.promise}</h1>
-            <p className="mt-5 max-w-md text-lg text-secondary-foreground/85">We are stocking the shelves. The first small batches will be here soon.</p>
+            <p className="mt-5 max-w-md text-lg text-secondary-foreground/85">Nothing is on sale yet. Please check back soon.</p>
             <a href="#faqs" className={cn(buttonVariants({ size: "lg" }), "mt-7 h-14")}>
               How ordering works
             </a>
@@ -55,7 +57,7 @@ export default async function HomePage() {
 
       <div className="border-b border-border bg-card">
         <ul className="mx-auto grid max-w-6xl grid-cols-3 divide-x divide-border px-2 text-center text-[0.7rem] font-semibold uppercase leading-snug tracking-[0.12em] sm:text-xs">
-          {["Made in small batches", "Cash on delivery or GCash", `Free shipping from ${peso(settings.freeShippingThreshold)}`].map((point) => (
+          {["Delivery across the Philippines", "Cash on delivery or GCash", `Free shipping from ${peso(settings.freeShippingThreshold)}`].map((point) => (
             <li key={point} className="flex items-center justify-center px-2 py-4">
               {point}
             </li>
@@ -89,12 +91,14 @@ export default async function HomePage() {
           <StoreEmpty
             title="Nothing on the shelves yet"
             action={
-              <a href={`mailto:${brand.contact.email}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-                Ask when we open
-              </a>
+              brand.contact.email ? (
+                <a href={`mailto:${brand.contact.email}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+                  Ask when we open
+                </a>
+              ) : undefined
             }
           >
-            <p>Our first batches are still being made. Send us a message and we will tell you the moment they are ready.</p>
+            <p>Nothing is on sale yet. Please check back soon.</p>
           </StoreEmpty>
         )}
         {featured.length > 0 && (
@@ -108,7 +112,7 @@ export default async function HomePage() {
         <section aria-labelledby="categories" className="below-fold mx-auto max-w-6xl px-5 pt-16 sm:px-6 lg:pt-24">
           <p className="eyebrow text-accent">Shop by shelf</p>
           <h2 id="categories" className="mt-2 font-display text-3xl tracking-tight sm:text-4xl">
-            Three shelves, nothing extra
+            Browse the shelves
           </h2>
           <ul className="mt-8 grid gap-4 sm:grid-cols-3 sm:gap-6">
             {categories.map((category) => (
@@ -135,23 +139,24 @@ export default async function HomePage() {
         </section>
       )}
 
+      {story && (
       <section id="story" aria-labelledby="story-heading" className="below-fold mt-16 scroll-mt-20 bg-muted lg:mt-24">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-24">
           <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-card lg:aspect-[4/5]">
-            <SafeImage src={site.story.image} alt="Seedlings growing in small pots" sizes="(min-width: 1024px) 540px, 100vw" />
+            <SafeImage src={story.image} alt={story.imageAlt} sizes="(min-width: 1024px) 540px, 100vw" />
           </div>
           <div>
             <p className="eyebrow text-accent">Our story</p>
             <h2 id="story-heading" className="mt-2 font-display text-3xl leading-tight tracking-tight sm:text-5xl">
-              {site.story.title}
+              {story.title}
             </h2>
-            {site.story.paragraphs.map((paragraph) => (
+            {story.paragraphs.map((paragraph) => (
               <p key={paragraph} className="mt-5 max-w-prose text-[1.05rem] leading-relaxed text-foreground/85">
                 {paragraph}
               </p>
             ))}
             <ul className="mt-7 space-y-3">
-              {site.story.points.map((point) => (
+              {story.points.map((point) => (
                 <li key={point} className="flex items-start gap-3">
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
                     <CheckIcon width={14} height={14} strokeWidth={2.4} />
@@ -163,11 +168,13 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
+      {site.gallery.length > 0 && (
       <section aria-labelledby="gallery" className="below-fold mx-auto max-w-6xl px-5 pt-16 sm:px-6 lg:pt-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="eyebrow text-accent">From our table to yours</p>
+            <p className="eyebrow text-accent">Gallery</p>
             <h2 id="gallery" className="mt-2 font-display text-3xl tracking-tight sm:text-4xl">
               {instagram ? instagram.handle : "Gallery"}
             </h2>
@@ -186,6 +193,7 @@ export default async function HomePage() {
           ))}
         </ul>
       </section>
+      )}
     </>
   );
 }

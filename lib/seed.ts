@@ -3,10 +3,11 @@ import { DEFAULT_SETTINGS } from "./schema";
 import { applyOrderAction, placeOrder, saveAdminNotes } from "./orders";
 import { SEED_ORDERS, SEED_PRODUCTS } from "./seed-data";
 import { setSetting } from "./settings";
+import { SUITE_TABLES } from "./suite/schema";
 
 /** Removes every row. The tables stay. */
 export async function wipe(db: Db): Promise<void> {
-  await db.run("truncate order_items, orders, variants, products, settings, login_attempts restart identity cascade");
+  await db.run(`truncate order_items, orders, variants, products, settings, login_attempts, ${SUITE_TABLES.join(", ")} restart identity cascade`);
 }
 
 /** Wipes the store and loads the demo catalogue and settings. */
@@ -14,6 +15,8 @@ export async function seedCatalogue(db: Db, now: Date): Promise<void> {
   await writeTx(db, async (t) => {
     await wipe(t);
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) await setSetting(t, key, value);
+    // The catalogue below is invented. The storefront shows a notice while this is set.
+    await setSetting(t, "demo_catalogue", "1");
     for (const [index, p] of SEED_PRODUCTS.entries()) {
       const row = await t.get<{ id: number }>(
         `insert into products (slug, name, category, description, details, how_to_use, price, compare_at, images, featured, active, sort_order, created_at)

@@ -9,7 +9,11 @@ import type { AdminProduct } from "@/lib/products-admin";
 import { cn, type ActionResult } from "@/lib/utils";
 import { saveProductAction } from "./actions";
 
-type VariantDraft = { key: string; id: number | null; name: string; sku: string; stock: string; stockWas: number | null; active: boolean };
+type VariantDraft = {
+  key: string; id: number | null; name: string; sku: string; stock: string; stockWas: number | null; active: boolean;
+  /** Kept in inventory (SPEC-07 6.3): the stock is shown, not edited, and the server ignores any change to it. */
+  linked: boolean; stockUrl: string | null; skuWas: string;
+};
 type ImageDraft = { key: string; url: string };
 type Draft = {
   name: string; slug: string; category: string; description: string; details: string; howToUse: string;
@@ -29,7 +33,7 @@ function toDraft(product: AdminProduct | null, keep?: Draft): Draft {
     return {
       name: "", slug: "", category: "", description: "", details: "", howToUse: "", price: "", compareAt: "",
       featured: false, active: true, hero: false, images: [],
-      variants: [{ key: nextKey(), id: null, name: "Standard", sku: "", stock: "0", stockWas: null, active: true }],
+      variants: [{ key: nextKey(), id: null, name: "Standard", sku: "", stock: "0", stockWas: null, active: true, linked: false, stockUrl: null, skuWas: "" }],
     };
   }
   return {
@@ -41,13 +45,25 @@ function toDraft(product: AdminProduct | null, keep?: Draft): Draft {
     variants: product.variants.map((v) => ({
       key: keep?.variants.find((d) => d.id === v.id || (d.id === null && d.name.trim() === v.name))?.key ?? nextKey(),
       id: v.id, name: v.name, sku: v.sku, stock: String(v.stock), stockWas: v.stock, active: v.active,
+      linked: v.linked, stockUrl: v.stockUrl, skuWas: v.sku,
     })),
   };
 }
 
 const wholeNumber = (text: string): number => (/^\d+$/.test(text.trim().replace(/[₱,]/g, "")) ? Number(text.trim().replace(/[₱,]/g, "")) : Number.NaN);
 
-export function ProductForm({ product, categories, justCreated = false }: { product: AdminProduct | null; categories: string[]; justCreated?: boolean }) {
+export function ProductForm({
+  product,
+  categories,
+  justCreated = false,
+  inventoryNote = null,
+}: {
+  product: AdminProduct | null;
+  categories: string[];
+  justCreated?: boolean;
+  /** Set when inventory could not be asked just now: "as of 10:42 AM". */
+  inventoryNote?: string | null;
+}) {
   const [draft, setDraft] = React.useState<Draft>(() => toDraft(product));
   const [slugTouched, setSlugTouched] = React.useState(product !== null);
   const [result, setResult] = React.useState<ActionResult>(justCreated ? { ok: true, message: "Product created." } : { ok: true, message: "" });
@@ -247,7 +263,7 @@ export function ProductForm({ product, categories, justCreated = false }: { prod
       <Card>
         <CardHeader>
           <CardTitle>Variants</CardTitle>
-          <Button type="button" variant="outline" size="sm" onClick={() => setDraft((d) => ({ ...d, variants: [...d.variants, { key: nextKey(), id: null, name: "", sku: "", stock: "0", stockWas: null, active: true }] }))}>
+          <Button type="button" variant="outline" size="sm" onClick={() => setDraft((d) => ({ ...d, variants: [...d.variants, { key: nextKey(), id: null, name: "", sku: "", stock: "0", stockWas: null, active: true, linked: false, stockUrl: null, skuWas: "" }] }))}>
             Add variant
           </Button>
         </CardHeader>
@@ -262,9 +278,17 @@ export function ProductForm({ product, categories, justCreated = false }: { prod
                 <Field label="SKU" htmlFor={`v-sku-${variant.key}`}>
                   <Input id={`v-sku-${variant.key}`} value={variant.sku} maxLength={40} spellCheck={false} onChange={(e) => setVariant(variant.key, { sku: e.target.value })} />
                 </Field>
-                <Field label="Stock" htmlFor={`v-stock-${variant.key}`}>
-                  <Input id={`v-stock-${variant.key}`} inputMode="numeric" value={variant.stock} onChange={(e) => setVariant(variant.key, { stock: e.target.value })} />
-                </Field>
+                {variant.linked ? (
+                  // Linked to inventory: the number is kept there and only shown here.
+                  <div data-linked-stock>
+                    <Label htmlFor={`v-stock-${variant.key}`}>Stock</Label>
+                    <Input id={`v-stock-${variant.key}`} value={variant.stock} readOnly aria-readonly="true" aria-describedby={`v-stock-note-${variant.key}`} tabIndex={-1} className="cursor-not-allowed bg-muted text-muted-foreground" />
+                  </div>
+                ) : (
+                  <Field label="Stock" htmlFor={`v-stock-${variant.key}`}>
+                    <Input id={`v-stock-${variant.key}`} inputMode="numeric" value={variant.stock} onChange={(e) => setVariant(variant.key, { stock: e.target.value })} />
+                  </Field>
+                )}
                 <label className="flex h-10 cursor-pointer items-center gap-2 text-sm">
                   <input type="checkbox" checked={variant.active} onChange={(e) => setVariant(variant.key, { active: e.target.checked })} className="h-4 w-4 accent-[var(--secondary)]" />
                   Active
@@ -280,6 +304,19 @@ export function ProductForm({ product, categories, justCreated = false }: { prod
                 >
                   Remove
                 </Button>
+                {variant.linked && (
+                  <p id={`v-stock-note-${variant.key}`} className="col-span-full text-xs text-muted-foreground" data-linked-note>
+                    From inventory{inventoryNote ? <span className="text-amber-800"> ({inventoryNote})</span> : null}. Stock for this variant is kept in the inventory system and changes here when it changes there.{" "}
+                    {variant.stockUrl ? (
+                      <a href={variant.stockUrl} className="underline underline-offset-4" data-stock-link>
+                        Open this item in inventory
+                      </a>
+                    ) : (
+                      "Change it in the inventory system."
+                    )}
+                    {variant.sku.trim() !== variant.skuWas && <span className="mt-1 block text-amber-800">Changing the SKU removes the link to inventory when you save.</span>}
+                  </p>
+                )}
               </li>
             ))}
           </ul>

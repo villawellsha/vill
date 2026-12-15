@@ -2,6 +2,7 @@
 
 import { getDb } from "@/lib/db";
 import { placeOrder, type Shortage } from "@/lib/orders";
+import { suite } from "@/lib/suite-app";
 
 export type CheckoutResult =
   | { ok: true; code: string | null }
@@ -22,7 +23,12 @@ export async function submitOrder(payload: unknown): Promise<CheckoutResult> {
     if (typeof trap === "string" && trap.trim() !== "") return { ok: true, code: null };
 
     const result = await placeOrder(await getDb(), payload);
-    if (result.ok) return { ok: true, code: result.code };
+    if (result.ok) {
+      // SPEC-07: an order for linked items queued an event for inventory in its own
+      // transaction. It is sent after this response: the customer never waits on a neighbour.
+      suite.drainLater();
+      return { ok: true, code: result.code };
+    }
     return result;
   } catch (error) {
     console.error(`Checkout failed: ${error instanceof Error ? error.name : "unknown error"}`);

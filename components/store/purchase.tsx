@@ -135,7 +135,7 @@ export function PurchasePanel() {
       {p.soldOut ? (
         <div className="rounded-lg border border-dashed border-input bg-card px-5 py-4">
           <p className="font-semibold">Sold out</p>
-          <p className="mt-1 text-sm text-muted-foreground">This one is made in small batches. Message us and we will tell you when the next batch is ready.</p>
+          <p className="mt-1 text-sm text-muted-foreground">None left right now. Please check back soon.</p>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

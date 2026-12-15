@@ -6,6 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getAdminProduct, listCategoryNames } from "@/lib/products-admin";
+import { suite } from "@/lib/suite-app";
+import { LINKS_MAX_AGE_MS, refreshLinks } from "@/lib/suite-links";
+import { asOfLabel } from "@/lib/suite/cache";
 import { removeProductAction } from "../actions";
 import { ProductForm } from "../product-form";
 
@@ -16,6 +19,8 @@ export default async function EditProductPage({ params, searchParams }: { params
   const { id } = await params;
   if (!/^\d{1,9}$/.test(id)) notFound();
   const db = await getDb();
+  // Ask inventory which SKUs it sells here (remembered for a minute; never fails this page).
+  const links = await refreshLinks(db, suite.runtime(), { maxAgeMs: LINKS_MAX_AGE_MS });
   const product = await getAdminProduct(db, Number(id));
   if (!product) notFound();
   const categories = await listCategoryNames(db);
@@ -34,7 +39,7 @@ export default async function EditProductPage({ params, searchParams }: { params
           </Link>
         )}
       </div>
-      <ProductForm product={product} categories={categories} justCreated={!!created} />
+      <ProductForm product={product} categories={categories} justCreated={!!created} inventoryNote={links.stale ? `inventory did not answer; as of ${asOfLabel(links.asOf)}` : null} />
       <Card>
         <CardHeader>
           <CardTitle>Delete</CardTitle>

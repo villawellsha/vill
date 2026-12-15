@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/status";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label, Textarea } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
-import { requireSession } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { formatDateTime, peso } from "@/lib/format";
 import { allowedActions, getOrderByCode, TRANSITIONS } from "@/lib/orders";
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function OrderPage({ params }: Props) {
-  await requireSession();
+  await requireArea("orders");
   const { code } = await params;
   const order = await getOrderByCode(await getDb(), code);
   if (!order) notFound();

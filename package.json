@@ -10,6 +10,7 @@
     "test": "vitest run",
     "seed": "tsx scripts/seed.ts",
     "db:empty": "tsx scripts/seed.ts empty",
+    "suite:demo": "tsx scripts/suite-demo.ts",
     "check:images": "tsx scripts/check-images.ts"
   },
   "dependencies": {

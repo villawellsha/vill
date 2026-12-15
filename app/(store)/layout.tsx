@@ -12,6 +12,12 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const settings = await getSettings(await getDb());
   return (
     <CartProvider>
+      {settings.demoCatalogue && (
+        // The seed catalogue is invented: say so wherever it is shown under the villa's name.
+        <p role="note" data-demo-notice className="bg-amber-100 px-4 py-2 text-center text-xs font-medium text-amber-950">
+          Demo data: the products, prices and photos on this site are made-up samples, not real items for sale.
+        </p>
+      )}
       <Header freeShippingThreshold={settings.freeShippingThreshold} />
       <main id="main">{children}</main>
       <Footer />

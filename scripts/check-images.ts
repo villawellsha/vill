@@ -4,7 +4,7 @@ import { site } from "../content/site";
 import { SEED_PRODUCTS } from "../lib/seed-data";
 
 async function main() {
-  const urls = new Set<string>([...SEED_PRODUCTS.flatMap((p) => p.images), site.story.image, ...site.gallery.map((g) => g.image)]);
+  const urls = new Set<string>([...SEED_PRODUCTS.flatMap((p) => p.images), ...(site.story ? [site.story.image] : []), ...site.gallery.map((g) => g.image)]);
   let bad = 0;
   for (const url of urls) {
     let verdict: string;

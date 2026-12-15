@@ -1,4 +1,5 @@
 import { writeTx, type Db } from "./db-core";
+import { SUITE_SCHEMA } from "./suite/schema";
 
 // Timestamps are ISO 8601 UTC text, as the spec defines them. Money is whole pesos.
 // Table names are unqualified: the connection's search_path is the app's schema.
@@ -25,7 +26,9 @@ const TABLES = [
     name text not null,
     sku text not null default '',
     stock integer not null default 0 check (stock >= 0),
-    active boolean not null default true
+    active boolean not null default true,
+    linked boolean not null default false,
+    stock_url text
   )`,
   `create table if not exists orders (
     id integer generated always as identity primary key,
@@ -57,7 +60,8 @@ const TABLES = [
     name_snapshot text not null,
     variant_snapshot text not null,
     price_snapshot integer not null,
-    qty integer not null check (qty > 0)
+    qty integer not null check (qty > 0),
+    suite_sku text
   )`,
   `create table if not exists settings (key text primary key, value text not null)`,
   // Login lockout lives in the database: a serverless host runs several copies of the app.
@@ -67,6 +71,16 @@ const TABLES = [
   `create index if not exists idx_variants_product on variants(product_id)`,
   `create index if not exists idx_orders_status on orders(status, created_at)`,
   `create index if not exists idx_order_items_order on order_items(order_id)`,
+  // SPEC-07 (suite integration). A variant is "linked" when its SKU is an item
+  // the inventory app sells through the shop; the marker is refreshed from
+  // inventory's own list and kept here, not in memory. `suite_sku` on an order
+  // line records that the line was reported to inventory, so a cancellation
+  // gives back exactly what was taken there. The `alter` lines bring a database
+  // created before the integration up to date; they do nothing on a new one.
+  `alter table variants add column if not exists linked boolean not null default false`,
+  `alter table variants add column if not exists stock_url text`,
+  `alter table order_items add column if not exists suite_sku text`,
+  ...SUITE_SCHEMA,
 ];
 
 /** Placeholder values; the owner changes them in /admin/settings. */

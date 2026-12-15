@@ -1,16 +1,23 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import { ZodError } from "zod";
-import { requireSession } from "./auth";
+import { currentViewer } from "./auth";
 import { RuleError } from "./db-core";
+import { roleMay, type Area } from "./roles";
 import type { ActionResult } from "./utils";
 
 /**
- * Wraps an admin server action: checks the session cookie, then turns
+ * Wraps an admin server action: checks who is asking and that their role may
+ * use this action (SPEC-07 section 5: hiding a link is not enough), then turns
  * validation and business-rule problems into a message for the form. Anything
  * unexpected is logged without its details and reported as a generic failure.
+ *
+ * `area` is "owner" unless the action belongs to the order screens.
  */
-export async function guarded<T extends ActionResult>(fn: () => T | Promise<T>): Promise<T | ActionResult> {
-  await requireSession();
+export async function guarded<T extends ActionResult>(fn: () => T | Promise<T>, area: Area = "owner"): Promise<T | ActionResult> {
+  const viewer = await currentViewer();
+  if (!viewer) redirect("/admin/login");
+  if (!roleMay(viewer.role, area)) return { ok: false, message: "Only the Owner can do that. Nothing was changed." };
   try {
     return await fn();
   } catch (error) {

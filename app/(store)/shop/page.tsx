@@ -122,7 +122,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             </Link>
           }
         >
-          <p>Our first small batches are still being made. Please check back soon.</p>
+          <p>Nothing is on sale yet. Please check back soon.</p>
         </StoreEmpty>
       ) : (
         <StoreEmpty

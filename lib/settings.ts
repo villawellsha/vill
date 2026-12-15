@@ -11,6 +11,8 @@ export type Settings = {
   lowStockThreshold: number;
   /** Which product the homepage hero is built around; null picks the first featured one. */
   heroProductId: number | null;
+  /** True while the store holds the fictional demo catalogue (set by `npm run seed`): the storefront says so on every page. */
+  demoCatalogue: boolean;
 };
 
 export async function getSettings(db: Db): Promise<Settings> {
@@ -29,6 +31,7 @@ export async function getSettings(db: Db): Promise<Settings> {
     shippingFee: { ncr: whole("shipping_fee_ncr"), luzon: whole("shipping_fee_luzon"), vismin: whole("shipping_fee_vismin") },
     lowStockThreshold: whole("low_stock_threshold"),
     heroProductId: Number.isInteger(hero) && hero > 0 ? hero : null,
+    demoCatalogue: stored.demo_catalogue === "1",
   };
 }
 

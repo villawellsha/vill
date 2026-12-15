@@ -1,5 +1,8 @@
-// Fictional demo catalogue for the placeholder brand. Nothing here describes a
-// real business, product or customer.
+// Fictional demo catalogue. Nothing here describes a real business, product or
+// customer, and in particular nothing here is a product of Villa Wellsha: the
+// names, prices and photos are invented so that a local install has something
+// to look at. `npm run seed` refuses a hosted database unless ALLOW_REMOTE_RESET=1,
+// and the storefront shows a "Demo data" notice while this catalogue is loaded.
 import { unsplash } from "./images";
 
 export type SeedProduct = {

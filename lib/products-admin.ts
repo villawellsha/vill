@@ -3,6 +3,8 @@ import { z } from "zod";
 import { imageList } from "./catalog";
 import { RuleError, writeTx, type Db } from "./db-core";
 import { setSetting } from "./settings";
+import { shopRuntime, stockLinkOn } from "./suite-core";
+import type { SuiteRuntime } from "./suite/types";
 
 export const slugify = (text: string) =>
   text
@@ -57,9 +59,16 @@ export const productSchema = z
 
 export type ProductInput = z.input<typeof productSchema>;
 
-/** Creates or updates a product with its variants in one transaction. Returns the product id. */
-export async function saveProduct(db: Db, raw: unknown, now: Date = new Date()): Promise<number> {
+/**
+ * Creates or updates a product with its variants in one transaction. Returns the product id.
+ *
+ * SPEC-07 6.3: while the link to inventory is on, the stock of a linked variant
+ * belongs to inventory and is not changed from this form, whatever the form
+ * sends. Changing a linked variant's SKU unlinks it (the next refresh decides again).
+ */
+export async function saveProduct(db: Db, raw: unknown, now: Date = new Date(), rt: SuiteRuntime = shopRuntime()): Promise<number> {
   const input = productSchema.parse(raw);
+  const linkOn = stockLinkOn(rt);
   return writeTx(db, async (t) => {
     const clash = await t.get<{ id: number }>("select id from products where slug = $1 and id <> $2", [input.slug, input.id ?? 0]);
     if (clash) throw new RuleError(`Another product already uses the slug "${input.slug}". Choose a different one.`);
@@ -83,13 +92,22 @@ export async function saveProduct(db: Db, raw: unknown, now: Date = new Date()):
       if (updated.rowCount === 0) throw new RuleError("That product no longer exists.");
     }
 
-    const existing = await t.all<{ id: number }>("select id from variants where product_id = $1", [id]);
+    const existing = await t.all<{ id: number; sku: string; linked: boolean }>("select id, sku, linked from variants where product_id = $1", [id]);
     const existingIds = new Set(existing.map((v) => v.id));
+    const before = new Map(existing.map((v) => [v.id, v]));
     const kept = new Set<number>();
     for (const v of input.variants) {
       if (v.id !== null) {
         if (!existingIds.has(v.id)) throw new RuleError("One of the variants belongs to another product. Reload the page and try again.");
         kept.add(v.id);
+        const was = before.get(v.id)!;
+        if (was.linked && was.sku !== v.sku) {
+          await t.run("update variants set linked = false, stock_url = null where id = $1", [v.id]);
+        } else if (was.linked && linkOn) {
+          // Linked: inventory owns this number. Save everything except the stock.
+          await t.run("update variants set name = $1, active = $2 where id = $3", [v.name, v.active, v.id]);
+          continue;
+        }
         if (typeof v.stockWas === "number") {
           // Apply the change the editor made, not the number they saw: an order
           // placed while the form was open must not be undone by saving it.
@@ -154,16 +172,23 @@ export async function listAdminProducts(db: Db): Promise<AdminProductRow[]> {
 export type AdminProduct = {
   id: number; slug: string; name: string; category: string; description: string; details: string; howToUse: string;
   price: number; compareAt: number | null; images: string[]; featured: boolean; active: boolean; hero: boolean; ordered: boolean;
-  variants: { id: number; name: string; sku: string; stock: number; active: boolean }[];
+  /** `linked`: its stock is kept by inventory (read-only here); `stockUrl`: that item's page in inventory, when known. */
+  variants: { id: number; name: string; sku: string; stock: number; active: boolean; linked: boolean; stockUrl: string | null }[];
 };
 
-export async function getAdminProduct(db: Db, id: number): Promise<AdminProduct | null> {
+export async function getAdminProduct(db: Db, id: number, rt: SuiteRuntime = shopRuntime()): Promise<AdminProduct | null> {
   const row = await db.get<{
     id: number; slug: string; name: string; category: string; description: string; details: string; how_to_use: string;
     price: number; compare_at: number | null; images: unknown; featured: boolean; active: boolean;
   }>("select id, slug, name, category, description, details, how_to_use, price, compare_at, images, featured, active from products where id = $1", [id]);
   if (!row) return null;
-  const variants = await db.all<AdminProduct["variants"][number]>("select id, name, sku, stock, active from variants where product_id = $1 order by id", [id]);
+  // With the link to inventory off, no variant is treated as linked.
+  const linkOn = stockLinkOn(rt);
+  const rows = await db.all<{ id: number; name: string; sku: string; stock: number; active: boolean; linked: boolean; stock_url: string | null }>(
+    "select id, name, sku, stock, active, linked, stock_url from variants where product_id = $1 order by id",
+    [id],
+  );
+  const variants = rows.map(({ stock_url, linked, ...v }) => ({ ...v, linked: linkOn && linked, stockUrl: linkOn && linked ? stock_url : null }));
   const hero = await db.get<{ value: string }>("select value from settings where key = 'hero_product_id'");
   const ordered = await db.get("select 1 as used from order_items where product_id = $1 limit 1", [id]);
   return {

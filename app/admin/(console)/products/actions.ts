@@ -6,6 +6,8 @@ import { z } from "zod";
 import { guarded } from "@/lib/action";
 import { getDb } from "@/lib/db";
 import { getAdminProduct, removeProduct, saveProduct, type AdminProduct } from "@/lib/products-admin";
+import { suite } from "@/lib/suite-app";
+import { LINKS_MAX_AGE_MS, refreshLinks } from "@/lib/suite-links";
 import type { ActionResult } from "@/lib/utils";
 
 export type SaveProductResult = ActionResult & { product?: AdminProduct };
@@ -16,6 +18,8 @@ export async function saveProductAction(payload: unknown): Promise<SaveProductRe
     const db = await getDb();
     const isNew = !payload || typeof payload !== "object" || (payload as { id?: unknown }).id == null;
     const id = await saveProduct(db, payload);
+    // A SKU typed just now may be one inventory sells here: mark it from inventory's remembered list.
+    await refreshLinks(db, suite.runtime(), { maxAgeMs: LINKS_MAX_AGE_MS });
     revalidatePath("/", "layout");
     if (isNew) redirect(`/admin/products/${id}?created=1`);
     const product = await getAdminProduct(db, id);

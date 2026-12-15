@@ -90,11 +90,17 @@ export default async function ThankYouPage({ params }: { params: Promise<{ code:
       </section>
 
       <p className="mt-8 text-sm text-muted-foreground">
-        Need to change something? Message us at{" "}
-        <a href={`mailto:${brand.contact.email}`} className="underline underline-offset-4">
-          {brand.contact.email}
-        </a>{" "}
-        with your order code.
+        {brand.contact.email ? (
+          <>
+            Need to change something? Message us at{" "}
+            <a href={`mailto:${brand.contact.email}`} className="underline underline-offset-4">
+              {brand.contact.email}
+            </a>{" "}
+            with your order code.
+          </>
+        ) : (
+          "Need to change something? Tell us when we text you to confirm, and keep your order code at hand."
+        )}
       </p>
       <Link href="/shop" className={buttonVariants({ variant: "outline", size: "lg", className: "mt-6 w-full sm:w-auto" })}>
         Keep shopping

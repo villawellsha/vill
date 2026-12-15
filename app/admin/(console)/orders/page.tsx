@@ -5,7 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState, Table, Td, Th } from "@/components/ui/table";
-import { requireSession } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { formatDateTime, peso } from "@/lib/format";
 import { listOrders, ORDER_STATUSES } from "@/lib/orders";
@@ -18,7 +18,7 @@ type Params = { status?: string | string[]; q?: string | string[] };
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Params> }) {
-  await requireSession();
+  await requireArea("orders");
   const raw = await searchParams;
   const status = (ORDER_STATUSES as string[]).includes(one(raw.status)) ? one(raw.status) : "";
   const q = one(raw.q).trim().slice(0, 80);
