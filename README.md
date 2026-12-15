@@ -39,7 +39,7 @@ The website can be linked to the booking system. The link is optional and is off
 | `SUITE_URL_BOOK` | The booking system's address, for example `https://wellsha-booking.vercel.app` |
 | `SUITE_BYPASS_BOOK` | Optional. Sent as `x-vercel-protection-bypass` if the booking system is behind Vercel Authentication |
 
-All three are used on the server only and never reach the visitor's browser. The website has no database, no scheduled job (cron) and no `/api/suite/` address of its own: it only calls the booking system.
+All three are used on the server only and never reach the visitor's browser. The website has no database and no scheduled job (cron). It calls the booking system, and answers one signed request itself: `GET /api/suite/health` → `{"app":"site","version":"0.1.0","time":"2026-12-15T13:05:00+08:00"}`, which the other apps' status pages use to see that the website is up. An unsigned request gets `401 {"error":"unauthorized"}`.
 
 **What the link does**
 
