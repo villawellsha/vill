@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "lib/suite/tests/**/*.test.ts"],
     // Each test file starts its own in-memory Postgres (PGlite), which takes a couple of seconds.
     testTimeout: 30_000,
     hookTimeout: 30_000,
