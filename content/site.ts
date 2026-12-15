@@ -59,7 +59,7 @@ export const site: SiteContent = {
     secondaryCta: "See the space",
     image: {
       src: "/photos/hero.jpg",
-      alt: "Placeholder for a wide photo of Wellsha set up for a celebration",
+      alt: "The garden pool at Villa Wellsha with two loungers under the trees",
     },
   },
 
