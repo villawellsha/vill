@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn, IDLE, type ActionResult } from "@/lib/utils";
 
@@ -16,9 +16,24 @@ export function ActionButton({
   pendingLabel: string;
   variant?: "outline" | "destructive";
 }) {
-  const [state, formAction, pending] = useActionState(action, IDLE);
+  // Plain state rather than useActionState: the answer is shown as soon as it
+  // arrives, whatever the page refresh that follows the action is doing (the
+  // refresh asks every neighbour again, which can take a few seconds).
+  const [state, setState] = React.useState<ActionResult>(IDLE);
+  const [pending, setPending] = React.useState(false);
   return (
-    <form action={formAction} className="flex flex-wrap items-center gap-2">
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (pending) return;
+        setPending(true);
+        action(state, new FormData(event.currentTarget))
+          .then((result) => setState({ ...result }))
+          .catch(() => setState({ ok: false, message: "The server could not be reached. Check the connection and try again." }))
+          .finally(() => setPending(false));
+      }}
+    >
       <Button type="submit" size="sm" variant={variant} disabled={pending}>
         {pending ? pendingLabel : label}
       </Button>
