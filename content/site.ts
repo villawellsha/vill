@@ -22,8 +22,8 @@ export const site = {
     eyebrow: "Novaliches, Quezon City",
     title: "A private villa for the days worth gathering for.",
     promise: "Pick your date, see the exact price, and reserve with a GCash deposit in a few minutes.",
-    image: "/photos/hero.jpg",
-    imageAlt: "Placeholder for a photo of the villa",
+    image: "/photos/villa/hero.jpg",
+    imageAlt: "The garden path at Villa Wellsha lit with string lights in the evening",
   },
 
   welcome: {
@@ -32,8 +32,8 @@ export const site = {
       "Villa Wellsha is an events and staycation villa in Villa Verde Homes, Novaliches. Book a hall for a celebration or a company day, bring the family for a day-use staycation, or stay the night.",
       "Each booking reserves its own hall and guest rooms. The pool, kitchen and courtyard are shared spaces of the villa.",
     ],
-    image: "/photos/welcome.jpg",
-    imageAlt: "Placeholder for a photo of the villa's entrance",
+    image: "/photos/villa/welcome.jpg",
+    imageAlt: "The entrance doors at Villa Wellsha",
   },
 
   groups: {
@@ -131,12 +131,12 @@ export const site = {
   },
 
   gallery: [
-    { src: "/photos/gallery-lounge.jpg", alt: "Placeholder for a photo of the Lounge / Living Hall", caption: "Lounge / Living Hall" },
-    { src: "/photos/gallery-long-hall.jpg", alt: "Placeholder for a photo of the Long Hall and Veranda Dining", caption: "Long Hall + Veranda Dining" },
-    { src: "/photos/gallery-room.jpg", alt: "Placeholder for a photo of a guest room", caption: "Guest rooms" },
-    { src: "/photos/gallery-pool.jpg", alt: "Placeholder for a photo of the pool", caption: "Pool" },
-    { src: "/photos/gallery-courtyard.jpg", alt: "Placeholder for a photo of the courtyard", caption: "Courtyard" },
-    { src: "/photos/gallery-kitchen.jpg", alt: "Placeholder for a photo of the kitchen", caption: "Kitchen" },
+    { src: "/photos/villa/gallery-lounge.jpg", alt: "The Lounge / Living Hall set with round tables and a stage", caption: "Lounge / Living Hall" },
+    { src: "/photos/villa/gallery-long-hall.jpg", alt: "The Long Hall set with tables and a flower backdrop", caption: "Long Hall + Veranda Dining" },
+    { src: "/photos/villa/gallery-room.jpg", alt: "A guest room with a made bed", caption: "Guest rooms" },
+    { src: "/photos/villa/gallery-pool.jpg", alt: "The garden pool with two loungers under the trees", caption: "Pool" },
+    { src: "/photos/villa/gallery-courtyard.jpg", alt: "The garden path lit with string lights in the evening", caption: "Courtyard" },
+    { src: "/photos/villa/gallery-kitchen.jpg", alt: "The kitchen with its breakfast bar", caption: "Kitchen" },
   ],
 
   closing: {

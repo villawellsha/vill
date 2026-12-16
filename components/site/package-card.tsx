@@ -10,7 +10,7 @@ export function PackageCard({ pkg }: { pkg: PackageView }) {
     <article className="lift zoom group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card">
       <div className="relative aspect-[4/3] overflow-hidden bg-secondary">
         {pkg.image && (
-          <Photo src={pkg.image} alt={`Placeholder for a photo of ${pkg.name}`} sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" />
+          <Photo src={pkg.image} alt={pkg.name} sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" />
         )}
       </div>
       <div className="flex flex-1 flex-col p-5">

@@ -177,7 +177,7 @@ export async function seedBase(db: Db): Promise<{ halls: Record<string, number> 
          base_guests, extra_guest_fee, min_guests, max_guests, damage_deposit, image, active, sort_order)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 1, $16)`,
       [p.code, p.name, p.group, p.summary, JSON.stringify(p.inclusions), p.hall ? halls[p.hall] : null, p.rooms, p.pricing, p.price,
-        p.baseGuests ?? null, p.extraGuestFee ?? null, p.min, p.max, p.damageDeposit, `/photos/package-${p.code}.jpg`, index + 1],
+        p.baseGuests ?? null, p.extraGuestFee ?? null, p.min, p.max, p.damageDeposit, `/photos/villa/package-${p.code}.jpg`, index + 1],
     );
     for (const slot of p.slots) {
       await db.run(
