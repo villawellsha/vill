@@ -58,7 +58,7 @@ export const site: SiteContent = {
     primaryCta: "Check your date",
     secondaryCta: "See the space",
     image: {
-      src: "/photos/hero.jpg",
+      src: "/photos/villa/hero.jpg",
       alt: "The garden pool at Villa Wellsha with two loungers under the trees",
     },
   },
@@ -77,8 +77,8 @@ export const site: SiteContent = {
         "A place for the candles, the games and the long table of food.",
       occasion: "Birthday party",
       image: {
-        src: "/photos/service-birthdays.jpg",
-        alt: "Placeholder for a photo of a birthday party at Wellsha",
+        src: "/photos/villa/service-birthdays.jpg",
+        alt: "A function room at Villa Wellsha set with round tables and a stage",
       },
     },
     {
@@ -87,8 +87,8 @@ export const site: SiteContent = {
         "Gather the ninongs, ninangs and the whole family after the church.",
       occasion: "Baptism",
       image: {
-        src: "/photos/service-baptisms.jpg",
-        alt: "Placeholder for a photo of a baptism reception at Wellsha",
+        src: "/photos/villa/service-baptisms.jpg",
+        alt: "A function room at Villa Wellsha set with tables and a flower backdrop",
       },
     },
     {
@@ -97,8 +97,8 @@ export const site: SiteContent = {
         "A reception with both families together in one place.",
       occasion: "Wedding",
       image: {
-        src: "/photos/service-weddings.jpg",
-        alt: "Placeholder for a photo of a wedding reception at Wellsha",
+        src: "/photos/villa/service-weddings.jpg",
+        alt: "The garden path at Villa Wellsha lit with string lights in the evening",
       },
     },
     {
@@ -107,8 +107,8 @@ export const site: SiteContent = {
         "Bring every branch of the family together, and stay the night if you like.",
       occasion: "Family reunion",
       image: {
-        src: "/photos/service-reunions.jpg",
-        alt: "Placeholder for a photo of a family reunion at Wellsha",
+        src: "/photos/villa/service-reunions.jpg",
+        alt: "The pool at Villa Wellsha with the house behind it",
       },
     },
     {
@@ -117,8 +117,8 @@ export const site: SiteContent = {
         "A quiet place away from the office, with fast Wi-Fi for the work part.",
       occasion: "Company meeting or team event",
       image: {
-        src: "/photos/service-company.jpg",
-        alt: "Placeholder for a photo of a company meeting at Wellsha",
+        src: "/photos/villa/service-company.jpg",
+        alt: "The lounge at Villa Wellsha with a sofa and a low table",
       },
     },
     {
@@ -127,8 +127,8 @@ export const site: SiteContent = {
         "An Airbnb-style stay guests describe as cozy, clean and quiet.",
       occasion: "Overnight stay",
       image: {
-        src: "/photos/service-stay.jpg",
-        alt: "Placeholder for a photo of the overnight stay at Wellsha",
+        src: "/photos/villa/service-stay.jpg",
+        alt: "A guest room at Villa Wellsha with a made bed",
       },
     },
   ],
@@ -148,8 +148,8 @@ export const site: SiteContent = {
     ownerName: "", // empty: your name, if you want it shown under the text
     ownerStory: "", // empty: one short paragraph on who you are and why you opened Wellsha
     image: {
-      src: "/photos/about.jpg",
-      alt: "Placeholder for a portrait photo of the host at Wellsha",
+      src: "/photos/villa/about.jpg",
+      alt: "The entrance doors at Villa Wellsha",
     },
   },
 
@@ -160,15 +160,15 @@ export const site: SiteContent = {
     intro: "Tap any photo to view it full screen.",
   },
   gallery: [
-    { src: "/photos/gallery-01.jpg", alt: "Placeholder for a photo of Wellsha from the street", caption: "The front of Wellsha" },
-    { src: "/photos/gallery-02.jpg", alt: "Placeholder for a photo of the entrance", caption: "The entrance" },
-    { src: "/photos/gallery-03.jpg", alt: "Placeholder for a photo of the main event space", caption: "The main event space" },
-    { src: "/photos/gallery-04.jpg", alt: "Placeholder for a photo of tables set for a celebration", caption: "Set for a celebration" },
-    { src: "/photos/gallery-05.jpg", alt: "Placeholder for a photo of the space set up for a meeting", caption: "Set for a meeting" },
-    { src: "/photos/gallery-06.jpg", alt: "Placeholder for a photo of the dining area", caption: "Where everyone eats" },
-    { src: "/photos/gallery-07.jpg", alt: "Placeholder for a photo of the sleeping area", caption: "Where you sleep" },
-    { src: "/photos/gallery-08.jpg", alt: "Placeholder for a photo of the living area", caption: "Where you unwind" },
-    { src: "/photos/gallery-09.jpg", alt: "Placeholder for a photo of Wellsha in the evening", caption: "Wellsha in the evening" },
+    { src: "/photos/villa/gallery-01.jpg", alt: "The garden pool with two loungers under the trees", caption: "The garden pool" },
+    { src: "/photos/villa/gallery-02.jpg", alt: "A function room set with round tables and a stage", caption: "Function Room A" },
+    { src: "/photos/villa/gallery-03.jpg", alt: "A function room set with tables and a flower backdrop", caption: "Function Room B" },
+    { src: "/photos/villa/gallery-04.jpg", alt: "The lounge with a sofa and a low table", caption: "The lounge" },
+    { src: "/photos/villa/gallery-05.jpg", alt: "The kitchen with its breakfast bar", caption: "The kitchen" },
+    { src: "/photos/villa/gallery-06.jpg", alt: "A guest room with a made bed", caption: "A guest room" },
+    { src: "/photos/villa/gallery-07.jpg", alt: "A guest room ensuite with a walk-in shower", caption: "The ensuite" },
+    { src: "/photos/villa/gallery-08.jpg", alt: "A reading corner with an armchair by the window", caption: "A quiet corner" },
+    { src: "/photos/villa/gallery-09.jpg", alt: "The garden path lit with string lights in the evening", caption: "The garden in the evening" },
   ],
 
   // ── Packages ──────────────────────────────────────────────────────────────

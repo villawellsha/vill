@@ -1,7 +1,7 @@
 // The shape of content/site.ts. You do not need to edit this file.
 
 export type ImageRef = {
-  /** Path inside the public folder, for example "/photos/hero.jpg". */
+  /** Path inside the public folder, for example "/photos/villa/hero.jpg". */
   src: string;
   /** One sentence describing the photo for people who cannot see it. */
   alt: string;
