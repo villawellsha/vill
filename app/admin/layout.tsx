@@ -13,6 +13,7 @@ const LINKS: AreaLink[] = [
   { href: "/admin/bookings", label: "Applications and holds" },
   { href: "/admin/check-in", label: "Check-in" },
   { href: "/admin/checklists", label: "Checklists" },
+  { href: "/admin/maintenance", label: "Maintenance" },
   { href: "/admin/leases", label: "Leases" },
   { href: "/admin/finance", label: "Finance" },
   { href: "/admin/users", label: "Users and roles" },

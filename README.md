@@ -238,6 +238,18 @@ All three live on the unit page and the bed page in Inventory (meters on the uni
 - **Rules 25 and 26.** Completing a checklist sets the condition of the assets on it, with the checklist named in the asset's history. A completed checklist, each deposit deduction and each deposit refund are in the audit log.
 - **Photos, rule 27.** Private bucket, under the folder of the person who took them. With the owner's storage policy (`supabase/owner-sql/private_file_links.sql`) a caretaker of the property opens them, and the tenant does once the checklist is completed. Without it, office staff and the uploader only.
 
+### Step 16: maintenance tickets, blocking tickets, costs (rules 10, 12, 19, 25)
+
+- **Screens.** Back office → **Maintenance** (list, open and closed; ticket page). Each unit and bed page in Inventory lists its tickets and has the form to open one. A tenant has **Maintenance tickets** under My account.
+- **Who.** Office staff everywhere; a caretaker for assigned properties: open, mark as being worked on, add photos, set the blocking flag, resolve, cancel. A tenant reports a problem for the place of their own active lease, sees their own tickets (never the cost), and can cancel one that nobody has started. A resolved or cancelled ticket is final; more work is a new ticket.
+- **Rule 10, blocking.** A blocking ticket on an **available** unit or bed sets it to Maintenance, so it leaves the listings. When the last blocking ticket on it closes (or stops being blocking) it returns to Available. A place that is occupied, on notice or reserved keeps its status. A blocking ticket on a room rented by the bed applies to each of its beds. A place staff set to Maintenance **by hand** stays there when a ticket closes: only a status a ticket caused is undone by a ticket.
+- **Rule 19.** A lease that ends while a blocking ticket is open leaves the place under Maintenance, not Available. The same holds for a hold that is cancelled, declined or runs out.
+- **Cost.** Entered by office staff only, when resolving or later (a bill that arrives afterwards). Each change of the cost and of the blocking flag is in the audit log. A caretaker's screens do not show the cost.
+- **Rule 25.** A ticket can name an item of furniture or an appliance and set its condition, when it is opened (for example Damaged) and when it is resolved (for example Good). The item's history names the ticket.
+- **Rule 12.** A unit, bed or item with a ticket in its history cannot be deleted.
+- **Photos, rule 27.** Private bucket, as for checklists. With the owner's storage policy the property's caretakers and the tenant who reported the ticket can open them.
+- **Messages.** A tenant's new ticket tells the office and the caretakers of that property; resolving or cancelling it tells the tenant.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -265,6 +277,7 @@ app's schema.
 | `0017_online_booking.sql` | `cancellation_policies`, booking code and snapshots on `reservations`, `start_booking()`, refunds on ending a booking, holding-fee credit in `activate_lease()`, `check_in_lookup()`, `check_in()`, policies |
 | `0018_assets_keys_meters.sql` | `assets`, `asset_condition_log`, `key_log`, `meter_readings`, `record_key()`, `record_meter_reading()`, `charge_meter_reading()`, the key check in `end_lease()`, utility settings, policies |
 | `0019_checklists_deposits.sql` | `inspections`, `inspection_items`, `deposit_transactions`, the move-in checklist on activation, checklist functions, `deposit_settle()`, `refund_deposit()`, payment method `deposit`, the checklist gate in `end_lease()`, check-in opens the checklist, policies |
+| `0020_maintenance.sql` | `maintenance_tickets`, ticket functions, blocking tickets and status (rule 10), `leases_sync_status()` and `reservations_sync_status()` replaced for rule 19, `my_tickets()`, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

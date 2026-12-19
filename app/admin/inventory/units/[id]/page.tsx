@@ -6,6 +6,7 @@ import { ActionButton } from "@/components/forms/action-button";
 import { RecordForm } from "@/components/forms/record-form";
 import { Crumbs, Facts, Fold } from "@/components/inventory/crumbs";
 import { PhotosCard, PublishCard, TermsCard } from "@/components/inventory/listing-controls";
+import { PlaceTicketsCard } from "@/components/maintenance/ticket-parts";
 import { PublishedBadge, StatusBadge } from "@/components/inventory/status-badge";
 import { StatusPanel } from "@/components/inventory/status-panel";
 import { AssetsCard, KeysCard, MetersCard } from "@/components/inventory/upkeep-cards";
@@ -112,6 +113,7 @@ async function Unit({ params }: Pick<PageProps<"/admin/inventory/units/[id]">, "
 
       <AssetsCard place={{ kind: "unit", id: unit.id }} canEdit={canEdit} />
       <KeysCard place={{ kind: "unit", id: unit.id }} isOffice={canEdit} />
+      <PlaceTicketsCard place={{ kind: "unit", id: unit.id }} viewerId={viewer.id} />
       <MetersCard unitId={unit.id} viewerId={viewer.id} isOffice={canEdit} byBed={byBed} />
 
       {canEdit && !unit.published && (unit.status === "draft" || unit.status === "inactive") ? (

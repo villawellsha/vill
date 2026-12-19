@@ -5,6 +5,7 @@ import { ActionButton } from "@/components/forms/action-button";
 import { RecordForm } from "@/components/forms/record-form";
 import { Crumbs, Fold } from "@/components/inventory/crumbs";
 import { PhotosCard, PublishCard, TermsCard } from "@/components/inventory/listing-controls";
+import { PlaceTicketsCard } from "@/components/maintenance/ticket-parts";
 import { StatusPanel } from "@/components/inventory/status-panel";
 import { AssetsCard, KeysCard } from "@/components/inventory/upkeep-cards";
 import { Loading, PageHeading } from "@/components/ui";
@@ -65,6 +66,7 @@ async function Bed({ params }: Pick<PageProps<"/admin/inventory/beds/[id]">, "pa
 
       <AssetsCard place={{ kind: "bed", id: bed.id }} canEdit={canEdit} />
       <KeysCard place={{ kind: "bed", id: bed.id }} isOffice={canEdit} />
+      <PlaceTicketsCard place={{ kind: "bed", id: bed.id }} viewerId={viewer.id} />
 
       {canEdit && !bed.published && (bed.status === "draft" || bed.status === "inactive") ? (
         <div>

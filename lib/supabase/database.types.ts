@@ -700,6 +700,33 @@ export type DepositTransactionRow = Timestamps & {
   created_by: string | null;
 };
 
+export type TicketStatus = "open" | "in_progress" | "resolved" | "cancelled";
+
+export type MaintenanceTicketRow = Timestamps & {
+  id: string;
+  number: number;
+  property_id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  asset_id: string | null;
+  lease_id: string | null;
+  reported_by: string | null;
+  title: string;
+  description: string;
+  status: TicketStatus;
+  is_blocking: boolean;
+  cost_centavos: number | null;
+  resolution_note: string;
+  photos: string[];
+  started_at: string | null;
+  started_by: string | null;
+  closed_at: string | null;
+  closed_by: string | null;
+};
+
+/** A tenant's own ticket: no cost. */
+export type MyTicket = Pick<MaintenanceTicketRow, "id" | "number" | "lease_id" | "unit_id" | "bed_id" | "title" | "description" | "status" | "resolution_note" | "photos" | "created_at" | "closed_at">;
+
 type InquiryArgs = { p_listing_id: string; p_name: string; p_mobile: string; p_email: string; p_message: string; p_consent: boolean };
 
 export type Database = {
@@ -833,6 +860,7 @@ export type Database = {
       inspections: { Row: InspectionRow; Insert: never; Update: never; Relationships: [] };
       inspection_items: { Row: InspectionItemRow; Insert: never; Update: never; Relationships: [] };
       deposit_transactions: { Row: DepositTransactionRow; Insert: never; Update: never; Relationships: [] };
+      maintenance_tickets: { Row: MaintenanceTicketRow; Insert: never; Update: never; Relationships: [] };
     };
     Views: {
       listings: { Row: ListingRow; Relationships: [] };
@@ -983,6 +1011,28 @@ export type Database = {
       complete_inspection: { Args: { p_inspection_id: string }; Returns: DepositSummary };
       acknowledge_inspection: { Args: { p_inspection_id: string }; Returns: undefined };
       refund_deposit: { Args: { p_lease_id: string; p_amount_centavos: number; p_method: string; p_reference: string; p_note: string }; Returns: string };
+      open_ticket: {
+        Args: {
+          p_unit_id: string | null;
+          p_bed_id: string | null;
+          p_title: string;
+          p_description: string;
+          p_blocking: boolean;
+          p_asset_id: string | null;
+          p_asset_condition: AssetCondition | null;
+          p_photos: string[] | null;
+        };
+        Returns: string;
+      };
+      open_my_ticket: { Args: { p_lease_id: string; p_title: string; p_description: string; p_photos: string[] | null }; Returns: string };
+      start_ticket: { Args: { p_ticket_id: string }; Returns: undefined };
+      set_ticket_blocking: { Args: { p_ticket_id: string; p_blocking: boolean }; Returns: undefined };
+      add_ticket_photos: { Args: { p_ticket_id: string; p_photos: string[] }; Returns: undefined };
+      resolve_ticket: { Args: { p_ticket_id: string; p_note: string; p_cost_centavos: number | null; p_asset_condition: AssetCondition | null }; Returns: undefined };
+      cancel_ticket: { Args: { p_ticket_id: string; p_reason: string }; Returns: undefined };
+      cancel_my_ticket: { Args: { p_ticket_id: string }; Returns: undefined };
+      set_ticket_cost: { Args: { p_ticket_id: string; p_cost_centavos: number }; Returns: undefined };
+      my_tickets: { Args: Record<never, never>; Returns: MyTicket[] };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
