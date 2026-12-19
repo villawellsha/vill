@@ -145,10 +145,12 @@ stable
 security definer
 set search_path = ''
 as $$
-  select p_employee_id is not null and (
+  -- Never null: a caller with no employee record of their own is a plain "no".
+  select p_employee_id is not null and coalesce(
     (select rentals.is_hr_office())
     or p_employee_id = (select rentals.my_employee_id())
-    or rentals.supervises(p_employee_id)
+    or rentals.supervises(p_employee_id),
+    false
   )
 $$;
 

@@ -3,6 +3,7 @@ import { expireHolds } from "@/lib/bookings/jobs";
 import type { Sql } from "@/lib/db/sql";
 import { alertLeasesEnding, createMissingRentCharges } from "@/lib/leases/jobs";
 import { siteUrl } from "@/lib/env";
+import { sendHrReminders } from "@/lib/hr/jobs";
 import { getEmailProvider } from "@/lib/notify/email";
 import type { NotifyDeps } from "@/lib/notify/notify";
 import { getPaymentGateway } from "@/lib/payments/gateway";
@@ -72,6 +73,9 @@ export const JOBS: JobRegistry = {
   },
   alert_leases_ending: async (context) => {
     await alertLeasesEnding(database(context), context.now, notifyDeps());
+  },
+  send_hr_reminders: async (context) => {
+    await sendHrReminders(database(context), context.now, notifyDeps());
   },
 };
 

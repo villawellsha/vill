@@ -33,6 +33,12 @@ const everyone = () => true;
 const HR_LINKS: Entry[] = [
   { href: "/admin/hr", label: "Overview", allows: everyone },
   { href: "/admin/hr/employees", label: "Employees", allows: everyone },
+  { href: "/admin/hr/shifts", label: "Shifts and settings", allows: everyone },
+  { href: "/admin/hr/schedules", label: "Schedules", allows: everyone },
+  { href: "/admin/hr/holidays", label: "Holidays", allows: everyone },
+  { href: "/admin/hr/attendance", label: "Attendance", allows: everyone },
+  // Corrections and overtime are decided by a supervisor or HR; payroll only reads attendance.
+  { href: "/admin/hr/requests", label: "Corrections and overtime", allows: (powers) => powers.hr || powers.supervisor },
 ];
 
 export function hrLinks(viewer: Viewer): HrLink[] {
@@ -42,6 +48,9 @@ export function hrLinks(viewer: Viewer): HrLink[] {
 
 /** Staff self-service, in the order of SPEC §6.4. Later build steps add their screens here. */
 export const STAFF_LINKS: HrLink[] = [
-  { href: "/staff", label: "Overview" },
+  { href: "/staff", label: "Clock in and out" },
+  { href: "/staff/schedule", label: "My schedule" },
+  { href: "/staff/attendance", label: "My attendance" },
+  { href: "/staff/overtime", label: "Overtime" },
   { href: "/staff/documents", label: "My documents" },
 ];

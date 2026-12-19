@@ -37,6 +37,7 @@ export function FieldsForm({
   consent = false,
   kind = "primary",
   doneMessageOnly = false,
+  checks,
   children,
 }: {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
@@ -51,6 +52,8 @@ export function FieldsForm({
   kind?: "primary" | "secondary";
   /** After success, show only the message: the form is finished. */
   doneMessageOnly?: boolean;
+  /** A group of tick boxes, each posted as "on". `values[name] === "on"` ticks one to begin with. */
+  checks?: { legend: string; items: readonly { name: string; label: string }[] };
   children?: React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, emptyFormState);
@@ -102,6 +105,26 @@ export function FieldsForm({
             );
           })}
         </div>
+      ) : null}
+      {checks ? (
+        <fieldset>
+          <legend className="mb-1 block text-sm font-medium">{checks.legend}</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {checks.items.map((item) => (
+              <label key={item.name} className="inline-flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" name={item.name} defaultChecked={shown(item.name) === "on"} key={shown(item.name)} className="size-5 shrink-0" />
+                {item.label}
+              </label>
+            ))}
+          </div>
+          {checks.items.map((item) =>
+            state.errors?.[item.name] ? (
+              <p key={item.name} className="mt-1 text-sm text-danger" role="alert">
+                {state.errors[item.name]}
+              </p>
+            ) : null,
+          )}
+        </fieldset>
       ) : null}
       {children}
       {consent ? (

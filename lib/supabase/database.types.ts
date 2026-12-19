@@ -813,6 +813,99 @@ export type MyEmployeeRecord = {
   hired_on: string | null;
   status: "active" | "inactive";
 };
+export type HrSettingRow = Timestamps & { id: string; key: string; value: Json; created_by: string | null; updated_by: string | null };
+
+export type ShiftRow = Timestamps & {
+  id: string;
+  name: string;
+  start_time: string;
+  end_time: string;
+  break_minutes: number;
+  active: boolean;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type ScheduleRow = Timestamps & {
+  id: string;
+  employee_id: string;
+  work_date: string;
+  shift_id: string;
+  start_time: string;
+  end_time: string;
+  break_minutes: number;
+  created_by: string | null;
+};
+
+export type HolidayKind = "regular" | "special";
+export type HolidayRow = Timestamps & { id: string; holiday_date: string; name: string; kind: HolidayKind; created_by: string | null };
+
+export type AttendanceRow = Timestamps & {
+  id: string;
+  employee_id: string;
+  work_date: string;
+  clock_in: string | null;
+  clock_out: string | null;
+  clock_in_lat: number | null;
+  clock_in_lng: number | null;
+  clock_out_lat: number | null;
+  clock_out_lng: number | null;
+  effective_in: string;
+  effective_out: string | null;
+  correction_id: string | null;
+};
+
+export type RequestStatus = "pending" | "approved" | "declined";
+
+type HrRequest = Timestamps & {
+  id: string;
+  employee_id: string;
+  work_date: string;
+  reason: string;
+  status: RequestStatus;
+  requested_by: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string;
+};
+
+export type AttendanceCorrectionRow = HrRequest & { requested_in: string; requested_out: string };
+export type OvertimeRequestRow = HrRequest & { minutes: number };
+
+export type OvertimeKind = "ordinary" | "rest_day" | "regular_holiday" | "special_holiday";
+
+/** One day of rentals.attendance_summary(): computed from the schedule and the attendance (rule 61). */
+export type AttendanceDay = {
+  work_date: string;
+  scheduled: boolean;
+  shift_start: string | null;
+  shift_end: string | null;
+  scheduled_minutes: number;
+  time_in: string | null;
+  time_out: string | null;
+  complete: boolean;
+  regular_minutes: number;
+  late_minutes: number;
+  undertime_minutes: number;
+  absent: boolean;
+  extra_minutes: number;
+  approved_overtime_minutes: number;
+  overtime_minutes: number;
+  overtime_kind: OvertimeKind;
+  holiday_kind: HolidayKind | null;
+  on_leave: boolean;
+  leave_paid: boolean | null;
+};
+
+/** What rentals.clock_state() answers for /staff. */
+export type ClockState = {
+  employee_id: string;
+  active: boolean;
+  record_location: boolean;
+  open: { id: string; work_date: string; time_in: string } | null;
+  today: { time_in: string; time_out: string | null } | null;
+  schedule: { shift: string; start_time: string; end_time: string; break_minutes: number } | null;
+};
 /*HR-TYPES*/
 
 /** What rentals.operations_dashboard() answers. The money figures are absent for a caretaker. */
@@ -978,6 +1071,13 @@ export type Database = {
       employees: { Row: EmployeeRow; Insert: never; Update: never; Relationships: [] };
       compensation: { Row: CompensationRow; Insert: never; Update: never; Relationships: [] };
       employee_documents: { Row: EmployeeDocumentRow; Insert: never; Update: never; Relationships: [] };
+      hr_settings: { Row: HrSettingRow; Insert: never; Update: never; Relationships: [] };
+      shifts: { Row: ShiftRow; Insert: never; Update: never; Relationships: [] };
+      schedules: { Row: ScheduleRow; Insert: never; Update: never; Relationships: [] };
+      holidays: { Row: HolidayRow; Insert: never; Update: never; Relationships: [] };
+      attendance: { Row: AttendanceRow; Insert: never; Update: never; Relationships: [] };
+      attendance_corrections: { Row: AttendanceCorrectionRow; Insert: never; Update: never; Relationships: [] };
+      overtime_requests: { Row: OvertimeRequestRow; Insert: never; Update: never; Relationships: [] };
       /*HR-TABLES*/
     };
     Views: {
@@ -1190,6 +1290,20 @@ export type Database = {
       add_compensation: { Args: { p_employee_id: string; p_effective_date: string; p_pay_type: string; p_rate_centavos: number; p_note: string }; Returns: string };
       add_employee_document: { Args: { p_employee_id: string; p_title: string; p_kind: string; p_file_path: string; p_shared: boolean }; Returns: string };
       remove_employee_document: { Args: { p_document_id: string }; Returns: string };
+      set_hr_settings: { Args: { p_values: Json }; Returns: number };
+      save_shift: { Args: { p_shift_id: string | null; p_name: string; p_start: string; p_end: string; p_break_minutes: number; p_active: boolean }; Returns: string };
+      set_schedule: { Args: { p_employee_id: string; p_from: string; p_to: string; p_shift_id: string; p_weekdays: number[] | null }; Returns: number };
+      clear_schedule: { Args: { p_employee_id: string; p_from: string; p_to: string }; Returns: number };
+      save_holiday: { Args: { p_date: string; p_name: string; p_kind: string }; Returns: string };
+      remove_holiday: { Args: { p_date: string }; Returns: undefined };
+      clock_in: { Args: { p_lat: number | null; p_lng: number | null }; Returns: string };
+      clock_out: { Args: { p_lat: number | null; p_lng: number | null }; Returns: string };
+      clock_state: { Args: Record<never, never>; Returns: ClockState | null };
+      request_correction: { Args: { p_work_date: string; p_time_in: string; p_time_out: string; p_reason: string; p_employee_id: string | null }; Returns: string };
+      decide_correction: { Args: { p_correction_id: string; p_approve: boolean; p_note: string }; Returns: undefined };
+      request_overtime: { Args: { p_work_date: string; p_minutes: number; p_reason: string; p_employee_id: string | null }; Returns: string };
+      decide_overtime: { Args: { p_request_id: string; p_approve: boolean; p_note: string }; Returns: undefined };
+      attendance_summary: { Args: { p_employee_id: string; p_from: string; p_to: string }; Returns: AttendanceDay[] };
       /*HR-FUNCTIONS*/
     };
     Enums: Record<never, never>;

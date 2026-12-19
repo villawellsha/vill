@@ -49,3 +49,14 @@ export const hrKit = (db: TestDb, cast: HrCast) => {
 
   return { call, one, employee, team };
 };
+
+/** The Manila calendar date `offset` days from today (negative: in the past), as YYYY-MM-DD. */
+export function manilaDay(offset = 0): string {
+  const now = new Date(Date.now() + offset * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** A Manila wall-clock time on a date, as the instant it is. Manila is UTC+8 all year. */
+export function manilaInstant(date: string, time: string): string {
+  return new Date(`${date}T${time}:00+08:00`).toISOString();
+}

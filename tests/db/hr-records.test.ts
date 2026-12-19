@@ -151,6 +151,13 @@ describe("RLS: employees, per role", () => {
     expect(await call(cast.supervisor, "select rentals.supervises($1) as yes, rentals.supervises($2) as no", [worker, other])).toEqual([{ yes: true, no: false }]);
   });
 
+  it("can_see_employee answers yes or no, never null, so a check written as `not can_see` cannot be slipped past", async () => {
+    for (const actor of [cast.hr, cast.payroll, cast.admin, cast.supervisor, cast.employee]) expect(await call(actor, "select rentals.can_see_employee($1) as sees", [worker])).toEqual([{ sees: true }]);
+    for (const actor of [cast.colleague, cast.staff, cast.tenant]) expect(await call(actor, "select rentals.can_see_employee($1) as sees", [worker])).toEqual([{ sees: false }]);
+    expect(await call(cast.tenant, "select rentals.can_see_employee(null) as sees")).toEqual([{ sees: false }]);
+    expect(await call(cast.tenant, "select rentals.supervises($1) as a, rentals.is_hr_office() as b, rentals.has_any_hr_role() as c", [worker])).toEqual([{ a: false, b: false, c: false }]);
+  });
+
   it("office staff, a caretaker with no record and a tenant read nothing; a visitor is refused", async () => {
     for (const actor of [cast.staff, cast.tenant]) expect(await visible(actor)).toEqual([]);
     await expect(call("anon", "select id from rentals.employees")).rejects.toThrow(/permission denied/);

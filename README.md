@@ -294,6 +294,28 @@ staff self-service page is sent with `Cache-Control: private, no-store` and `X-R
 - **Rule 69.** Opening the private details page, changing a private detail, and adding a pay row each write one `audit_log` row: who, when, for which employee. The audit row holds **no value**: a change lists the names of the fields that changed, and a pay row says from which date, never how much.
 - **Documents** are files in a bucket of their own, `rentals-hr`, because office staff can open every file in `rentals-private`. The bucket and its three policies are made by `supabase/owner-sql/hr_documents_bucket.sql`, which the project owner runs once. Until then an upload fails and the screen says so.
 
+### Step 19: shifts, schedules, attendance, corrections, overtime (rules 57 to 62)
+
+- **Screens.** HR: **Shifts and settings**, **Schedules**, **Holidays**, **Attendance**, **Corrections and overtime**. Staff self-service: **Clock in and out**, **My schedule**, **My attendance**, **Overtime**.
+- **Rule 57.** A shift has a start, an end and a break. A schedule gives one employee one shift on one date, and keeps a copy of the shift's times, so changing a shift later does not rewrite days already scheduled. A date with no schedule is a day off. An end time that is not after the start means the next day.
+- **Rule 58.** HR types the holidays (regular or special). None ships with the product.
+- **Rule 59.** Clocking records the server's time; the browser sends none. One open attendance per employee and one attendance per date, both enforced by unique indexes. The location is kept only when the setting is on and the browser gives one; clocking never needs it.
+- **Rule 60.** The clocked times are never changed. A correction asks for other times; once approved by the supervisor or HR, those count, and the clocked ones stay beside them. Nobody but the admin decides their own. Each approval writes an audit row that names the employee and the date, not the times.
+- **Rule 61.** Late, undertime and absence are computed by `attendance_summary()` from the schedule and the attendance; no column stores them and no screen takes them.
+
+  | | How it is computed |
+  |---|---|
+  | Late | Whole minutes from shift start to time in; nothing when within the grace time, the full count when past it; never more than the scheduled minutes |
+  | Undertime | Whole minutes from time out to shift end, when out early; never more than the scheduled minutes left after late |
+  | Worked (regular) | Scheduled minutes, less late, less undertime. The break is always taken off. Nothing without both a time in and a time out |
+  | Absent | A scheduled date before today with no time in |
+  | Extra time | Minutes worked after the shift end; on a day off, the whole time from in to out. Time before the shift start does not count |
+
+  Worked by hand: shift 08:00 to 17:00 with a 60 minute break is 480 scheduled minutes. In 08:17, out 17:45, no grace: late 17, worked 463, extra 45.
+- **Rule 62.** Overtime counts only with an approved request, and then for the smaller of what was approved and the extra time actually worked. The kind (ordinary, rest day, regular holiday, special day) is marked from the schedule and the holiday list for payroll to price.
+- **Settings** (HR → Shifts and settings): grace time `late_grace_minutes` (default 0) and `record_location` (default on).
+- **Reminders.** Scheduled job `send_hr_reminders` tells each person who can decide a waiting correction or overtime request, once, with no name, date or reason in the message.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -325,6 +347,7 @@ app's schema.
 | `0021_expenses_reports.sql` | `expenses`, `record_expense()`, `edit_expense()`, `void_expense()`, the ticket cost trigger (rule 72), the six `report_*()` functions, `operations_dashboard()`, policies |
 | `0022_ticket_cost_and_blocked_status.sql` | column grants that keep a ticket's cost from everyone but `ticket_costs()` (office staff); `set_status()` refuses Available while a blocking ticket is open |
 | `0023_hr_records.sql` | `employees`, `employee_private`, `compensation`, `employee_documents`, the HR role helpers, employee, login-link, private-detail, pay and document functions, policies |
+| `0024_hr_attendance.sql` | `hr_settings`, `shifts`, `schedules`, `holidays`, `attendance`, `attendance_corrections`, `overtime_requests`, the clock, correction and overtime functions, `attendance_summary()`, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

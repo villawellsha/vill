@@ -1,0 +1,76 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sendHrReminders } from "@/lib/hr/jobs";
+import { createCast, createTestDb, type TestDb } from "../helpers/db";
+import { fakeEmail } from "../helpers/people";
+import { createHrCast, hrKit, manilaDay, type HrCast } from "../helpers/hr";
+
+/**
+ * Scheduled job 8 (SPEC §8.3): HR reminders. Every name and reason here is
+ * made up for the test.
+ */
+
+let db: TestDb;
+let cast: HrCast;
+let kit: ReturnType<typeof hrKit>;
+let correction: string;
+let overtime: string;
+const REASON = "A reason that must stay out of every reminder";
+const now = new Date();
+
+beforeAll(async () => {
+  db = await createTestDb();
+  cast = await createHrCast(db, await createCast(db));
+  kit = hrKit(db, cast);
+  await kit.team();
+  [{ id: correction }] = await kit.call<{ id: string }>(cast.employee, "select rentals.request_correction($1, '08:00', '17:00', $2) as id", [manilaDay(-2), REASON]);
+  [{ id: overtime }] = await kit.call<{ id: string }>(cast.employee, "select rentals.request_overtime($1, 45, $2) as id", [manilaDay(-2), REASON]);
+});
+afterAll(() => db.close());
+
+const sent = () =>
+  db.sql.query<{ user_id: string; title: string; body: string; link: string; dedupe_key: string }>(
+    "select user_id, title, body, link, dedupe_key from rentals.notifications where kind = 'hr.pending' order by dedupe_key, user_id",
+  );
+
+describe("HR reminders (job 8)", () => {
+  it("tells each person who can decide, once per request, and never the employee who asked", async () => {
+    const written = await sendHrReminders(db.sql, now, { email: fakeEmail({ configured: false }).provider });
+    const rows = await sent();
+    // The worker's supervisor, the HR officer and the admin: three people, two requests.
+    expect(written).toBe(6);
+    const deciders = [cast.supervisor.id, cast.hr.id, cast.admin.id].sort();
+    for (const id of [correction, overtime]) {
+      const told = rows.filter((row) => row.dedupe_key.includes(id)).map((row) => row.user_id).sort();
+      expect(told).toEqual(deciders);
+    }
+    const recipients = new Set(rows.map((row) => row.user_id));
+    for (const outsider of [cast.employee, cast.colleague, cast.payroll, cast.staff, cast.caretaker, cast.tenant]) expect(recipients.has(outsider.id)).toBe(false);
+  });
+
+  it("says only that something is waiting: no name, date, time or reason", async () => {
+    for (const row of await sent()) {
+      const text = `${row.title} ${row.body} ${row.link}`;
+      expect(text).not.toContain(REASON);
+      expect(text).not.toContain("Test Worker");
+      expect(text).not.toMatch(/\d/);
+      expect(row.link).toBe("/admin/hr/requests");
+    }
+  });
+
+  it("writes nothing new when it runs again, and nothing for a request already decided", async () => {
+    expect(await sendHrReminders(db.sql, now, { email: fakeEmail({ configured: false }).provider })).toBe(0);
+    await kit.call(cast.hr, "select rentals.decide_overtime($1, false, 'Not agreed beforehand')", [overtime]);
+    const [{ id: later }] = await kit.call<{ id: string }>(cast.colleague, "select rentals.request_overtime($1, 30, $2) as id", [manilaDay(-1), REASON]);
+    // The colleague reports to nobody: only HR and the admin can decide.
+    expect(await sendHrReminders(db.sql, now, { email: fakeEmail({ configured: false }).provider })).toBe(2);
+    const told = (await sent()).filter((row) => row.dedupe_key.includes(later)).map((row) => row.user_id).sort();
+    expect(told).toEqual([cast.hr.id, cast.admin.id].sort());
+  });
+
+  it("does not remind a supervisor about their own request", async () => {
+    const [{ id }] = await kit.call<{ id: string }>(cast.supervisor, "select rentals.request_overtime($1, 30, $2) as id", [manilaDay(-1), REASON]);
+    await sendHrReminders(db.sql, now, { email: fakeEmail({ configured: false }).provider });
+    const told = (await sent()).filter((row) => row.dedupe_key.includes(id)).map((row) => row.user_id);
+    expect(told).not.toContain(cast.supervisor.id);
+  });
+});
