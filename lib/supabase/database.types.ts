@@ -404,6 +404,7 @@ export type PaymentStatus = "pending_review" | "confirmed" | "rejected";
 
 export type PaymentRow = Timestamps & {
   id: string;
+  order_id: string | null;
   lease_id: string | null;
   reservation_id: string | null;
   payer_id: string | null;
@@ -448,6 +449,63 @@ export type ReceiptRow = Timestamps & {
   method: PaymentMethod;
   lines: ReceiptLine[];
   business: Record<string, string>;
+};
+
+export type OrderStatus = "pending" | "paid" | "expired" | "cancelled" | "refunded";
+
+export type OrderRow = Timestamps & {
+  id: string;
+  payer_id: string;
+  purpose: "charges" | "holding_fee";
+  lease_id: string | null;
+  reservation_id: string | null;
+  total_centavos: number;
+  status: OrderStatus;
+  expires_at: string;
+  provider: string | null;
+  gateway_reference: string | null;
+  checkout_url: string | null;
+  paid_at: string | null;
+  closed_at: string | null;
+};
+
+export type OrderItemRow = Timestamps & {
+  id: string;
+  order_id: string;
+  charge_id: string | null;
+  reservation_id: string | null;
+  description: string;
+  amount_centavos: number;
+};
+
+export type RefundStatus = "pending" | "succeeded" | "failed";
+
+export type RefundRow = Timestamps & {
+  id: string;
+  payment_id: string;
+  amount_centavos: number;
+  reason: string;
+  status: RefundStatus;
+  channel: "gateway" | "offline";
+  automatic: boolean;
+  gateway_refund_id: string | null;
+  reference: string;
+  approved_by: string | null;
+  sent_at: string | null;
+  succeeded_at: string | null;
+  failed_at: string | null;
+  failed_reason: string;
+};
+
+export type WebhookEventRow = Timestamps & {
+  id: string;
+  provider: string;
+  event_id: string;
+  type: string;
+  payload: Json;
+  received_at: string;
+  processed_at: string | null;
+  result: string;
 };
 
 export type LedgerEntryRow = Timestamps & {
@@ -568,6 +626,10 @@ export type Database = {
       payment_allocations: { Row: PaymentAllocationRow; Insert: never; Update: never; Relationships: [] };
       receipts: { Row: ReceiptRow; Insert: never; Update: never; Relationships: [] };
       ledger_entries: { Row: LedgerEntryRow; Insert: never; Update: never; Relationships: [] };
+      orders: { Row: OrderRow; Insert: never; Update: never; Relationships: [] };
+      order_items: { Row: OrderItemRow; Insert: never; Update: never; Relationships: [] };
+      refunds: { Row: RefundRow; Insert: never; Update: never; Relationships: [] };
+      webhook_events: { Row: WebhookEventRow; Insert: never; Update: never; Relationships: [] };
       inquiries: {
         Row: InquiryRow;
         Insert: InquiryWrite & { name: string };
@@ -655,6 +717,14 @@ export type Database = {
         };
         Returns: string;
       };
+      create_charges_order: { Args: { p_charge_ids: string[] }; Returns: string };
+      cancel_order: { Args: { p_order_id: string }; Returns: undefined };
+      expire_stale: { Args: Record<never, never>; Returns: undefined };
+      request_refund: {
+        Args: { p_payment_id: string; p_amount_centavos: number; p_reason: string; p_channel: string; p_reference: string };
+        Returns: string;
+      };
+      resolve_refund: { Args: { p_refund_id: string; p_succeeded: boolean; p_note: string }; Returns: undefined };
       submit_payment_proof: {
         Args: {
           p_lease_id: string;

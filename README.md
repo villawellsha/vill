@@ -40,9 +40,13 @@ Every variable is read in [`lib/env.ts`](lib/env.ts) and listed in [`.env.exampl
 | `CRON_SECRET` | server only | `/api/cron` answers only to `Authorization: Bearer <secret>` |
 | `EMAIL_API_KEY` | server only | Email provider key (Resend). Unset: notifications are in-app only, and the app says so |
 | `EMAIL_FROM` | server only | The address email is sent from |
+| `PAYMENT_PROVIDER` | server only | Which payment gateway to use. Only `paymongo` is built; empty means `paymongo` |
+| `PAYMENT_SECRET_KEY` | server only | The gateway's secret API key. Unset: online payment and online booking are off, and the site says so |
+| `PAYMENT_WEBHOOK_SECRET` | server only | The signing secret of the gateway webhook that points at `/api/webhooks/payments`. Unset: same as above |
 
 There is no service-role key in this deployment. `SUPABASE_SERVICE_ROLE_KEY` from SPEC §8.1 is
-replaced by `DATABASE_URL`. The payment variables of SPEC §8.1 arrive with build step 12.
+replaced by `DATABASE_URL`. Online payment needs both payment keys and `DATABASE_URL` (the webhook
+writes through it); with any of them missing it is off.
 
 With Supabase variables missing the site still builds and runs; pages that need a sign-in say that
 sign-in is not set up.
@@ -180,6 +184,19 @@ migration, the build or the tests' migration step. No migration contains busines
 - Rate limit (SPEC §7): five proofs an hour per person, and at most ten waiting for review per lease.
 - Cash is not sent as a proof: it is paid at the office, which records it.
 - Requests to extend or to move out early stay on **My lease** (step 9). An early move-out request is the tenant's notice; there is no separate "notice" request.
+
+### Step 12: payment gateway (rules 28, 29, 31, 32, 36)
+
+- **Off by default.** With `PAYMENT_SECRET_KEY` or `PAYMENT_WEBHOOK_SECRET` unset, tenants are told online payment is not available and are offered the offline ways only; the webhook answers 503; nothing is ever marked paid. Finance → Online orders shows whether it is on and why not.
+- **The gateway is behind one interface** (`lib/payments/gateway.ts`): start a hosted checkout, close one, verify a webhook, refund, look a refund up. PayMongo is the one provider built (Checkout Sessions, Refunds, webhooks signed with HMAC-SHA256). It was written from the provider's published API and tested against a stand-in; it has **not** been run against the real service, because no keys exist yet. Do that in the gateway's test mode before going live. The hosted page offers GCash, Maya and cards; the owner should confirm that list (SPEC §11, item 9).
+- **Rule 28**: the tenant ticks charges on `/account/payments`; the form sends which charges and no amount. `rentals.create_charges_order()` reads what is still owed on each and fixes the order's total.
+- **Rule 29**: an order is a fixed list paid by one person. It expires after the minutes in settings (30). Starting a new checkout for the same lease cancels the one left open. Money that still arrives for an order that is expired, cancelled or already paid is recorded, applied to nothing, and refunded in full automatically.
+- **Rule 32**: card or wallet details are typed on the gateway's page and never reach this site. The page the payer returns to (`/account/orders/<id>`) only shows what the database says. A payment is counted when the gateway's signed message reaches `/api/webhooks/payments`; a bad signature is refused with 401 and nothing is stored.
+- **Rule 31**: each event id is stored in `webhook_events` under a unique constraint, in the same transaction as the work. A second delivery answers 200 and changes nothing. What is kept of an event is its id, its type, the gateway's ids and the amount: never the body, a card detail or a name. The amount must equal the order's own total, or nothing is recorded and the office is told.
+- **Rule 36, refunds** (on a payment's page in Finance): through the gateway, or handed back by the office. Staff may refund up to the limit in settings on one payment (₱5,000); more needs an admin. A refund is never more than what was paid. When it succeeds, it first takes money the payment has not applied, then comes off its charges, the latest due first; those charges are owed again, the ledger gets one row, and the order is marked refunded once nothing of it remains paid.
+- **A refund is never sent twice.** It is marked as sent before the gateway is asked. If the gateway gives no clear answer, the refund waits, the office is told to look it up in the gateway's dashboard, and an admin settles it by hand on Finance → Refunds.
+- Scheduled jobs `expire_unpaid_orders` and `retry_pending_refunds` are registered. Expiry is also checked when a tenant opens their payments or a checkout, because the scheduled route runs once a day on the current plan.
+- Finance gained **Refunds**, **Online orders** and **Webhook events**.
 
 ## Database
 

@@ -41,11 +41,17 @@ describe("environment", () => {
     vi.stubEnv("CRON_SECRET", "  ");
     vi.stubEnv("EMAIL_API_KEY", "");
     vi.stubEnv("EMAIL_FROM", "");
+    vi.stubEnv("PAYMENT_PROVIDER", "");
+    vi.stubEnv("PAYMENT_SECRET_KEY", " ");
+    vi.stubEnv("PAYMENT_WEBHOOK_SECRET", "");
     expect(serverEnv()).toEqual({
       databaseUrl: null,
       cronSecret: null,
       emailApiKey: null,
       emailFrom: null,
+      paymentProvider: null,
+      paymentSecretKey: null,
+      paymentWebhookSecret: null,
     });
   });
 });

@@ -42,6 +42,9 @@ export type ServerEnv = {
   cronSecret: string | null;
   emailApiKey: string | null;
   emailFrom: string | null;
+  paymentProvider: string | null;
+  paymentSecretKey: string | null;
+  paymentWebhookSecret: string | null;
 };
 
 /** Server only. Never pass the result to a Client Component or a log. */
@@ -51,5 +54,8 @@ export function serverEnv(): ServerEnv {
     cronSecret: clean(process.env.CRON_SECRET),
     emailApiKey: clean(process.env.EMAIL_API_KEY),
     emailFrom: clean(process.env.EMAIL_FROM),
+    paymentProvider: clean(process.env.PAYMENT_PROVIDER),
+    paymentSecretKey: clean(process.env.PAYMENT_SECRET_KEY),
+    paymentWebhookSecret: clean(process.env.PAYMENT_WEBHOOK_SECRET),
   };
 }

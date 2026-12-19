@@ -5,6 +5,9 @@ import { alertLeasesEnding, createMissingRentCharges } from "@/lib/leases/jobs";
 import { siteUrl } from "@/lib/env";
 import { getEmailProvider } from "@/lib/notify/email";
 import type { NotifyDeps } from "@/lib/notify/notify";
+import { getPaymentGateway } from "@/lib/payments/gateway";
+import { expireUnpaidOrders } from "@/lib/payments/jobs";
+import { retryPendingRefunds } from "@/lib/payments/refunds";
 
 /**
  * The scheduled route's jobs, in the fixed order of SPEC §8.3. A build step
@@ -49,8 +52,14 @@ const notifyDeps = (): NotifyDeps => ({ email: getEmailProvider(), siteUrl: site
 
 /** Each job arrives with the build step that owns its rule. */
 export const JOBS: JobRegistry = {
+  expire_unpaid_orders: async (context) => {
+    await expireUnpaidOrders(database(context), context.now, getPaymentGateway(), notifyDeps());
+  },
   expire_holds: async (context) => {
     await expireHolds(database(context), context.now, notifyDeps());
+  },
+  retry_pending_refunds: async (context) => {
+    await retryPendingRefunds(database(context), getPaymentGateway(), notifyDeps());
   },
   create_missing_rent_charges: async (context) => {
     await createMissingRentCharges(database(context));

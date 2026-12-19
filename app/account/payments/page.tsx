@@ -10,6 +10,9 @@ import { formatManilaDateTime, formatManilaDay, manilaDate } from "@/lib/dates";
 import { formatPesos } from "@/lib/money";
 import { signedUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
+import { onlinePayment } from "@/lib/payments/availability";
+import { ORDER_STATUS_LABELS } from "@/lib/payments/constants";
+import { PayOnlineForm } from "./pay-online-form";
 import { ProofForm } from "./proof-form";
 
 export const metadata: Metadata = { title: "Charges and payments" };
@@ -34,11 +37,15 @@ async function MyPayments() {
   if (error || !leases) return <Notice tone="error">Your charges could not be loaded. Reload the page to try again.</Notice>;
   if (leases.length === 0) return NO_LEASE;
   const ids = leases.map((lease) => lease.id);
-  const [title, { data: charges }, { data: payments }, { data: instructions }] = await Promise.all([
+  // SPEC §12.1: expiry is also checked whenever a checkout is opened.
+  await supabase.rpc("expire_stale");
+  const online = onlinePayment();
+  const [title, { data: charges }, { data: payments }, { data: instructions }, { data: openOrders }] = await Promise.all([
     placeTitles(supabase, leases),
     supabase.from("charges").select("id, lease_id, type, period_start, period_end, amount_centavos, paid_centavos, due_date, status, description, void_reason").in("lease_id", ids).order("due_date").order("created_at"),
     supabase.from("payments").select("id, lease_id, method, amount_centavos, status, paid_on, reference, proof_path, rejected_reason, created_at").in("lease_id", ids).order("created_at", { ascending: false }).limit(200),
     supabase.from("settings").select("value").eq("key", "business_payment_instructions").maybeSingle(),
+    supabase.from("orders").select("id, lease_id, total_centavos, status, expires_at").eq("payer_id", viewer.id).eq("purpose", "charges").eq("status", "pending").in("lease_id", ids),
   ]);
   const paymentIds = (payments ?? []).map((payment) => payment.id);
   const { data: receipts } = paymentIds.length > 0 ? await supabase.from("receipts").select("id, payment_id, number").in("payment_id", paymentIds) : { data: [] };
@@ -74,7 +81,24 @@ async function MyPayments() {
             {owed > 0 ? (
               <Card className="space-y-4">
                 <h3 className="font-medium">How to pay</h3>
-                <Notice>Online payment is not available on this site. Pay by one of the ways below.</Notice>
+                {(openOrders ?? [])
+                  .filter((order) => order.lease_id === lease.id)
+                  .map((order) => (
+                    <Notice key={order.id}>
+                      You started an online payment of {formatPesos(order.total_centavos)} that is {ORDER_STATUS_LABELS[order.status].toLowerCase()} until {formatManilaDateTime(order.expires_at)}.{" "}
+                      <Link href={`/account/orders/${order.id}`} className="underline underline-offset-2">
+                        Open it
+                      </Link>
+                    </Notice>
+                  ))}
+                {online.on ? (
+                  <div className="space-y-2">
+                    <p className="font-medium text-sm">Online</p>
+                    <PayOnlineForm charges={open.map((charge) => ({ id: charge.id, label: chargeLabel(charge), due: formatManilaDay(charge.due_date), leftCentavos: chargeBalance(charge) }))} />
+                  </div>
+                ) : (
+                  <Notice>Online payment is not available on this site. Pay by one of the ways below.</Notice>
+                )}
                 <div className="space-y-1 text-sm">
                   <p className="font-medium">Cash</p>
                   <p>Pay at our office. We record it and your receipt appears on this page.</p>

@@ -26,6 +26,9 @@ describe("deployment files", () => {
       "CRON_SECRET",
       "EMAIL_API_KEY",
       "EMAIL_FROM",
+      "PAYMENT_PROVIDER",
+      "PAYMENT_SECRET_KEY",
+      "PAYMENT_WEBHOOK_SECRET",
     ]) {
       expect(example).toMatch(new RegExp(`^${name}=`, "m"));
     }
