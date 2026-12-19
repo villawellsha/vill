@@ -1,0 +1,13 @@
+import type { Metadata } from "next";
+import { AreaNav } from "@/components/area-nav";
+
+export const metadata: Metadata = { title: "My account" };
+
+export default function AccountLayout({ children }: LayoutProps<"/account">) {
+  return (
+    <>
+      <AreaNav label="My account" links={[{ href: "/account", label: "Overview" }]} />
+      {children}
+    </>
+  );
+}

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { publicEnv } from "@/lib/env";
 import type { Database } from "./database.types";
@@ -13,6 +14,9 @@ import { supabaseOptions } from "./options";
 export async function createClient() {
   const { supabaseUrl, supabaseKey } = publicEnv();
   const cookieStore = await cookies();
+  // The auth client reads the clock and talks to the network: this is
+  // request-time work and must never be captured in a prerendered shell.
+  await io();
   return createServerClient<Database, "rentals">(supabaseUrl, supabaseKey, {
     ...supabaseOptions,
     cookies: {
