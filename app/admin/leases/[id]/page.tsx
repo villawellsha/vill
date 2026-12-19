@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChargesList } from "@/components/charges-list";
+import { ChargesList, chargeLabel } from "@/components/charges-list";
 import { ActionButton } from "@/components/forms/action-button";
 import { FieldsForm } from "@/components/forms/fields-form";
 import { Crumbs, Facts, Fold } from "@/components/inventory/crumbs";
 import { Card, Loading, Notice, PageHeading } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/session";
+import { recordPaymentAction, voidChargeAction } from "@/lib/billing/actions";
+import { OFFLINE_METHODS, PAYMENT_METHOD_LABELS, chargeBalance, chargesOutstanding } from "@/lib/billing/constants";
 import { formatManilaDateTime, formatManilaDay, manilaDate } from "@/lib/dates";
 import { isUuid } from "@/lib/inventory/ids";
 import {
@@ -45,7 +47,7 @@ async function Lease({ params }: Pick<PageProps<"/admin/leases/[id]">, "params">
     lease.tenant_id ? supabase.from("tenants").select("*").eq("id", lease.tenant_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase
       .from("charges")
-      .select("id, type, period_start, period_end, amount_centavos, due_date, status, description, void_reason")
+      .select("id, type, period_start, period_end, amount_centavos, paid_centavos, due_date, status, description, void_reason")
       .eq("lease_id", id)
       .order("due_date")
       .order("created_at"),
@@ -59,6 +61,9 @@ async function Lease({ params }: Pick<PageProps<"/admin/leases/[id]">, "params">
   const draft = lease.status === "draft";
   const active = lease.status === "active";
   const reachedEnd = lease.end_date !== null && lease.end_date <= today;
+  const openCharges = (charges ?? []).filter((charge) => charge.status === "unpaid" || charge.status === "partial");
+  const owed = chargesOutstanding(charges ?? []);
+  const voidable = (charges ?? []).filter((charge) => charge.status !== "void" && charge.type !== "rent");
 
   return (
     <div className="space-y-6">
@@ -193,8 +198,65 @@ async function Lease({ params }: Pick<PageProps<"/admin/leases/[id]">, "params">
       <section className="space-y-3">
         <h2 className="text-lg font-medium">Charge schedule</h2>
         <ChargesList charges={charges ?? []} />
-        <p className="text-xs text-muted">Recording payments arrives with the next build step. Until then every charge shows as unpaid.</p>
+        <p className="text-sm">
+          <Link href="/admin/finance/payments" className="text-brand underline underline-offset-2">
+            See payments and receipts
+          </Link>
+        </p>
       </section>
+
+      {(active || lease.status === "ended") && owed > 0 ? (
+        <Card className="space-y-3">
+          <h2 className="text-lg font-medium">Record a payment</h2>
+          <p className="text-sm">
+            For money received in cash, by bank transfer or by e-wallet. {formatPesos(owed)} is still to pay on this lease. The payment is applied to the oldest
+            charge first, a receipt is issued and the tenant is told.
+          </p>
+          <FieldsForm
+            action={recordPaymentAction}
+            fields={[
+              { name: "amount", label: "Amount received (₱)", kind: "money" },
+              { name: "method", label: "How it was paid", kind: "select", options: OFFLINE_METHODS.map((method) => ({ value: method, label: PAYMENT_METHOD_LABELS[method] })) },
+              { name: "paid_on", label: "Date received", kind: "date", optional: true, hint: "Today when left empty." },
+              { name: "reference", label: "Reference number", kind: "text", maxLength: 100, optional: true },
+              {
+                name: "charge_id",
+                label: "Apply first to",
+                kind: "select",
+                wide: true,
+                emptyLabel: "The oldest charge first",
+                options: openCharges.map((charge) => ({ value: charge.id, label: `${chargeLabel(charge)} · ${formatPesos(chargeBalance(charge))} left` })),
+              },
+              { name: "note", label: "Note", kind: "text", maxLength: 500, wide: true, optional: true },
+            ]}
+            values={{ method: "cash" }}
+            hidden={{ lease_id: lease.id }}
+            submitLabel="Record payment"
+            pendingLabel="Recording…"
+            idPrefix="pay"
+          />
+        </Card>
+      ) : null}
+
+      {voidable.length > 0 ? (
+        <Fold title="Void a charge">
+          <p className="mb-3 text-sm">
+            For a charge made by mistake, or a fee you waive. A charge with a payment on it can be voided only by an admin; its money then shows as not yet applied.
+            Rent is not voided here: it follows the lease dates.
+          </p>
+          <FieldsForm
+            action={voidChargeAction}
+            fields={[
+              { name: "charge_id", label: "Charge", kind: "select", wide: true, options: voidable.map((charge) => ({ value: charge.id, label: `${chargeLabel(charge)} · ${formatPesos(charge.amount_centavos)}` })) },
+              { name: "reason", label: "Reason", kind: "text", maxLength: 300, wide: true },
+            ]}
+            values={{ charge_id: voidable[0].id }}
+            submitLabel="Void charge"
+            idPrefix="void"
+            kind="secondary"
+          />
+        </Fold>
+      ) : null}
 
       {active ? (
         <>

@@ -38,7 +38,7 @@ async function MyLeases() {
   const ids = leases.map((lease) => lease.id);
   const [title, { data: charges }, { data: requests }, links] = await Promise.all([
     placeTitles(supabase, leases),
-    supabase.from("charges").select("id, lease_id, type, period_start, period_end, amount_centavos, due_date, status, description, void_reason").in("lease_id", ids).order("due_date").order("created_at"),
+    supabase.from("charges").select("id, lease_id, type, period_start, period_end, amount_centavos, paid_centavos, due_date, status, description, void_reason").in("lease_id", ids).order("due_date").order("created_at"),
     supabase.from("lease_requests").select("id, lease_id, type, requested_date, reason, status, decision_note, created_at").in("lease_id", ids).order("created_at", { ascending: false }),
     Promise.all(leases.map(async (lease) => [lease.id, lease.contract_path ? await signedUrl(supabase, lease.contract_path) : null] as const)),
   ]);
@@ -82,7 +82,7 @@ async function MyLeases() {
             <div className="space-y-2">
               <h3 className="font-medium">Charges</h3>
               <ChargesList charges={(charges ?? []).filter((charge) => charge.lease_id === lease.id)} />
-              <p className="text-xs text-muted">Paying here and receipts arrive with a later build step. For now, pay as our office tells you.</p>
+              <p className="text-xs text-muted">Pay as our office tells you. When we record your payment you are told here, and what is left to pay goes down.</p>
             </div>
 
             <div className="space-y-3">

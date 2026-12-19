@@ -41,7 +41,7 @@ export const LEASE_REQUEST_STATUS_LABELS: Record<LeaseRequestRow["status"], stri
   declined: "Declined",
 };
 
-/** What is still owed: every charge that is not void, whatever has been paid (payments arrive with build step 10). */
+/** What was charged: every charge that is not void, whatever has been paid. What is still owed is chargesOutstanding() in lib/billing. */
 export function chargesTotal(charges: readonly Pick<ChargeRow, "amount_centavos" | "status">[]): number {
   return charges.reduce((sum, charge) => (charge.status === "void" ? sum : sum + charge.amount_centavos), 0);
 }

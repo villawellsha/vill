@@ -396,6 +396,74 @@ export type ChargeRow = Timestamps & {
   voided_by: string | null;
   void_reason: string;
   created_by: string | null;
+  paid_centavos: number;
+};
+
+export type PaymentMethod = "gateway" | "cash" | "bank" | "ewallet";
+export type PaymentStatus = "pending_review" | "confirmed" | "rejected";
+
+export type PaymentRow = Timestamps & {
+  id: string;
+  lease_id: string | null;
+  reservation_id: string | null;
+  payer_id: string | null;
+  method: PaymentMethod;
+  amount_centavos: number;
+  status: PaymentStatus;
+  applied_centavos: number;
+  refunded_centavos: number;
+  target_charge_ids: string[];
+  paid_on: string | null;
+  reference: string;
+  note: string;
+  proof_path: string | null;
+  gateway_payment_id: string | null;
+  received_by: string | null;
+  received_at: string | null;
+  rejected_reason: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_by: string | null;
+};
+
+export type PaymentAllocationRow = Timestamps & {
+  id: string;
+  payment_id: string;
+  charge_id: string;
+  amount_centavos: number;
+  refund_id: string | null;
+  reason: string;
+};
+
+export type ReceiptLine = { description: string; amount_centavos: number };
+
+export type ReceiptRow = Timestamps & {
+  id: string;
+  payment_id: string;
+  number: number;
+  issued_at: string;
+  issued_to: string;
+  issued_to_profile: string | null;
+  amount_centavos: number;
+  method: PaymentMethod;
+  lines: ReceiptLine[];
+  business: Record<string, string>;
+};
+
+export type LedgerEntryRow = Timestamps & {
+  id: string;
+  occurred_at: string;
+  type: "payment" | "refund" | "deposit_received" | "deposit_deduction" | "deposit_refund" | "void";
+  amount_centavos: number;
+  direction: "in" | "out" | "none";
+  lease_id: string | null;
+  tenant_id: string | null;
+  payment_id: string | null;
+  refund_id: string | null;
+  deposit_transaction_id: string | null;
+  charge_id: string | null;
+  note: string;
+  created_by: string | null;
 };
 
 export type LeaseRequestRow = Timestamps & {
@@ -496,6 +564,10 @@ export type Database = {
       leases: { Row: LeaseRow; Insert: never; Update: never; Relationships: [] };
       charges: { Row: ChargeRow; Insert: never; Update: never; Relationships: [] };
       lease_requests: { Row: LeaseRequestRow; Insert: never; Update: never; Relationships: [] };
+      payments: { Row: PaymentRow; Insert: never; Update: never; Relationships: [] };
+      payment_allocations: { Row: PaymentAllocationRow; Insert: never; Update: never; Relationships: [] };
+      receipts: { Row: ReceiptRow; Insert: never; Update: never; Relationships: [] };
+      ledger_entries: { Row: LedgerEntryRow; Insert: never; Update: never; Relationships: [] };
       inquiries: {
         Row: InquiryRow;
         Insert: InquiryWrite & { name: string };
@@ -570,6 +642,20 @@ export type Database = {
         Args: { p_start: string; p_end: string; p_rent_centavos: number; p_due_day: number };
         Returns: { period_start: string; period_end: string; amount_centavos: number; due_date: string }[];
       };
+      record_payment: {
+        Args: {
+          p_lease_id: string;
+          p_amount_centavos: number;
+          p_method: string;
+          p_paid_on: string | null;
+          p_reference: string;
+          p_note: string;
+          p_charge_ids: string[] | null;
+        };
+        Returns: string;
+      };
+      apply_payment_credit: { Args: { p_payment_id: string; p_charge_id: string | null }; Returns: number };
+      void_charge: { Args: { p_charge_id: string; p_reason: string }; Returns: undefined };
       place_title: { Args: { p_unit_id: string | null; p_bed_id: string | null }; Returns: string | null };
       submit_application: {
         Args: {

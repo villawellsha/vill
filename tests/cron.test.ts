@@ -62,8 +62,8 @@ describe("the job list", () => {
     ]);
   });
 
-  it("the jobs built so far are registered: holds (step 8, rule 50), rent charges and lease alerts (step 9, rule 15)", () => {
-    expect(registeredJobs()).toEqual(["expire_holds", "create_missing_rent_charges", "alert_leases_ending"]);
+  it("the jobs built so far are registered: holds (step 8, rule 50), rent charges and lease alerts (step 9, rule 15), late fees and reminders (step 10, rules 39, 40)", () => {
+    expect(registeredJobs()).toEqual(["expire_holds", "create_missing_rent_charges", "add_late_fees", "send_payment_reminders", "alert_leases_ending"]);
   });
 
   it("runs registered jobs in the fixed order, whatever order they were registered in", async () => {

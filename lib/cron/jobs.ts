@@ -1,3 +1,4 @@
+import { addLateFees, sendPaymentReminders } from "@/lib/billing/jobs";
 import { expireHolds } from "@/lib/bookings/jobs";
 import type { Sql } from "@/lib/db/sql";
 import { alertLeasesEnding, createMissingRentCharges } from "@/lib/leases/jobs";
@@ -53,6 +54,12 @@ export const JOBS: JobRegistry = {
   },
   create_missing_rent_charges: async (context) => {
     await createMissingRentCharges(database(context));
+  },
+  add_late_fees: async (context) => {
+    await addLateFees(database(context), context.now, notifyDeps());
+  },
+  send_payment_reminders: async (context) => {
+    await sendPaymentReminders(database(context), context.now, notifyDeps());
   },
   alert_leases_ending: async (context) => {
     await alertLeasesEnding(database(context), context.now, notifyDeps());

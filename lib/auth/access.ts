@@ -33,6 +33,8 @@ const RULES: Rule[] = [
   { prefix: "/admin/bookings", allows: office },
   // Leases and charges are money screens: office staff only (SPEC §4).
   { prefix: "/admin/leases", allows: office },
+  // Payments, receipts and the ledger: office staff only (SPEC §4).
+  { prefix: "/admin/finance", allows: office },
   { prefix: "/admin", allows: backOffice },
   { prefix: "/staff", allows: employees },
   { prefix: "/account", allows: anyone },

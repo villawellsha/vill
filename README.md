@@ -153,6 +153,23 @@ visitor's browser fetch tile images from `tile.openstreetmap.org`.
 database that has Supabase's system roles or that is not on this machine. It is never run by a
 migration, the build or the tests' migration step. No migration contains business data.
 
+## What is built (phase D: build steps 10 to 13)
+
+### Step 10: offline billing (rules 16, 18, 30, 37 to 41)
+
+- **Recording a payment** (`/admin/leases/<id>` and `/admin/finance`, office staff only): cash, bank transfer or e-wallet, with the amount, the date and a reference. A payment is never edited or deleted. It cannot be more than what the lease owes.
+- **Rule 37**: the money goes to the charges the payer named first, then to the oldest due date. On the same due date the order is rent, advance, deposit, utilities, late fee, damage, other. What went where is kept in `payment_allocations`, which is append-only.
+- **Rule 16**: a charge's status (unpaid, part paid, paid) is worked out from those rows inside the database; no screen and no connection sets it by hand.
+- **Rule 38**: each confirmed payment gets one receipt, numbered from one database sequence (`R-000123`). The receipt keeps its lines and the business details as they were that day. The numbers always rise and never repeat; the spec does not ask for them to be gap-free and they are not guaranteed to be.
+- **Rule 41**: `ledger_entries` gets one row per movement of money and cannot be changed.
+- **Voiding a charge**: staff, with a reason. A charge that has a payment on it needs an admin; its money stays on the payment as "not yet applied" and staff apply it to another charge of the lease. Rent is not voided by hand; it follows the lease dates.
+- **Rule 18, completed**: when a new last day leaves a rent charge covering days after it, that charge is voided even when paid, and the released money is applied again, oldest first.
+- **Rule 39**: the scheduled job `add_late_fees` adds one late fee per rent charge that is still owed after the due date plus the grace days (percent of the rent charge, or a fixed amount, from settings). It never adds a second one.
+- **Rule 40**: the scheduled job `send_payment_reminders` tells the tenant before the due date, on it and after it, each once per charge. The days before and after are two new settings (3 and 3).
+- **Finance** (`/admin/finance`): what is owed, payments and receipts, the ledger.
+- A new business detail, "How to pay offline", is shown to tenants with their charges. It is empty until the owner fills it in.
+- How the one-month advance is used for the final month is not in the spec. Nothing does it automatically; it is an open question for the owner.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
