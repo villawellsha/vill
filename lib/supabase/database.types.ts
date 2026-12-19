@@ -632,6 +632,7 @@ export type Database = {
       set_lease_contract: { Args: { p_lease_id: string; p_path: string }; Returns: undefined };
       save_tenant: { Args: { p_tenant_id: string; p_legal_name: string; p_mobile: string; p_emergency_contact: string; p_notes: string }; Returns: undefined };
       my_tenant_id: { Args: Record<string, never>; Returns: string | null };
+      is_own_payment: { Args: { p_payment_id: string }; Returns: boolean };
       activate_lease: { Args: { p_lease_id: string }; Returns: undefined };
       cancel_lease: { Args: { p_lease_id: string; p_reason: string }; Returns: undefined };
       record_notice: { Args: { p_lease_id: string; p_notice_date: string | null; p_end_date: string }; Returns: undefined };
@@ -654,6 +655,20 @@ export type Database = {
         };
         Returns: string;
       };
+      submit_payment_proof: {
+        Args: {
+          p_lease_id: string;
+          p_amount_centavos: number;
+          p_method: string;
+          p_paid_on: string;
+          p_reference: string;
+          p_proof_path: string;
+          p_charge_ids: string[] | null;
+        };
+        Returns: string;
+      };
+      approve_payment_proof: { Args: { p_payment_id: string }; Returns: undefined };
+      reject_payment_proof: { Args: { p_payment_id: string; p_reason: string }; Returns: undefined };
       apply_payment_credit: { Args: { p_payment_id: string; p_charge_id: string | null }; Returns: number };
       void_charge: { Args: { p_charge_id: string; p_reason: string }; Returns: undefined };
       place_title: { Args: { p_unit_id: string | null; p_bed_id: string | null }; Returns: string | null };

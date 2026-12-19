@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const LINKS = [
   { href: "/admin/finance", label: "What is owed" },
+  { href: "/admin/finance/proofs", label: "Proofs to review" },
   { href: "/admin/finance/payments", label: "Payments and receipts" },
   { href: "/admin/finance/ledger", label: "Ledger" },
 ];

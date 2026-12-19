@@ -170,6 +170,17 @@ migration, the build or the tests' migration step. No migration contains busines
 - A new business detail, "How to pay offline", is shown to tenants with their charges. It is empty until the owner fills it in.
 - How the one-month advance is used for the final month is not in the spec. Nothing does it automatically; it is an open question for the owner.
 
+### Step 11: tenant portal and proofs of payment (rules 27, 30, 33)
+
+- **Charges and payments** (`/account/payments`): what the tenant owes on each lease, how to pay offline, a form to send a proof of a bank transfer or e-wallet payment, every payment with its status, and a link to each receipt (`/account/receipts/<id>`).
+- A proof is a photo, screenshot or PDF. It goes from the browser straight to the private bucket under the tenant's own folder (`<user id>/proofs/<random>.<ext>`) and is opened only through a link that lasts 10 minutes. The storage policies of step 3 already cover it; nothing in storage changed.
+- **Rule 30**: a proof is a payment in `pending_review`. Nothing is counted: no charge changes, no receipt, no ledger row.
+- **Rule 33**: office staff review it on `/admin/finance/proofs`. Approving confirms the payment (applied oldest first, one receipt, one ledger row). Rejecting needs a reason, which the tenant sees; the charges stay as they were and the tenant can send a new proof.
+- The tenant types the amount they sent. It is their claim about a transfer made outside this site; staff compare it with the file and the bank or e-wallet account before approving. It cannot be more than the lease owes.
+- Rate limit (SPEC §7): five proofs an hour per person, and at most ten waiting for review per lease.
+- Cash is not sent as a proof: it is paid at the office, which records it.
+- Requests to extend or to move out early stay on **My lease** (step 9). An early move-out request is the tenant's notice; there is no separate "notice" request.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema

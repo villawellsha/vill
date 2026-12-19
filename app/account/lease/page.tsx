@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ChargesList } from "@/components/charges-list";
 import { FieldsForm } from "@/components/forms/fields-form";
@@ -82,7 +83,11 @@ async function MyLeases() {
             <div className="space-y-2">
               <h3 className="font-medium">Charges</h3>
               <ChargesList charges={(charges ?? []).filter((charge) => charge.lease_id === lease.id)} />
-              <p className="text-xs text-muted">Pay as our office tells you. When we record your payment you are told here, and what is left to pay goes down.</p>
+              <p className="text-sm">
+                <Link href="/account/payments" className="inline-flex min-h-11 items-center text-brand underline underline-offset-2">
+                  Pay, send a proof of payment, or see your receipts
+                </Link>
+              </p>
             </div>
 
             <div className="space-y-3">

@@ -27,6 +27,11 @@ async function Overview() {
               My lease
             </Link>
           </li>
+          <li>
+            <Link href="/account/payments" className="inline-flex min-h-11 items-center text-brand underline underline-offset-2">
+              Charges and payments
+            </Link>
+          </li>
         </ul>
       </Card>
       <Card>
