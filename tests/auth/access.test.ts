@@ -69,6 +69,14 @@ describe("route protection", () => {
     }
   });
 
+  it("/admin/check-in is for caretakers and office staff (rule 49); cancellation policies are for an admin", () => {
+    const checkIn = Object.fromEntries(ROLES.map((role) => [role, decideAccess("/admin/check-in", who(role))]));
+    expect(checkIn).toEqual({ tenant: "forbidden", employee: "forbidden", caretaker: "allow", staff: "allow", admin: "allow" });
+    expect(decideAccess("/admin/check-in", null)).toBe("sign-in");
+    const policies = Object.fromEntries(ROLES.map((role) => [role, decideAccess("/admin/settings/policies", who(role))]));
+    expect(policies).toEqual({ tenant: "forbidden", employee: "forbidden", caretaker: "forbidden", staff: "forbidden", admin: "allow" });
+  });
+
   it("a person's own applications, bookings and lease need a login and nothing more", () => {
     for (const path of ["/account/applications", "/account/bookings", "/account/lease"]) {
       for (const role of ROLES) expect(decideAccess(path, who(role)), `${path} ${role}`).toBe("allow");

@@ -11,7 +11,8 @@ import { publicEnv, supabaseConfigured } from "@/lib/env";
 import { UNIT_TYPE_LABELS } from "@/lib/inventory/constants";
 import { publicPhotoUrl } from "@/lib/inventory/media";
 import { availabilityText, lines, mapPoints, rentText } from "@/lib/listings/present";
-import { getListing, getListingPhotos, getMoveInCost } from "@/lib/listings/queries";
+import { expireStale, getActivePolicy, getListing, getListingPhotos, getMoveInCost } from "@/lib/listings/queries";
+import { onlinePayment } from "@/lib/payments/availability";
 import { createClient } from "@/lib/supabase/server";
 import type { ListingRow } from "@/lib/supabase/database.types";
 
@@ -49,12 +50,16 @@ function NotListed() {
 
 async function Listing({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
   const { id } = await params;
+  // A checkout someone left unpaid is closed first, so its place is back on show (SPEC §12.1).
+  await expireStale();
   const loaded = await getListing(id);
   if (!loaded.ok) return <LoadProblem reason={loaded.reason} />;
   const listing = loaded.data;
   if (!listing) return <NotListed />;
 
-  const [photos, cost] = await Promise.all([getListingPhotos(listing), getMoveInCost(listing)]);
+  const [photos, cost, policy] = await Promise.all([getListingPhotos(listing), getMoveInCost(listing), listing.books_online ? getActivePolicy() : null]);
+  // Rule 42: "Book now" when the place can be booked online and this site can take the payment; otherwise "Apply".
+  const canBook = listing.books_online && policy !== null && onlinePayment().on;
   const base = supabaseConfigured() ? publicEnv().supabaseUrl : null;
   const included = lines(listing.inclusions);
   const point = mapPoints([listing]);
@@ -159,9 +164,15 @@ async function Listing({ params }: Pick<PageProps<"/listings/[id]">, "params">) 
             <p className="text-xl font-semibold">{rentText(listing)}</p>
             <p className="text-sm">{availabilityText(listing)}</p>
             <div className="flex flex-col gap-2">
-              <Link href={next("apply")} className={buttonClass("primary")}>
-                Apply
-              </Link>
+              {canBook ? (
+                <Link href={next("book")} className={buttonClass("primary")}>
+                  Book now
+                </Link>
+              ) : (
+                <Link href={next("apply")} className={buttonClass("primary")}>
+                  Apply
+                </Link>
+              )}
               <Link href={next("ask")} className={buttonClass("secondary")}>
                 Ask a question
               </Link>
@@ -169,6 +180,9 @@ async function Listing({ params }: Pick<PageProps<"/listings/[id]">, "params">) 
                 Schedule a viewing
               </Link>
             </div>
+            {listing.books_online && !canBook ? (
+              <p className="text-sm text-muted">Online booking and online payment are not available on this site right now. Apply instead: it is free, and our staff will contact you.</p>
+            ) : null}
             <Suspense fallback={<p className="min-h-11 text-sm text-muted">Checking your saved places…</p>}>
               <Favorite listing={listing} />
             </Suspense>

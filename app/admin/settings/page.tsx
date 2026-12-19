@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Card, Loading, Notice, PageHeading } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/session";
@@ -77,6 +78,15 @@ async function Settings() {
           ))}
         </ul>
         <p className="mt-3 text-xs text-muted">These are set as environment variables on the server, not on this screen.</p>
+      </Card>
+      <Card>
+        <h2 className="text-lg font-medium">Cancellation policies</h2>
+        <p className="mt-2 text-sm">How much of a holding fee is returned when a booking is cancelled or its hold runs out. Online booking needs one policy in force.</p>
+        <p className="mt-2">
+          <Link href="/admin/settings/policies" className="inline-flex min-h-11 items-center text-brand underline underline-offset-2">
+            Open cancellation policies
+          </Link>
+        </p>
       </Card>
       <SettingsForm groups={groups} />
     </div>

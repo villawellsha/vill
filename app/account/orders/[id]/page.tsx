@@ -38,6 +38,10 @@ async function Order({ params }: Pick<PageProps<"/account/orders/[id]">, "params
     paymentIds.length > 0 ? supabase.from("receipts").select("id, number, payment_id").in("payment_id", paymentIds) : Promise.resolve({ data: [] }),
     paymentIds.length > 0 ? supabase.from("refunds").select("id, amount_centavos, status").in("payment_id", paymentIds).order("created_at") : Promise.resolve({ data: [] }),
   ]);
+  // Booking flow, last step (SPEC §6.1): the confirmation with the booking code, once the webhook has confirmed the fee.
+  const { data: booking } = order.reservation_id
+    ? await supabase.from("reservations").select("status, booking_code, hold_until").eq("id", order.reservation_id).maybeSingle()
+    : { data: null };
   const back = order.purpose === "holding_fee" ? { href: "/account/bookings", label: "My bookings" } : { href: "/account/payments", label: "Charges and payments" };
 
   return (
@@ -51,6 +55,20 @@ async function Order({ params }: Pick<PageProps<"/account/orders/[id]">, "params
         </Notice>
       ) : null}
       {order.status === "paid" ? <Notice tone="ok">Your payment was received. Thank you.</Notice> : null}
+      {order.status === "paid" && booking?.booking_code ? (
+        <Card className="space-y-2">
+          <h2 className="text-lg font-medium">Your booking is confirmed</h2>
+          <p>
+            <span className="text-sm text-muted">Booking code</span>
+            <br />
+            <span className="font-mono text-2xl font-semibold tracking-widest">{booking.booking_code}</span>
+          </p>
+          <p className="text-sm">
+            {booking.status === "active" && booking.hold_until ? `The place is held for you until ${formatManilaDateTime(booking.hold_until)} (Manila time). ` : ""}
+            Our staff will contact you about your lease. Keep the code: you give it when you check in. It is also under My bookings.
+          </p>
+        </Card>
+      ) : null}
       {order.status === "expired" || order.status === "cancelled" ? (
         <Notice>This checkout is closed and was not paid. If you did pay on the payment page after it closed, that money is returned to you in full, automatically.</Notice>
       ) : null}

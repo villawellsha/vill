@@ -198,6 +198,20 @@ migration, the build or the tests' migration step. No migration contains busines
 - Scheduled jobs `expire_unpaid_orders` and `retry_pending_refunds` are registered. Expiry is also checked when a tenant opens their payments or a checkout, because the scheduled route runs once a day on the current plan.
 - Finance gained **Refunds**, **Online orders** and **Webhook events**.
 
+### Step 13: online booking (rules 34, 35, 42 to 50)
+
+- **When "Book now" shows.** A listing's main action is "Book now" only when the place is available, published, marked bookable online with a holding fee above zero (rule 42), a cancellation policy is in force, **and** online payment is switched on. Otherwise it is "Apply", with no payment; when only the site's side is missing, the listing says online booking is not available right now.
+- **Cancellation policies** (Settings → Cancellation policies, admin only). A policy is a list of lines: with at least so many days left before the move-in date, so many percent of the holding fee is returned. One policy is in force at a time. **None is seeded**: the owner decides it (SPEC §11, item 5), and until an admin adds one and puts it in force, nothing can be booked online.
+- **Booking flow** (`/listings/<id>/book`): details, review of the move-in cost and the policy, then payment on the gateway's page, then the confirmation with the booking code on `/account/orders/<id>` and under My bookings.
+- **Rule 43**: starting checkout makes a `pending_payment` reservation and sets the place `reserved` in the same transaction, under a lock on the unit or bed, so a second person is refused. One person has one unpaid booking at a time. If the fee is not confirmed within the order's lifetime, the order and the reservation expire together and the place is available again; nothing was charged.
+- **Rule 44**: the fee is read by the database. The form sends back the fee the page showed only so the database can compare it: if the fee changed in between, the booking is refused and nothing is charged. The breakdown is saved on the reservation as it was shown.
+- **Rules 45 and 46**: when the gateway's signed message confirms the fee, the reservation becomes `active`, gets its booking code, and is held for the days in settings (3). A code is eight characters with no 0, O, 1, I or L, unique, and never changes. Staff holds get a code too, so they can be checked in the same way.
+- **Rules 34, 47, 48, 50**: each reservation keeps the policy as it stood when it was made. When a paid booking is cancelled (by the tenant or by staff), or its hold runs out, the refund due under that snapshot is opened in the same transaction: fee × percent for the days left before the move-in date, rounded down to the centavo. A decline by staff (of the booking or of its application) always returns all of it. The refund is sent to the gateway at once when a person ends the booking; the scheduled run sends any that were not. My bookings shows what cancelling today would return before the tenant confirms.
+- **Rule 35**: activating a lease from a reservation turns the holding-fee payment into a payment on that lease and applies it to the first rent charge, once. If the fee is larger than that charge, the rest stays on the lease as money not yet applied, for staff to apply.
+- **Rule 49, check-in** (`/admin/check-in`, for office staff and for a caretaker on their own properties): look the booking up by code, then check in. It is refused until the lease is active and the charges due at move-in are paid: the deposit, the advance, the first rent charge, and anything else due by the start date. A caretaker has no read of the reservations table; the lookup answers for one code at a time and says "no booking has that code" for a booking of another property. Check-in records the time and who did it. The move-in checklist it will open is build step 15 and is **not built yet**.
+- Scheduled job 1 now also expires the reservations of unpaid orders, and job 2 opens the refunds due on expired holds. Unpaid checkouts are also expired when a listing, the booking page, My bookings or a checkout is opened. Holds past their time expire on the scheduled run only.
+- **Not decided here:** how the advance rent is used for the final months of a lease. The spec does not say, so nothing does it automatically; staff apply money to charges by hand in Finance.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -219,6 +233,10 @@ app's schema.
 | `0011_leads_viewings.sql` | `inquiries`, `viewing_slots`, `viewings`, the stage, capacity and overlap triggers of rule 51, `submit_inquiry()`, `book_viewing()`, `open_viewing_slots()`, policies |
 | `0012_applications_holds.sql` | `applications` (rule 13 indexes), the rest of `reservations`, `booking_events`, `submit_application()`, review, approve and decline functions, `place_hold()`, `end_reservation()`, `expire_holds()`, policies |
 | `0013_leasing.sql` | `tenants`, the rest of `leases` (rule 17 guard), `charges` (rule 16 guard), `lease_requests`, `rent_schedule()`, approval that drafts a lease, `activate_lease()`, `record_notice()`, `end_lease()`, request functions, four leasing settings, policies |
+| `0014_billing.sql` | `payments`, `payment_allocations`, `receipts`, `ledger_entries`, recording and confirming payments, charge status, voids, late fees, reminders, policies |
+| `0015_payment_proofs.sql` | proof of payment: `submit_payment_proof()`, `approve_payment_proof()`, `reject_payment_proof()` |
+| `0016_orders_gateway.sql` | `orders`, `order_items`, `refunds`, `webhook_events`, checkout, expiry, `order_mark_paid()`, `webhook_record()`, refund functions, policies |
+| `0017_online_booking.sql` | `cancellation_policies`, booking code and snapshots on `reservations`, `start_booking()`, refunds on ending a booking, holding-fee credit in `activate_lease()`, `check_in_lookup()`, `check_in()`, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

@@ -331,6 +331,39 @@ export type ReservationRow = Timestamps & {
   closed_at: string | null;
   closed_by: string | null;
   created_by: string | null;
+  booking_code: string | null;
+  policy_snapshot: PolicySnapshot | null;
+  cost_snapshot: MoveInCost | null;
+  desired_move_in: string | null;
+  checked_in_at: string | null;
+  checked_in_by: string | null;
+};
+
+/** One line of a cancellation policy: with at least `min_days` left before move-in, `refund_percent` of the fee goes back. */
+export type PolicyTier = { min_days: number; refund_percent: number };
+
+export type CancellationPolicyRow = Timestamps & {
+  id: string;
+  name: string;
+  tiers: PolicyTier[];
+  active: boolean;
+  created_by: string | null;
+};
+
+/** Rule 47: the policy as it stood when the reservation was made. */
+export type PolicySnapshot = { policy_id: string; name: string; tiers: PolicyTier[]; taken_at: string };
+
+export type RefundPreview = { paid_centavos: number; refund_percent: number; refund_centavos: number; days_before_move_in: number | null };
+
+export type CheckInLookup = {
+  booking_code: string;
+  place: string | null;
+  name: string;
+  status: ReservationStatus;
+  move_in: string | null;
+  checked_in_at: string | null;
+  ready: boolean;
+  problem: string | null;
 };
 
 export type BookingEventRow = Timestamps & {
@@ -618,6 +651,7 @@ export type Database = {
       applications: { Row: ApplicationRow; Insert: never; Update: never; Relationships: [] };
       reservations: { Row: ReservationRow; Insert: never; Update: never; Relationships: [] };
       booking_events: { Row: BookingEventRow; Insert: never; Update: never; Relationships: [] };
+      cancellation_policies: { Row: CancellationPolicyRow; Insert: never; Update: never; Relationships: [] };
       tenants: { Row: TenantRow; Insert: never; Update: never; Relationships: [] };
       leases: { Row: LeaseRow; Insert: never; Update: never; Relationships: [] };
       charges: { Row: ChargeRow; Insert: never; Update: never; Relationships: [] };
@@ -720,6 +754,23 @@ export type Database = {
       create_charges_order: { Args: { p_charge_ids: string[] }; Returns: string };
       cancel_order: { Args: { p_order_id: string }; Returns: undefined };
       expire_stale: { Args: Record<never, never>; Returns: undefined };
+      start_booking: {
+        Args: {
+          p_listing_id: string;
+          p_move_in: string | null;
+          p_stay_months: number | null;
+          p_occupants: number | null;
+          p_employer: string;
+          p_id_path: string | null;
+          p_consent: boolean;
+          p_expected_fee_centavos: number;
+        };
+        Returns: string;
+      };
+      reservation_refund_preview: { Args: { p_reservation_id: string }; Returns: RefundPreview };
+      save_cancellation_policy: { Args: { p_id: string | null; p_name: string; p_tiers: Json; p_active: boolean }; Returns: string };
+      check_in_lookup: { Args: { p_code: string }; Returns: CheckInLookup };
+      check_in: { Args: { p_code: string }; Returns: Json };
       request_refund: {
         Args: { p_payment_id: string; p_amount_centavos: number; p_reason: string; p_channel: string; p_reference: string };
         Returns: string;

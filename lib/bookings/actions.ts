@@ -10,6 +10,7 @@ import { isUuid } from "@/lib/inventory/ids";
 import { NOT_TOLD, tell, tellOffice } from "@/lib/notify/tell";
 import { isPrivatePath } from "@/lib/storage/private-paths";
 import type { ServerSupabase } from "@/lib/supabase/server";
+import { liveBookings, settleEndedBookings } from "./settle";
 
 /**
  * Applications and staff holds (rules 13, 48). Every write goes through a
@@ -94,8 +95,10 @@ export async function withdrawApplicationAction(_previous: FormState, formData: 
   if (!isUuid(applicationId)) return { ok: false, message: "That application could not be found." };
   const who = await signedIn();
   if (!who.ok) return { ok: false, message: who.message };
+  const held = await liveBookings(who.supabase, { applicationId });
   const { error } = await who.supabase.rpc("withdraw_application", { p_application_id: applicationId });
   if (error) return { ok: false, message: dbMessage(error, "The application was not withdrawn. Try again.") };
+  const money = await settleEndedBookings(held);
   await tellOffice({
     kind: "application.withdrawn",
     title: "Application withdrawn",
@@ -104,7 +107,7 @@ export async function withdrawApplicationAction(_previous: FormState, formData: 
     dedupeKey: `application:${applicationId}:withdrawn`,
   });
   refresh();
-  return { ok: true, message: "Application withdrawn." };
+  return { ok: true, message: `Application withdrawn.${money}` };
 }
 
 export async function cancelMyReservationAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -112,8 +115,10 @@ export async function cancelMyReservationAction(_previous: FormState, formData: 
   if (!isUuid(reservationId)) return { ok: false, message: "That booking could not be found." };
   const who = await signedIn();
   if (!who.ok) return { ok: false, message: who.message };
+  const held = await liveBookings(who.supabase, { reservationId });
   const { error } = await who.supabase.rpc("end_reservation", { p_reservation_id: reservationId, p_status: "cancelled", p_reason: "Cancelled by the applicant" });
   if (error) return { ok: false, message: dbMessage(error, "The booking was not cancelled. Try again.") };
+  const money = await settleEndedBookings(held);
   await tellOffice({
     kind: "reservation.cancelled",
     title: "Hold cancelled by the applicant",
@@ -122,7 +127,7 @@ export async function cancelMyReservationAction(_previous: FormState, formData: 
     dedupeKey: `reservation:${reservationId}:cancelled`,
   });
   refresh();
-  return { ok: true, message: "Booking cancelled. The place is no longer held for you." };
+  return { ok: true, message: `Booking cancelled. The place is no longer held for you.${money}` };
 }
 
 // ---------------------------------------------------------------------------
@@ -180,8 +185,11 @@ export async function declineApplicationAction(_previous: FormState, formData: F
   if (!applicationId) return { ok: false, message: "That application could not be found.", values: form.values };
   const who = await officeStaff();
   if (!who.ok) return { ok: false, message: who.message, values: form.values };
+  const held = await liveBookings(who.supabase, { applicationId });
   const { error } = await who.supabase.rpc("decline_application", { p_application_id: applicationId, p_reason: reason });
   if (error) return { ok: false, message: dbMessage(error, "The application was not declined. Try again."), values: form.values };
+  // Rule 48: a paid holding fee goes back in full.
+  const money = await settleEndedBookings(held);
 
   const row = await application(who.supabase, applicationId);
   const saved = row
@@ -189,13 +197,13 @@ export async function declineApplicationAction(_previous: FormState, formData: F
         userId: row.applicant_id,
         kind: "application.declined",
         title: "Your application was declined",
-        body: `Your application for ${await placeName(who.supabase, row)} was declined. Reason: ${reason}`,
+        body: `Your application for ${await placeName(who.supabase, row)} was declined. Reason: ${reason}${money}`,
         link: "/account/applications",
         dedupeKey: `application:${applicationId}:declined`,
       })
     : false;
   refresh();
-  return { ok: true, message: told(saved, "Declined. Any hold made for it was released.") };
+  return { ok: true, message: told(saved, `Declined. Any hold made for it was released.${money}`) };
 }
 
 export async function placeHoldAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -240,19 +248,22 @@ export async function endReservationAction(_previous: FormState, formData: FormD
   const who = await officeStaff();
   if (!who.ok) return { ok: false, message: who.message, values: form.values };
   const { data: row } = await who.supabase.from("reservations").select("id, applicant_id, unit_id, bed_id").eq("id", reservationId).maybeSingle();
+  const held = await liveBookings(who.supabase, { reservationId });
   const { error } = await who.supabase.rpc("end_reservation", { p_reservation_id: reservationId, p_status: status, p_reason: reason });
   if (error) return { ok: false, message: dbMessage(error, "Nothing was changed. Try again."), values: form.values };
+  // Rule 34: all of a paid holding fee for a decline, the policy's share for a cancellation.
+  const money = await settleEndedBookings(held);
 
   const saved = row?.applicant_id
     ? await tell({
         userId: row.applicant_id,
         kind: `reservation.${status}`,
         title: status === "declined" ? "Your hold was declined" : "Your hold was cancelled",
-        body: `The hold on ${await placeName(who.supabase, row)} has ended. Reason: ${reason}`,
+        body: `The hold on ${await placeName(who.supabase, row)} has ended. Reason: ${reason}${money}`,
         link: "/account/bookings",
         dedupeKey: `reservation:${reservationId}:${status}`,
       })
     : false;
   refresh();
-  return { ok: true, message: told(saved, `Hold ${status}. The place is available again.`) };
+  return { ok: true, message: told(saved, `Hold ${status}. The place is available again.${money}`) };
 }

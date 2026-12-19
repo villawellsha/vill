@@ -3,7 +3,7 @@ import "server-only";
 import { supabaseConfigured } from "@/lib/env";
 import { isUuid } from "@/lib/inventory/ids";
 import { createPublicClient } from "@/lib/supabase/public";
-import type { ListingAreaRow, ListingRow, MoveInCost, OpenViewingSlot } from "@/lib/supabase/database.types";
+import type { CancellationPolicyRow, ListingAreaRow, ListingRow, MoveInCost, OpenViewingSlot } from "@/lib/supabase/database.types";
 import { searchArgs, type SearchFilters } from "./search";
 
 /**
@@ -20,6 +20,9 @@ const FAILED = { ok: false, reason: "failed" } as const;
 export async function searchListings(filters: SearchFilters, limit = 60): Promise<Loaded<ListingRow[]>> {
   if (!supabaseConfigured()) return NOT_CONFIGURED;
   const supabase = await createPublicClient();
+  // A place whose checkout was left unpaid is off the site until that checkout expires; nobody could open its
+  // listing to trigger that, so the search does it (SPEC §12.1). It only does what is already due.
+  await supabase.rpc("expire_stale");
   const { data, error } = await supabase.rpc("search_listings", searchArgs(filters)).limit(limit);
   return error || !data ? FAILED : { ok: true, data };
 }
@@ -88,4 +91,23 @@ export async function getOpenViewingSlots(listingId: string): Promise<Loaded<Ope
   const supabase = await createPublicClient();
   const { data, error } = await supabase.rpc("open_viewing_slots", { p_listing_id: listingId });
   return error || !data ? FAILED : { ok: true, data };
+}
+
+/**
+ * SPEC §12.1: where the scheduled route runs once a day, expiry of unpaid
+ * checkouts is also checked whenever a listing or a checkout is opened, so a
+ * place someone did not pay for is back on show without waiting for the run.
+ */
+export async function expireStale(): Promise<void> {
+  if (!supabaseConfigured()) return;
+  const supabase = await createPublicClient();
+  await supabase.rpc("expire_stale");
+}
+
+/** The cancellation policy in force (rule 47), or null when there is none; online booking needs one. */
+export async function getActivePolicy(): Promise<Pick<CancellationPolicyRow, "id" | "name" | "tiers"> | null> {
+  if (!supabaseConfigured()) return null;
+  const supabase = await createPublicClient();
+  const { data } = await supabase.from("cancellation_policies").select("id, name, tiers").eq("active", true).maybeSingle();
+  return data;
 }

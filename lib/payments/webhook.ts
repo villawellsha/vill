@@ -1,4 +1,5 @@
 import type { Sql } from "@/lib/db/sql";
+import { formatManilaDateTime } from "@/lib/dates";
 import { formatPesos } from "@/lib/money";
 import { notify, type NotifyDeps } from "@/lib/notify/notify";
 import { notifyOffice } from "@/lib/notify/office";
@@ -24,7 +25,7 @@ const MAX_BODY = 1_000_000;
 
 export type WebhookDeps = { gateway: PaymentGateway; sql: (() => Sql) | null; notify: NotifyDeps };
 
-type Outcome = { result: string; order_id?: string; payment_id?: string; refund_id?: string; payer_id?: string };
+type Outcome = { result: string; order_id?: string; payment_id?: string; refund_id?: string; payer_id?: string; reservation_id?: string; booking_code?: string; hold_until?: string };
 
 const answer = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: NO_STORE });
 
@@ -76,6 +77,35 @@ async function afterEvent(sql: Sql, gateway: PaymentGateway, event: GatewayEvent
        from rentals.payments p where p.id = $1`,
       [outcome.payment_id],
     );
+    if (row && outcome.reservation_id && outcome.booking_code) {
+      // Rules 45, 46: the booking is confirmed; its code is on every message about it.
+      const receipt = row.number === null ? "" : ` Receipt R-${String(row.number).padStart(6, "0")} is in your account.`;
+      const until = outcome.hold_until ? ` The place is held for you until ${formatManilaDateTime(outcome.hold_until)} (Manila time).` : "";
+      await notify(
+        sql,
+        {
+          userId: outcome.payer_id,
+          kind: "booking.confirmed",
+          title: `Booking confirmed: code ${outcome.booking_code}`,
+          body: `We received your holding fee of ${formatPesos(BigInt(row.amount_centavos))}. Your booking code is ${outcome.booking_code}.${until} Our staff will contact you about the lease. Keep the code: you give it when you check in.${receipt}`,
+          link: "/account/bookings",
+          dedupeKey: `payment:${outcome.payment_id}:confirmed`,
+        },
+        deps,
+      );
+      await notifyOffice(
+        sql,
+        {
+          kind: "booking.confirmed",
+          title: `New online booking: code ${outcome.booking_code}`,
+          body: "A holding fee was paid online and the place is held. Review the application and prepare the lease before the hold runs out.",
+          link: "/admin/bookings",
+          dedupeKey: `reservation:${outcome.reservation_id}:confirmed`,
+        },
+        deps,
+      );
+      return;
+    }
     if (row) {
       const receipt = row.number === null ? "" : ` Receipt R-${String(row.number).padStart(6, "0")} is in your account.`;
       await notify(

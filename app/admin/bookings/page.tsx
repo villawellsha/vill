@@ -9,6 +9,7 @@ import { APPLICATION_STATUSES, APPLICATION_STATUS_LABELS, RESERVATION_STATUS_LAB
 import { profileNames } from "@/lib/bookings/queries";
 import { formatManilaDateTime, formatManilaDay } from "@/lib/dates";
 import { listPlaces, placeLabel } from "@/lib/leads/queries";
+import { formatPesos } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Applications and holds" };
@@ -20,7 +21,7 @@ async function Board() {
     supabase.from("applications").select("id, applicant_id, unit_id, bed_id, desired_move_in, status, created_at").order("created_at", { ascending: false }).limit(400),
     supabase
       .from("reservations")
-      .select("id, applicant_id, application_id, unit_id, bed_id, status, hold_until, closed_reason, created_at")
+      .select("id, applicant_id, application_id, unit_id, bed_id, status, source, fee_centavos, booking_code, checked_in_at, hold_until, closed_reason, created_at")
       .order("created_at", { ascending: false })
       .limit(200),
     listPlaces(supabase),
@@ -71,7 +72,10 @@ async function Board() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-medium">Places on hold now</h2>
-        <p className="text-sm text-muted">To hold a place, open the person&apos;s application. A hold takes no payment and ends by itself at the time shown.</p>
+        <p className="text-sm text-muted">
+          To hold a place with no payment, open the person&apos;s application. A place booked online is held once its holding fee is paid. Every hold ends by itself at the time shown. Ending a booking with a paid fee
+          returns the fee: all of it when you decline, the cancellation policy&apos;s share when you cancel.
+        </p>
         {live.length === 0 ? (
           <EmptyState title="Nothing is on hold" />
         ) : (
@@ -83,6 +87,16 @@ async function Board() {
                   <p className="text-sm">
                     For {nameOf(reservation.applicant_id)} · {RESERVATION_STATUS_LABELS[reservation.status]}
                     {reservation.hold_until ? ` until ${formatManilaDateTime(reservation.hold_until)}` : ""}
+                  </p>
+                  <p className="text-sm">
+                    {reservation.source === "online" ? "Booked online" : "Held by staff"}
+                    {reservation.fee_centavos > 0 ? ` · holding fee ${formatPesos(reservation.fee_centavos)}${reservation.status === "active" ? " paid" : " not paid yet"}` : " · no fee"}
+                    {reservation.booking_code ? (
+                      <>
+                        {" · code "}
+                        <span className="font-mono font-medium">{reservation.booking_code}</span>
+                      </>
+                    ) : null}
                   </p>
                   {reservation.application_id ? (
                     <p>
@@ -120,6 +134,8 @@ async function Board() {
                 <p>
                   For {nameOf(reservation.applicant_id)} · {RESERVATION_STATUS_LABELS[reservation.status]}
                   {reservation.closed_reason !== "" ? ` · ${reservation.closed_reason}` : ""}
+                  {reservation.booking_code ? ` · code ${reservation.booking_code}` : ""}
+                  {reservation.checked_in_at ? ` · checked in ${formatManilaDateTime(reservation.checked_in_at)}` : ""}
                 </p>
                 <p className="text-xs text-muted">Made {formatManilaDateTime(reservation.created_at)}</p>
               </li>
@@ -134,7 +150,7 @@ async function Board() {
 export default function BookingsPage() {
   return (
     <>
-      <PageHeading title="Applications and holds" lead="Review applications, approve or decline them, and hold a place for an applicant." />
+      <PageHeading title="Applications and holds" lead="Review applications, approve or decline them, hold a place for an applicant, and follow online bookings. To check a tenant in by booking code, open Check-in." />
       <Suspense fallback={<Loading label="Loading applications…" />}>
         <Board />
       </Suspense>
