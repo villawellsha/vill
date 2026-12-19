@@ -33,6 +33,31 @@ const sent = () =>
   );
 
 describe("HR reminders (job 8)", () => {
+  it("reminds about a waiting leave request too, by the same rules", async () => {
+    const leaveDb = await createTestDb();
+    try {
+      const leaveCast = await createHrCast(leaveDb, await createCast(leaveDb));
+      const leaveKit = hrKit(leaveDb, leaveCast);
+      const { worker } = await leaveKit.team();
+      const [{ id: shift }] = await leaveKit.call<{ id: string }>(leaveCast.hr, "select rentals.save_shift(null, 'Day', '08:00', '17:00', 60) as id");
+      await leaveKit.call(leaveCast.hr, "select rentals.set_schedule($1, $2, $2, $3)", [worker, manilaDay(-2), shift]);
+      const [{ id: type }] = await leaveKit.call<{ id: string }>(leaveCast.hr, "select rentals.save_leave_type(null, 'Unpaid (test)', 0, false, false) as id");
+      const [{ id }] = await leaveKit.call<{ id: string }>(leaveCast.employee, "select rentals.request_leave($1, $2, $2, $3) as id", [type, manilaDay(-2), REASON]);
+      expect(await sendHrReminders(leaveDb.sql, now, { email: fakeEmail({ configured: false }).provider })).toBe(3);
+      const rows = await leaveDb.sql.query<{ user_id: string; title: string; body: string; link: string; dedupe_key: string }>("select user_id, title, body, link, dedupe_key from rentals.notifications where kind = 'hr.pending'");
+      expect(rows.map((row) => row.user_id).sort()).toEqual([leaveCast.supervisor.id, leaveCast.hr.id, leaveCast.admin.id].sort());
+      for (const row of rows) {
+        expect(row.dedupe_key).toBe(`hr:leave:${id}:pending`);
+        expect(row.link).toBe("/admin/hr/leave");
+        expect(`${row.title} ${row.body}`).not.toContain(REASON);
+        expect(`${row.title} ${row.body}`).not.toMatch(/\d/);
+      }
+      expect(await sendHrReminders(leaveDb.sql, now, { email: fakeEmail({ configured: false }).provider })).toBe(0);
+    } finally {
+      await leaveDb.close();
+    }
+  });
+
   it("tells each person who can decide, once per request, and never the employee who asked", async () => {
     const written = await sendHrReminders(db.sql, now, { email: fakeEmail({ configured: false }).provider });
     const rows = await sent();

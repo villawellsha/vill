@@ -39,6 +39,7 @@ const HR_LINKS: Entry[] = [
   { href: "/admin/hr/attendance", label: "Attendance", allows: everyone },
   // Corrections and overtime are decided by a supervisor or HR; payroll only reads attendance.
   { href: "/admin/hr/requests", label: "Corrections and overtime", allows: (powers) => powers.hr || powers.supervisor },
+  { href: "/admin/hr/leave", label: "Leave", allows: everyone },
 ];
 
 export function hrLinks(viewer: Viewer): HrLink[] {
@@ -52,5 +53,6 @@ export const STAFF_LINKS: HrLink[] = [
   { href: "/staff/schedule", label: "My schedule" },
   { href: "/staff/attendance", label: "My attendance" },
   { href: "/staff/overtime", label: "Overtime" },
+  { href: "/staff/leave", label: "My leave" },
   { href: "/staff/documents", label: "My documents" },
 ];

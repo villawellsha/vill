@@ -906,6 +906,36 @@ export type ClockState = {
   today: { time_in: string; time_out: string | null } | null;
   schedule: { shift: string; start_time: string; end_time: string; break_minutes: number } | null;
 };
+export type LeaveTypeRow = Timestamps & { id: string; name: string; yearly_allowance_days: number; is_paid: boolean; carries_over: boolean; active: boolean };
+export type LeaveStatus = RequestStatus | "cancelled";
+export type LeaveRequestRow = Timestamps & {
+  id: string;
+  employee_id: string;
+  leave_type_id: string;
+  start_date: string;
+  end_date: string;
+  /** The scheduled dates inside the range when the request was filed. */
+  leave_dates: string[];
+  reason: string;
+  status: LeaveStatus;
+  requested_by: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string;
+};
+export type LeaveLedgerRow = Timestamps & {
+  id: string;
+  employee_id: string;
+  leave_type_id: string;
+  year: number;
+  kind: "grant" | "use" | "reversal" | "carry_over";
+  days: number;
+  source: "yearly" | "manual" | "request";
+  leave_request_id: string | null;
+  note: string;
+  created_by: string | null;
+};
+export type LeaveBalanceRow = Timestamps & { id: string; employee_id: string; leave_type_id: string; year: number; balance_days: number };
 /*HR-TYPES*/
 
 /** What rentals.operations_dashboard() answers. The money figures are absent for a caretaker. */
@@ -1078,6 +1108,10 @@ export type Database = {
       attendance: { Row: AttendanceRow; Insert: never; Update: never; Relationships: [] };
       attendance_corrections: { Row: AttendanceCorrectionRow; Insert: never; Update: never; Relationships: [] };
       overtime_requests: { Row: OvertimeRequestRow; Insert: never; Update: never; Relationships: [] };
+      leave_types: { Row: LeaveTypeRow; Insert: never; Update: never; Relationships: [] };
+      leave_requests: { Row: LeaveRequestRow; Insert: never; Update: never; Relationships: [] };
+      leave_ledger: { Row: LeaveLedgerRow; Insert: never; Update: never; Relationships: [] };
+      leave_balances: { Row: LeaveBalanceRow; Insert: never; Update: never; Relationships: [] };
       /*HR-TABLES*/
     };
     Views: {
@@ -1304,6 +1338,12 @@ export type Database = {
       request_overtime: { Args: { p_work_date: string; p_minutes: number; p_reason: string; p_employee_id: string | null }; Returns: string };
       decide_overtime: { Args: { p_request_id: string; p_approve: boolean; p_note: string }; Returns: undefined };
       attendance_summary: { Args: { p_employee_id: string; p_from: string; p_to: string }; Returns: AttendanceDay[] };
+      save_leave_type: { Args: { p_id: string | null; p_name: string; p_yearly_allowance_days: number; p_is_paid: boolean; p_carries_over: boolean; p_active: boolean }; Returns: string };
+      open_leave_year: { Args: { p_year: number }; Returns: number };
+      adjust_leave: { Args: { p_employee_id: string; p_leave_type_id: string; p_year: number; p_days: number; p_note: string }; Returns: string };
+      request_leave: { Args: { p_leave_type_id: string; p_start: string; p_end: string; p_reason: string; p_employee_id: string | null }; Returns: string };
+      decide_leave: { Args: { p_request_id: string; p_approve: boolean; p_note: string }; Returns: undefined };
+      cancel_leave: { Args: { p_request_id: string; p_note: string }; Returns: undefined };
       /*HR-FUNCTIONS*/
     };
     Enums: Record<never, never>;

@@ -316,6 +316,24 @@ staff self-service page is sent with `Cache-Control: private, no-store` and `X-R
 - **Settings** (HR → Shifts and settings): grace time `late_grace_minutes` (default 0) and `record_location` (default on).
 - **Reminders.** Scheduled job `send_hr_reminders` tells each person who can decide a waiting correction or overtime request, once, with no name, date or reason in the message.
 
+### Step 20: leave types, balances, requests, ledger (rules 63 to 65)
+
+- **Screens.** HR → **Leave** (requests to decide, approved leave ahead, balances, opening a year, manual entries, leave types). Staff self-service → **My leave** (balances, asking, withdrawing).
+- **Rule 63.** A leave type has a yearly allowance in whole days, is paid or unpaid, and carries over or does not. HR enters the types; none ships with the product.
+- **Rule 64.** A request names a type and a first and last day inside one calendar year. It costs the days the employee is **scheduled to work** inside that range; those dates are copied onto the request when it is filed. The supervisor of that employee or HR decides; nobody but the admin decides their own. A request that overlaps the employee's waiting or approved leave is refused, and so is a paid request for more days than the balance, both when it is filed and again when it is approved. An unpaid type is not held to a balance.
+- **Rule 65.** `leave_balances` is written only by a trigger on `leave_ledger`; a direct write is refused on every connection, and ledger rows cannot be changed or deleted. The four kinds of row:
+
+  | Row | Written by |
+  |---|---|
+  | `grant` | Opening a year (the yearly allowance, once per employee, type and year), or HR adding days by hand with a note |
+  | `carry_over` | Opening a year, for a type that carries over, when something was left of the year before; once |
+  | `use` | Approving a request |
+  | `reversal` | Cancelling an approved leave (its days come back), or HR taking days away by hand with a note |
+
+  Worked by hand: 10 days a year that carry over, 4 left from last year: the new year opens at 14. A leave from a Monday to the next Monday for someone who works Monday to Friday is 6 days: 8 left.
+- **Attendance.** A date of an approved leave shows as on leave, paid or unpaid, and is not an absence.
+- **Reminders.** `send_hr_reminders` now also covers waiting leave requests.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -348,6 +366,7 @@ app's schema.
 | `0022_ticket_cost_and_blocked_status.sql` | column grants that keep a ticket's cost from everyone but `ticket_costs()` (office staff); `set_status()` refuses Available while a blocking ticket is open |
 | `0023_hr_records.sql` | `employees`, `employee_private`, `compensation`, `employee_documents`, the HR role helpers, employee, login-link, private-detail, pay and document functions, policies |
 | `0024_hr_attendance.sql` | `hr_settings`, `shifts`, `schedules`, `holidays`, `attendance`, `attendance_corrections`, `overtime_requests`, the clock, correction and overtime functions, `attendance_summary()`, policies |
+| `0025_hr_leave.sql` | `leave_types`, `leave_requests`, `leave_ledger`, `leave_balances`, the ledger trigger that alone moves a balance, leave functions, `attendance_days()` replaced to mark leave, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

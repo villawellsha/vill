@@ -46,5 +46,6 @@ export async function sendHrReminders(sql: Sql, _now: Date, deps: NotifyDeps): P
   let written = 0;
   written += await remind(sql, deps, "attendance_corrections", "correction", "An attendance correction is waiting", "An attendance correction is waiting for a decision.", "/admin/hr/requests");
   written += await remind(sql, deps, "overtime_requests", "overtime", "An overtime request is waiting", "An overtime request is waiting for a decision.", "/admin/hr/requests");
+  written += await remind(sql, deps, "leave_requests", "leave", "A leave request is waiting", "A leave request is waiting for a decision.", "/admin/hr/leave");
   return written;
 }

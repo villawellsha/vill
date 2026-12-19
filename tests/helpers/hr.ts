@@ -60,3 +60,26 @@ export function manilaDay(offset = 0): string {
 export function manilaInstant(date: string, time: string): string {
   return new Date(`${date}T${time}:00+08:00`).toISOString();
 }
+
+/** `date` moved by `days`, as YYYY-MM-DD. */
+export function plusDays(date: string, days: number): string {
+  const at = new Date(`${date}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + days);
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * A Monday at least three days ahead such that the four weeks from it stay in
+ * one calendar year (a leave request may not cross a year, and a pay period
+ * test wants whole weeks). Near the end of a year it is the first Monday of
+ * the next one.
+ */
+export function comingMonday(): string {
+  let day = manilaDay(3);
+  while (new Date(`${day}T00:00:00Z`).getUTCDay() !== 1) day = plusDays(day, 1);
+  if (plusDays(day, 27).slice(0, 4) !== day.slice(0, 4)) {
+    day = `${Number(day.slice(0, 4)) + 1}-01-01`;
+    while (new Date(`${day}T00:00:00Z`).getUTCDay() !== 1) day = plusDays(day, 1);
+  }
+  return day;
+}
