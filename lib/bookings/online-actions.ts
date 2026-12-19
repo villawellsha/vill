@@ -8,6 +8,7 @@ import { privilegedSql } from "@/lib/db/privileged";
 import { siteUrl } from "@/lib/env";
 import { formReader } from "@/lib/forms/read";
 import { dbMessage } from "@/lib/inventory/errors";
+import { isUuid } from "@/lib/inventory/ids";
 import { tell } from "@/lib/notify/tell";
 import { onlinePayment } from "@/lib/payments/availability";
 import { isPrivatePath } from "@/lib/storage/private-paths";
@@ -106,7 +107,7 @@ export async function checkInAction(_previous: FormState, formData: FormData): P
   if (!who.ok) return { ok: false, message: who.message };
   const { data, error } = await who.supabase.rpc("check_in", { p_code: code });
   if (error || !data) return { ok: false, message: dbMessage(error ?? {}, "The check-in was not recorded. Try again.") };
-  const out = data as { applicant_id?: string | null; reservation_id?: string; place?: string | null };
+  const out = data as { applicant_id?: string | null; reservation_id?: string; place?: string | null; inspection_id?: string | null };
   if (out.applicant_id && out.reservation_id) {
     await tell({
       userId: out.applicant_id,
@@ -117,6 +118,8 @@ export async function checkInAction(_previous: FormState, formData: FormData): P
       dedupeKey: `reservation:${out.reservation_id}:checked_in`,
     });
   }
+  // Rule 49: check-in opens the move-in checklist.
+  if (out.inspection_id && isUuid(out.inspection_id)) redirect(`/admin/checklists/${out.inspection_id}?from=check-in`);
   refresh();
   return { ok: true, message: `Checked in: booking ${code}.` };
 }

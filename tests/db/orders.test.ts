@@ -328,10 +328,13 @@ describe("rule 36: refunds (worked by hand)", () => {
     ]);
     // 6,016,129 − 700,000 = 5,316,129 still applied.
     expect(await kit.payment(paymentId)).toMatchObject({ amount: 6_016_129, applied: 5_316_129, refunded: 700_000 });
-    expect(await ledger(leaseId)).toEqual([
+    const lines = await ledger(leaseId);
+    expect(lines.filter((line) => line.type !== "deposit_received")).toEqual([
       { type: "payment", amount: 6_016_129, direction: "in" },
       { type: "refund", amount: 700_000, direction: "out" },
     ]);
+    // Step 15, rule 41: the deposit part of the payment is also on the ledger as deposit held. It moves no new money.
+    expect(lines.filter((line) => line.type === "deposit_received")).toEqual([{ type: "deposit_received", amount: 2_000_000, direction: "none" }]);
     expect((await one<{ n: number }>("select count(*)::int as n from rentals.audit_log where action = 'refund.requested' and record_id = $1", [made.id])).n).toBe(1);
 
     // A refund can never exceed what was paid: 5,316,129 is left, one centavo more is refused.

@@ -436,8 +436,18 @@ describe("rule 19: ending a lease", () => {
     return { ...made, unit, tenant };
   }
 
+  /** Step 15: fills in and completes the move-out checklist, as office staff. */
+  async function completeMoveOut(leaseId: string) {
+    const [{ id }] = await call(cast.staff, "select rentals.start_move_out($1) as id", [leaseId]);
+    for (const item of await db.sql.query<{ id: string }>("select id from rentals.inspection_items where inspection_id = $1", [id])) {
+      await call(cast.staff, "select rentals.save_inspection_item($1, 'good', '', $2)", [item.id, [`${cast.staff.id}/checklists/${randomUUID()}.jpg`]]);
+    }
+    await call(cast.staff, "select rentals.complete_inspection($1)", [id]);
+  }
+
   it("ends the lease, voids future unpaid charges and returns the unit to available", async () => {
     const { leaseId, unit } = await finishedLease();
+    await completeMoveOut(leaseId);
     // A charge for something still to come, as a later step would make it.
     await db.sql.query("insert into rentals.charges (lease_id, type, amount_centavos, due_date, description) values ($1, 'other', 50000, current_date + 20, 'Test charge')", [leaseId]);
     const before = (await rent(leaseId)).length;
@@ -451,15 +461,19 @@ describe("rule 19: ending a lease", () => {
     expect((await db.sql.query("select 1 from rentals.audit_log where action = 'lease.ended' and record_id = $1", [leaseId])).length).toBe(1);
   });
 
-  it("a lease that has not reached its last day is not ended; after notice with an earlier last day it can be", async () => {
+  it("a lease is not ended until its move-out checklist is completed; then it can be, also before its last day", async () => {
     const tenant = await person();
     const unit = await unitForRent();
     const { leaseId } = await draftLease(tenant, unit);
     await call(cast.staff, "select rentals.save_lease_terms($1, current_date - 40, current_date + 200, $2, 5, 0, 0)", [leaseId, RENT]);
     await call(cast.staff, "select rentals.activate_lease($1)", [leaseId]);
-    await expect(call(cast.staff, "select rentals.end_lease($1, $2)", [leaseId, ""])).rejects.toThrow(/has not reached its last day/);
+    await expect(call(cast.staff, "select rentals.end_lease($1, $2)", [leaseId, ""])).rejects.toThrow(/after its move-out checklist is completed/);
     await call(cast.staff, "select rentals.record_notice($1, current_date - 5, current_date)", [leaseId]);
     expect((await unitState(unit)).status).toBe("notice");
+    // A checklist that is started but not completed is not enough.
+    await call(cast.staff, "select rentals.start_move_out($1)", [leaseId]);
+    await expect(call(cast.staff, "select rentals.end_lease($1, $2)", [leaseId, ""])).rejects.toThrow(/after its move-out checklist is completed/);
+    await completeMoveOut(leaseId);
     await call(cast.staff, "select rentals.end_lease($1, $2)", [leaseId, ""]);
     expect((await unitState(unit)).status).toBe("available");
     // Nothing is billed past the last day.

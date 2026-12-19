@@ -292,10 +292,13 @@ describe("rule 18, completed: rent already paid for days after a new last day", 
     expect(await kit.payment(paymentId)).toMatchObject({ amount: 5_516_129, applied: 5_000_000 });
     expect((await one<{ left: number }>("select rentals.payment_unapplied($1)::int as left", [paymentId])).left).toBe(516_129);
     // Money in equals money applied plus money held: 5,000,000 + 516,129 = 5,516,129.
-    expect((await ledger(leaseId)).map((row) => [row.type, row.amount, row.direction])).toEqual([
+    const lines = (await ledger(leaseId)).map((row) => [row.type, row.amount, row.direction]);
+    expect(lines.filter(([type]) => type !== "deposit_received")).toEqual([
       ["payment", 5_516_129, "in"],
       ["void", 1_000_000, "none"],
     ]);
+    // Step 15, rule 41: the part of that payment applied to the deposit charge is on the ledger as deposit held. It moves no new money.
+    expect(lines.filter(([type]) => type === "deposit_received")).toEqual([["deposit_received", 2_000_000, "none"]]);
     expect(await one("select status, available_from::text from rentals.units where id = $1", [unit])).toEqual({ status: "notice", available_from: "2027-03-16" });
 
     // Running the rent job again changes nothing.

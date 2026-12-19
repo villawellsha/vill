@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ActionButton } from "@/components/forms/action-button";
 import { Facts } from "@/components/inventory/crumbs";
@@ -65,6 +66,11 @@ async function Lookup({ searchParams }: Pick<PageProps<"/admin/check-in">, "sear
           ) : (
             <Notice tone={booking.checked_in_at ? "info" : "warn"}>{booking.problem}</Notice>
           )}
+          {booking.checked_in_at && booking.inspection_id ? (
+            <Link href={`/admin/checklists/${booking.inspection_id}`} className="inline-flex min-h-11 items-center text-brand underline underline-offset-2">
+              Open the move-in checklist
+            </Link>
+          ) : null}
         </Card>
       )}
     </div>

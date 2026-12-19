@@ -12,6 +12,7 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
           { href: "/account/bookings", label: "My bookings" },
           { href: "/account/lease", label: "My lease" },
           { href: "/account/payments", label: "Charges and payments" },
+          { href: "/account/checklists", label: "Checklists" },
         ]} />
       {children}
     </>

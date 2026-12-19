@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Actor, Cast, TestDb } from "./db";
 import { makeListedBed, makeListedUnit } from "./inventory";
 
@@ -85,5 +86,26 @@ export function leasing(db: TestDb, cast: Cast, property: string) {
       [id],
     ))[0];
 
-  return { call, person, unitForRent, bedForRent, applyFor, draftLease, setTerms, activeLease, charges, pay, payment };
+  /**
+   * Fills in and completes a checklist of a lease (rules 19 and 20): every
+   * line gets a condition and one photo. Returns the checklist's id.
+   */
+  async function completeChecklist(leaseId: string, kind: "move_in" | "move_out" = "move_out", options: { by?: { id: string }; condition?: string } = {}) {
+    const by = options.by ?? cast.staff;
+    const [{ id }] = await call(by, kind === "move_in" ? "select rentals.open_move_in($1) as id" : "select rentals.start_move_out($1) as id", [leaseId]);
+    const items = await db.sql.query<{ id: string }>("select id from rentals.inspection_items where inspection_id = $1 order by sort_order", [id]);
+    for (const item of items) {
+      await call(by, "select rentals.save_inspection_item($1, $2, '', $3)", [item.id, options.condition ?? "good", [`${by.id}/checklists/${randomUUID()}.jpg`]]);
+    }
+    await call(by, "select rentals.complete_inspection($1)", [id]);
+    return id;
+  }
+
+  /** Completes the move-out checklist, then ends the lease (rule 19). */
+  async function moveOutAndEnd(leaseId: string, reason = "") {
+    await completeChecklist(leaseId, "move_out");
+    await call(cast.staff, "select rentals.end_lease($1, $2)", [leaseId, reason]);
+  }
+
+  return { completeChecklist, moveOutAndEnd, call, person, unitForRent, bedForRent, applyFor, draftLease, setTerms, activeLease, charges, pay, payment };
 }

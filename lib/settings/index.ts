@@ -20,7 +20,7 @@ type Definition<T> = {
   label: string;
   help: string;
   unit?: string;
-  group: "Booking" | "Leasing" | "Late payment" | "Refunds" | "Utilities" | "Business details";
+  group: "Booking" | "Leasing" | "Late payment" | "Refunds" | "Utilities" | "Checklists" | "Business details";
   isPublic: boolean;
   choices?: readonly { value: string; label: string }[];
   multiline?: boolean;
@@ -198,6 +198,16 @@ export const SETTINGS = {
     group: "Utilities",
     isPublic: false,
   }),
+  checklist_areas: define({
+    kind: "text",
+    schema: z.string().max(2000),
+    default: "",
+    label: "Checklist areas",
+    help: "One per line, for example Walls, Floor, Door. Each new move-in checklist starts with these lines, plus one line for each item of furniture or appliance of the place.",
+    group: "Checklists",
+    isPublic: false,
+    multiline: true,
+  }),
   business_name: define({
     kind: "text",
     schema: shortText,
@@ -260,7 +270,7 @@ export type SettingKey = keyof typeof SETTINGS;
 export type SettingsValues = { [K in SettingKey]: (typeof SETTINGS)[K]["default"] };
 
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
-export const SETTING_GROUPS = ["Booking", "Leasing", "Late payment", "Refunds", "Utilities", "Business details"] as const;
+export const SETTING_GROUPS = ["Booking", "Leasing", "Late payment", "Refunds", "Utilities", "Checklists", "Business details"] as const;
 
 export const SETTING_DEFAULTS = Object.fromEntries(
   SETTING_KEYS.map((key) => [key, SETTINGS[key].default]),

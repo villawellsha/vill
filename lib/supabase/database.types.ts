@@ -364,6 +364,8 @@ export type CheckInLookup = {
   checked_in_at: string | null;
   ready: boolean;
   problem: string | null;
+  /** The move-in checklist of the lease, once it is active (build step 15). */
+  inspection_id?: string | null;
 };
 
 export type BookingEventRow = Timestamps & {
@@ -432,7 +434,7 @@ export type ChargeRow = Timestamps & {
   paid_centavos: number;
 };
 
-export type PaymentMethod = "gateway" | "cash" | "bank" | "ewallet";
+export type PaymentMethod = "gateway" | "cash" | "bank" | "ewallet" | "deposit";
 export type PaymentStatus = "pending_review" | "confirmed" | "rejected";
 
 export type PaymentRow = Timestamps & {
@@ -640,6 +642,64 @@ export type MeterReadingRow = Timestamps & {
   recorded_by: string | null;
 };
 
+export type InspectionKind = "move_in" | "move_out";
+
+/** What completing a move-out checklist did to the deposit (rule 22). */
+export type DepositSummary = {
+  deposit_before_centavos?: number;
+  damages?: { label: string; amount_centavos: number; deducted_centavos: number }[];
+  damage_total_centavos?: number;
+  damage_charge_centavos?: number;
+  damage_charge_id?: string | null;
+  charges?: { charge_id: string; label: string; deducted_centavos: number }[];
+  charges_deducted_centavos?: number;
+  to_refund_centavos?: number;
+};
+
+export type InspectionRow = Timestamps & {
+  id: string;
+  lease_id: string;
+  kind: InspectionKind;
+  status: "draft" | "completed";
+  property_id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  done_by: string | null;
+  completed_at: string | null;
+  tenant_acknowledged_at: string | null;
+  tenant_acknowledged_by: string | null;
+  summary: DepositSummary | null;
+  created_by: string | null;
+};
+
+export type InspectionItemRow = Timestamps & {
+  id: string;
+  inspection_id: string;
+  label: string;
+  asset_id: string | null;
+  condition: AssetCondition | null;
+  note: string;
+  photos: string[];
+  damage_centavos: number;
+  move_in_condition: AssetCondition | null;
+  move_in_item_id: string | null;
+  sort_order: number;
+};
+
+export type DepositTransactionRow = Timestamps & {
+  id: string;
+  lease_id: string;
+  type: "received" | "deduction" | "refund";
+  amount_centavos: number;
+  reason: string;
+  inspection_item_id: string | null;
+  charge_id: string | null;
+  payment_id: string | null;
+  method: "cash" | "bank" | "ewallet" | null;
+  reference: string;
+  created_by: string | null;
+};
+
 type InquiryArgs = { p_listing_id: string; p_name: string; p_mobile: string; p_email: string; p_message: string; p_consent: boolean };
 
 export type Database = {
@@ -770,6 +830,9 @@ export type Database = {
       asset_condition_log: { Row: AssetConditionLogRow; Insert: never; Update: never; Relationships: [] };
       key_log: { Row: KeyLogRow; Insert: never; Update: never; Relationships: [] };
       meter_readings: { Row: MeterReadingRow; Insert: never; Update: never; Relationships: [] };
+      inspections: { Row: InspectionRow; Insert: never; Update: never; Relationships: [] };
+      inspection_items: { Row: InspectionItemRow; Insert: never; Update: never; Relationships: [] };
+      deposit_transactions: { Row: DepositTransactionRow; Insert: never; Update: never; Relationships: [] };
     };
     Views: {
       listings: { Row: ListingRow; Relationships: [] };
@@ -911,6 +974,15 @@ export type Database = {
       };
       delete_meter_reading: { Args: { p_reading_id: string }; Returns: undefined };
       charge_meter_reading: { Args: { p_reading_id: string }; Returns: string };
+      open_move_in: { Args: { p_lease_id: string }; Returns: string };
+      start_move_out: { Args: { p_lease_id: string }; Returns: string };
+      add_inspection_item: { Args: { p_inspection_id: string; p_label: string }; Returns: string };
+      remove_inspection_item: { Args: { p_item_id: string }; Returns: undefined };
+      save_inspection_item: { Args: { p_item_id: string; p_condition: AssetCondition | null; p_note: string; p_photos: string[] }; Returns: undefined };
+      set_item_damage: { Args: { p_item_id: string; p_amount_centavos: number }; Returns: undefined };
+      complete_inspection: { Args: { p_inspection_id: string }; Returns: DepositSummary };
+      acknowledge_inspection: { Args: { p_inspection_id: string }; Returns: undefined };
+      refund_deposit: { Args: { p_lease_id: string; p_amount_centavos: number; p_method: string; p_reference: string; p_note: string }; Returns: string };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

@@ -202,6 +202,8 @@ describe("rule 23: the key log", () => {
     const [row] = await db.sql.query<{ lease_id: string; to_whom: string }>("select lease_id, to_whom from rentals.key_log where unit_id = $1 and key_label = 'Front door 1'", [unit]);
     expect(row).toEqual({ lease_id: leaseId, to_whom: "The tenant" });
 
+    // Rule 19 (step 15): the move-out checklist comes first.
+    await money.completeChecklist(leaseId, "move_out");
     await expect(call(cast.staff, "select rentals.end_lease($1, '')", [leaseId])).rejects.toThrow(/key issued under this lease is still out \(Front door 1, Front door 2\)/);
     await key(cast.caretaker, unit, "Front door 1", "returned");
     await expect(call(cast.staff, "select rentals.end_lease($1, '')", [leaseId])).rejects.toThrow(/still out \(Front door 2\)/);

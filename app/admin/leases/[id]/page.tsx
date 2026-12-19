@@ -10,7 +10,9 @@ import { Card, Loading, Notice, PageHeading } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/session";
 import { recordPaymentAction, voidChargeAction } from "@/lib/billing/actions";
 import { OFFLINE_METHODS, PAYMENT_METHOD_LABELS, chargeBalance, chargesOutstanding } from "@/lib/billing/constants";
-import { formatManilaDateTime, formatManilaDay, manilaDate } from "@/lib/dates";
+import { openChecklistAction } from "@/lib/checklists/actions";
+import { INSPECTION_KIND_LABELS, INSPECTION_STATUS_LABELS, depositHeld } from "@/lib/checklists/constants";
+import { formatManilaDateTime, formatManilaDay } from "@/lib/dates";
 import { isUuid } from "@/lib/inventory/ids";
 import {
   activateLeaseAction,
@@ -42,7 +44,7 @@ async function Lease({ params }: Pick<PageProps<"/admin/leases/[id]">, "params">
   const { data: lease } = await supabase.from("leases").select("*").eq("id", id).maybeSingle();
   if (!lease) notFound();
 
-  const [places, { data: tenant }, { data: charges }, { data: requests }] = await Promise.all([
+  const [places, { data: tenant }, { data: charges }, { data: requests }, { data: inspections }, { data: deposits }] = await Promise.all([
     listPlaces(supabase),
     lease.tenant_id ? supabase.from("tenants").select("*").eq("id", lease.tenant_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase
@@ -52,15 +54,19 @@ async function Lease({ params }: Pick<PageProps<"/admin/leases/[id]">, "params">
       .order("due_date")
       .order("created_at"),
     supabase.from("lease_requests").select("*").eq("lease_id", id).order("created_at", { ascending: false }),
+    supabase.from("inspections").select("id, kind, status, tenant_acknowledged_at").eq("lease_id", id),
+    supabase.from("deposit_transactions").select("type, amount_centavos").eq("lease_id", id),
   ]);
   const [contractLink, idLink] = await Promise.all([
     lease.contract_path ? signedUrl(supabase, lease.contract_path) : Promise.resolve(null),
     tenant?.id_file_path ? signedUrl(supabase, tenant.id_file_path) : Promise.resolve(null),
   ]);
-  const today = manilaDate(new Date());
   const draft = lease.status === "draft";
   const active = lease.status === "active";
-  const reachedEnd = lease.end_date !== null && lease.end_date <= today;
+  const moveIn = (inspections ?? []).find((row) => row.kind === "move_in");
+  const moveOut = (inspections ?? []).find((row) => row.kind === "move_out");
+  const movedOut = moveOut?.status === "completed";
+  const held = depositHeld(deposits ?? []);
   const openCharges = (charges ?? []).filter((charge) => charge.status === "unpaid" || charge.status === "partial");
   const owed = chargesOutstanding(charges ?? []);
   const voidable = (charges ?? []).filter((charge) => charge.status !== "void" && charge.type !== "rent");
@@ -258,6 +264,45 @@ async function Lease({ params }: Pick<PageProps<"/admin/leases/[id]">, "params">
         </Fold>
       ) : null}
 
+      {draft || lease.status === "cancelled" ? null : (
+        <Card className="space-y-3">
+          <h2 className="text-lg font-medium">Checklists and deposit</h2>
+          <ul className="space-y-1 text-sm">
+            {[moveIn, moveOut].map((row) =>
+              row ? (
+                <li key={row.id}>
+                  <Link href={`/admin/checklists/${row.id}`} className="inline-flex min-h-11 items-center text-brand underline underline-offset-2">
+                    {INSPECTION_KIND_LABELS[row.kind]}
+                  </Link>{" "}
+                  · {INSPECTION_STATUS_LABELS[row.status]}
+                  {row.status === "completed" ? (row.tenant_acknowledged_at ? " · acknowledged by the tenant" : " · not yet acknowledged by the tenant") : ""}
+                </li>
+              ) : null,
+            )}
+          </ul>
+          {moveIn ? null : (
+            <ActionButton action={openChecklistAction} hidden={{ lease_id: lease.id, kind: "move_in" }}>
+              Open the move-in checklist
+            </ActionButton>
+          )}
+          {active && !moveOut ? (
+            <>
+              <p className="text-sm">When the tenant is leaving, start the move-out checklist. It begins as a copy of the move-in checklist.</p>
+              <ActionButton action={openChecklistAction} hidden={{ lease_id: lease.id, kind: "move_out" }}>
+                Start the move-out checklist
+              </ActionButton>
+            </>
+          ) : null}
+          <p className="text-sm">
+            Deposit held: <span className="font-medium">{formatPesos(Math.max(0, held))}</span>
+            {movedOut && held > 0 ? " · to be returned to the tenant. " : ". "}
+            <Link href="/admin/finance/deposits" className="text-brand underline underline-offset-2">
+              Open Deposits
+            </Link>
+          </p>
+        </Card>
+      )}
+
       {active ? (
         <>
           <Card className="space-y-3">
@@ -280,9 +325,9 @@ async function Lease({ params }: Pick<PageProps<"/admin/leases/[id]">, "params">
           </Card>
           <Card className="space-y-3">
             <h2 className="text-lg font-medium">End the lease</h2>
-            {reachedEnd ? (
+            {movedOut ? (
               <>
-                <p className="text-sm">Ending voids unpaid charges for anything after today and sets the place to Available. The move-out checklist and the deposit settlement arrive with a later build step.</p>
+                <p className="text-sm">The move-out checklist is completed and the deposit is settled. Ending voids unpaid charges for anything after today and sets the place to Available, or to Maintenance when a blocking ticket is open.</p>
                 <FieldsForm
                   action={endLeaseAction}
                   fields={[{ name: "reason", label: "Note", kind: "text", maxLength: 1000, optional: true }]}
@@ -293,7 +338,7 @@ async function Lease({ params }: Pick<PageProps<"/admin/leases/[id]">, "params">
                 />
               </>
             ) : (
-              <p className="text-sm">This lease runs to {day(lease.end_date)}. It can be ended on or after that day. If the tenant leaves sooner, record notice with the earlier last day first.</p>
+              <p className="text-sm">A lease is ended after its move-out checklist is completed. {moveOut ? "Finish the checklist above first." : "Start the move-out checklist above first."} Every key handed to the tenant must be back, or marked lost.</p>
             )}
           </Card>
         </>

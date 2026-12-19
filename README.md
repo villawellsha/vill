@@ -224,6 +224,20 @@ All three live on the unit page and the bed page in Inventory (meters on the uni
 - **Utility charge.** Office staff turn a reading into **one** `utility` charge on the unit's active lease: what was used × the rate in Settings → Utilities, due 7 days later (a setting). A reading is charged once; if staff void that charge, the reading can be charged again. The rates start at **0, meaning not set** (SPEC §11): nothing is charged until an admin enters them. A unit rented by the bed is not charged from its meter, because the meter is shared; staff decide how to split it.
 - **Meter photos, rule 27.** In the private bucket, under the folder of the person who took the photo. Office staff and that person can open it. For a caretaker to open a photo taken by someone else on their property, the project owner runs `supabase/owner-sql/private_file_links.sql` once (one storage policy; a migration here cannot touch the `storage` schema).
 
+### Step 15: move-in and move-out checklists, damage summary, deposit settlement (rules 14, 19 to 22, 49)
+
+- **Screens.** Back office → **Checklists** (office staff see all; a caretaker sees their properties). The lease page has a "Checklists and deposit" card. Finance → **Deposits**. A tenant has **Checklists** under My account.
+- **Rule 14.** Activating a lease creates its draft move-in checklist in the same transaction. Its lines are the areas listed in Settings → Checklists (one per line; **empty until the owner fills it**) plus one line for each item of furniture or appliance of the place. If both are empty the checklist has one line, "General condition". Lines can be added by hand.
+- **Rule 20.** Each line gets a condition and at least one photo; until then the checklist cannot be completed. A caretaker or office staff complete a move-in checklist. After that nothing on it changes, by any route; the tenant reads it under My account and acknowledges it.
+- **Rule 49.** Check-in now opens the move-in checklist of the lease.
+- **Rule 21.** A move-out checklist is started from the lease page (or from the move-in checklist, which is where a caretaker finds it). It is a copy of the move-in checklist: each line shows its move-in condition next to its move-out condition. Only a line that got worse can carry a damage amount, and only office staff set it.
+- **Rule 22.** Office staff complete the move-out checklist, and that settles the deposit in one transaction: each damage amount is one deduction; then the unpaid charges that are not in the future are paid from what is left, oldest first; damage beyond the deposit becomes **one** `damage` charge. Every step is a `deposit_transactions` row and a ledger line. The charges paid this way show as paid by a payment of method "From the security deposit", with a receipt; that payment is not new money, so its ledger line says no cash moved, and it cannot be refunded.
+- **The refund of what remains** is recorded by office staff on Finance → Deposits **after the money has really been handed back** (cash, bank transfer or e-wallet, with a reference). Nothing is marked refunded by itself. Staff record up to the staff refund limit of Settings; an admin records more. A deposit refund through the payment gateway is **not built**: SPEC §11 leaves it for the owner to confirm.
+- **Deposit received.** Money applied to the deposit charge of a lease is the deposit held (one `received` row and one ledger line that moves no cash; the cash came in with the payment). A refund that takes money back off the deposit charge lowers it.
+- **Rule 19.** A lease is ended only after its move-out checklist is completed. The earlier stand-in ("not before the last day") is gone: the checklist is the gate.
+- **Rules 25 and 26.** Completing a checklist sets the condition of the assets on it, with the checklist named in the asset's history. A completed checklist, each deposit deduction and each deposit refund are in the audit log.
+- **Photos, rule 27.** Private bucket, under the folder of the person who took them. With the owner's storage policy (`supabase/owner-sql/private_file_links.sql`) a caretaker of the property opens them, and the tenant does once the checklist is completed. Without it, office staff and the uploader only.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -250,6 +264,7 @@ app's schema.
 | `0016_orders_gateway.sql` | `orders`, `order_items`, `refunds`, `webhook_events`, checkout, expiry, `order_mark_paid()`, `webhook_record()`, refund functions, policies |
 | `0017_online_booking.sql` | `cancellation_policies`, booking code and snapshots on `reservations`, `start_booking()`, refunds on ending a booking, holding-fee credit in `activate_lease()`, `check_in_lookup()`, `check_in()`, policies |
 | `0018_assets_keys_meters.sql` | `assets`, `asset_condition_log`, `key_log`, `meter_readings`, `record_key()`, `record_meter_reading()`, `charge_meter_reading()`, the key check in `end_lease()`, utility settings, policies |
+| `0019_checklists_deposits.sql` | `inspections`, `inspection_items`, `deposit_transactions`, the move-in checklist on activation, checklist functions, `deposit_settle()`, `refund_deposit()`, payment method `deposit`, the checklist gate in `end_lease()`, check-in opens the checklist, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

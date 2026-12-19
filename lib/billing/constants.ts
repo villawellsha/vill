@@ -7,6 +7,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Cash",
   bank: "Bank transfer",
   ewallet: "E-wallet",
+  deposit: "From the security deposit",
 };
 
 /** Rule 30: what staff may enter by hand. */
