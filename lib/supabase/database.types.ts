@@ -236,6 +236,64 @@ export type FavoriteRow = Timestamps & {
   bed_id: string | null;
 };
 
+export type InquiryRow = Timestamps & {
+  id: string;
+  profile_id: string | null;
+  name: string;
+  mobile: string;
+  email: string;
+  mobile_key: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  message: string;
+  source: "website" | "walk_in" | "phone" | "social" | "referral" | "other";
+  status: "new" | "contacted" | "viewing" | "applied" | "won" | "lost";
+  assigned_to: string | null;
+  lost_reason: string;
+  notes: string;
+  consent_at: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+type InquiryWrite = {
+  name?: string;
+  mobile?: string;
+  email?: string;
+  unit_id?: string | null;
+  bed_id?: string | null;
+  message?: string;
+  source?: InquiryRow["source"];
+  status?: InquiryRow["status"];
+  assigned_to?: string | null;
+  notes?: string;
+};
+
+export type ViewingSlotRow = Timestamps & {
+  id: string;
+  property_id: string;
+  starts_at: string;
+  ends_at: string;
+  capacity: number;
+  staff_id: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type ViewingRow = Timestamps & {
+  id: string;
+  inquiry_id: string;
+  slot_id: string;
+  status: "booked" | "done" | "no_show" | "cancelled";
+  note: string;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type OpenViewingSlot = { slot_id: string; starts_at: string; ends_at: string; places_left: number };
+
+type InquiryArgs = { p_listing_id: string; p_name: string; p_mobile: string; p_email: string; p_message: string; p_consent: boolean };
+
 export type Database = {
   rentals: {
     Tables: {
@@ -311,6 +369,24 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      inquiries: {
+        Row: InquiryRow;
+        Insert: InquiryWrite & { name: string };
+        Update: InquiryWrite & { lost_reason?: string };
+        Relationships: [];
+      };
+      viewing_slots: {
+        Row: ViewingSlotRow;
+        Insert: { property_id: string; starts_at: string; ends_at: string; capacity?: number; staff_id?: string | null };
+        Update: { starts_at?: string; ends_at?: string; capacity?: number; staff_id?: string | null };
+        Relationships: [];
+      };
+      viewings: {
+        Row: ViewingRow;
+        Insert: { inquiry_id: string; slot_id: string; note?: string };
+        Update: { status?: ViewingRow["status"]; note?: string };
+        Relationships: [];
+      };
     };
     Views: {
       listings: { Row: ListingRow; Relationships: [] };
@@ -340,6 +416,9 @@ export type Database = {
         Args: { p_unit_id: string | null; p_bed_id: string | null; p_status: string; p_reason: string };
         Returns: string;
       };
+      submit_inquiry: { Args: InquiryArgs; Returns: string };
+      book_viewing: { Args: InquiryArgs & { p_slot_id: string }; Returns: string };
+      open_viewing_slots: { Args: { p_listing_id: string }; Returns: OpenViewingSlot[] };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

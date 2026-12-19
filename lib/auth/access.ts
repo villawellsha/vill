@@ -27,6 +27,8 @@ const RULES: Rule[] = [
   { prefix: "/admin/settings", allows: adminOnly },
   // Owner details are for office staff; a caretaker sees the rest of Inventory for their properties.
   { prefix: "/admin/inventory/owners", allows: office },
+  // Leads hold people's contact details: office staff only (SPEC §6.3).
+  { prefix: "/admin/leads", allows: office },
   { prefix: "/admin", allows: backOffice },
   { prefix: "/staff", allows: employees },
   { prefix: "/account", allows: anyone },

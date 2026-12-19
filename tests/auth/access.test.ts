@@ -53,6 +53,14 @@ describe("route protection", () => {
     }
   });
 
+  it("/admin/leads is for office staff: a caretaker does not see people's inquiries (SPEC §6.3)", () => {
+    for (const path of ["/admin/leads", "/admin/leads/viewings", "/admin/leads/00000000-0000-4000-8000-000000000001"]) {
+      const result = Object.fromEntries(ROLES.map((role) => [role, decideAccess(path, who(role))]));
+      expect(result, path).toEqual({ tenant: "forbidden", employee: "forbidden", caretaker: "forbidden", staff: "allow", admin: "allow" });
+      expect(decideAccess(path, null), path).toBe("sign-in");
+    }
+  });
+
   it("/admin/hr is for admin and for anyone holding an hr_role, whatever their role", () => {
     for (const role of ROLES) {
       for (const hrRole of HR_ROLES) {

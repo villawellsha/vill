@@ -82,10 +82,26 @@ sign-in is not set up.
   9 add the rest with new migrations. No screen writes to them yet.
 - Public site: `/` and `/search` (area, type, price range, move-in date; list and map), `/areas/<slug>`,
   `/listings/<id>` (photos, description, house rules, cost to move in), `/favorites` for signed-in
-  people. "Apply", "Ask a question" and "Schedule a viewing" lead to a page that says the step is not
-  open yet.
+  people.
 - The cost to move in is computed in one place, `rentals.move_in_cost_breakdown()`, and read through
   `rentals.move_in_cost(unit, bed)`. Checkout will use the same function.
+
+## What is built (phase C: build steps 7 to 9)
+
+### Step 7: leads and viewings (rule 51)
+
+- A listing page's "Ask a question" (`/listings/<id>/ask`) and "Schedule a viewing" (`/listings/<id>/viewing`)
+  are open to everyone, signed in or not. A visitor has no privilege on the tables: the forms go through
+  `rentals.submit_inquiry()` and `rentals.book_viewing()`, which check that the place is on show, that the
+  privacy notice was agreed to, and a rate limit (five messages an hour per email address or mobile number).
+- `/admin/leads` is the inquiry board for staff and admins: every inquiry by stage, add a walk-in or a
+  phone call, assign it, move it on. An inquiry only moves forward (New, Contacted, Viewing, Applied);
+  Lost needs a reason; Won is set only by a lease activation.
+- `/admin/leads/viewings` is the viewing calendar: times per property with a capacity, who is booked, and
+  what happened. A time takes no more bookings than its capacity, and one person (same login, email or
+  mobile number) cannot hold two viewings at the same time. Both are enforced by a trigger on every path.
+- A visitor without a login gets no message from this site after sending a form, and the page says so:
+  notifications are tied to a login. Staff are notified in the app (and by email when email is configured).
 
 ### What a visitor can see, and how fast a change shows
 
@@ -128,6 +144,7 @@ app's schema.
 | `0008_inventory.sql` | `owners`, full `properties`, `units`, `beds`, `unit_media`, publish and terms rules, policies |
 | `0009_status.sql` | `status_log`, `status_apply()`, `set_status()`, derived status, minimal `leases` and `reservations` with the rule 7 unique indexes |
 | `0010_public_site.sql` | visitor policies and column grants (rule 4), views `listings` and `listing_areas`, `search_listings()`, `move_in_cost()`, `favorites` |
+| `0011_leads_viewings.sql` | `inquiries`, `viewing_slots`, `viewings`, the stage, capacity and overlap triggers of rule 51, `submit_inquiry()`, `book_viewing()`, `open_viewing_slots()`, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

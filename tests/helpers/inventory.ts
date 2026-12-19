@@ -87,3 +87,21 @@ export async function applyStatus(
     ]),
   );
 }
+
+/** A whole unit a visitor can see: ready (rule 12), available and published (rule 4). */
+export async function makeListedUnit(db: TestDb, propertyId: string, fields: Fields = {}) {
+  const id = await makeReadyUnit(db, propertyId, fields);
+  await applyStatus(db, { unitId: id }, "available");
+  await db.sql.query("update rentals.units set published = true where id = $1", [id]);
+  return id;
+}
+
+/** A published by-the-bed room with one listed bed. */
+export async function makeListedBed(db: TestDb, propertyId: string, fields: Fields = {}) {
+  const unitId = await makeReadyBedUnit(db, propertyId);
+  await db.sql.query("update rentals.units set published = true where id = $1", [unitId]);
+  const bedId = await makeBed(db, unitId, { monthly_rent_centavos: 400_000, ...fields });
+  await applyStatus(db, { bedId }, "available");
+  await db.sql.query("update rentals.beds set published = true where id = $1", [bedId]);
+  return { unitId, bedId };
+}

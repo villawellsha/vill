@@ -3,7 +3,7 @@ import "server-only";
 import { supabaseConfigured } from "@/lib/env";
 import { isUuid } from "@/lib/inventory/ids";
 import { createPublicClient } from "@/lib/supabase/public";
-import type { ListingAreaRow, ListingRow, MoveInCost } from "@/lib/supabase/database.types";
+import type { ListingAreaRow, ListingRow, MoveInCost, OpenViewingSlot } from "@/lib/supabase/database.types";
 import { searchArgs, type SearchFilters } from "./search";
 
 /**
@@ -79,4 +79,13 @@ export async function getMoveInCost(listing: Pick<ListingRow, "kind" | "unit_id"
     p_bed_id: listing.kind === "bed" ? listing.bed_id : null,
   });
   return error ? null : data;
+}
+
+/** The viewing times still open for a listing. Answered by the database for what a visitor may see. */
+export async function getOpenViewingSlots(listingId: string): Promise<Loaded<OpenViewingSlot[]>> {
+  if (!isUuid(listingId)) return { ok: true, data: [] };
+  if (!supabaseConfigured()) return NOT_CONFIGURED;
+  const supabase = await createPublicClient();
+  const { data, error } = await supabase.rpc("open_viewing_slots", { p_listing_id: listingId });
+  return error || !data ? FAILED : { ok: true, data };
 }

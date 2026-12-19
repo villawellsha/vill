@@ -8,15 +8,13 @@ import { isUuid } from "@/lib/inventory/ids";
 export const metadata: Metadata = { title: "Coming next", robots: { index: false } };
 
 /**
- * "Apply", "Ask a question" and "Schedule a viewing" are built in the next
- * steps (SPEC §9, steps 7 and 8). Until then each button leads here, to a
- * page that says so plainly, instead of to a dead link or a form that sends
- * nothing.
+ * "Apply" is built in the next step (SPEC §9, step 8). Until then the button
+ * leads here, to a page that says so plainly, instead of to a dead link or a
+ * form that sends nothing. "Ask a question" and "Schedule a viewing" have
+ * their own pages beside this one.
  */
 const STEPS: Record<string, { title: string; what: string }> = {
   apply: { title: "Apply for this place", what: "Applying online" },
-  ask: { title: "Ask a question", what: "Sending a question" },
-  viewing: { title: "Schedule a viewing", what: "Booking a viewing" },
 };
 
 async function ComingNext({ params }: Pick<PageProps<"/listings/[id]/[step]">, "params">) {
