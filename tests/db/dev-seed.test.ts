@@ -21,7 +21,12 @@ describe("no invented business data in the product", () => {
 
   it("no migration inserts into an inventory table", () => {
     for (const file of migrationFiles()) {
-      const text = readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), "utf8").replace(/--.*$/gm, "");
+      // Function bodies ($$ … $$) are left out: a rule such as "staff hold a
+      // place" writes its row when a person uses it, not when the migration
+      // runs. The row counts in the test above cover what a migration leaves.
+      const text = readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), "utf8")
+        .replace(/--.*$/gm, "")
+        .replace(/\$\$[\s\S]*?\$\$/g, "");
       expect(text, file).not.toMatch(/insert\s+into\s+rentals\.(owners|properties|units|beds|unit_media|leases|reservations)\b/i);
     }
   });

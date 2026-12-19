@@ -6,7 +6,11 @@ export const metadata: Metadata = { title: "My account" };
 export default function AccountLayout({ children }: LayoutProps<"/account">) {
   return (
     <>
-      <AreaNav label="My account" links={[{ href: "/account", label: "Overview" }]} />
+      <AreaNav label="My account" links={[
+          { href: "/account", label: "Overview" },
+          { href: "/account/applications", label: "My applications" },
+          { href: "/account/bookings", label: "My bookings" },
+        ]} />
       {children}
     </>
   );

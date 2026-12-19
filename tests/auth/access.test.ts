@@ -61,6 +61,21 @@ describe("route protection", () => {
     }
   });
 
+  it("/admin/bookings is for office staff: applications carry IDs (SPEC §4)", () => {
+    for (const path of ["/admin/bookings", "/admin/bookings/applications/00000000-0000-4000-8000-000000000001"]) {
+      const result = Object.fromEntries(ROLES.map((role) => [role, decideAccess(path, who(role))]));
+      expect(result, path).toEqual({ tenant: "forbidden", employee: "forbidden", caretaker: "forbidden", staff: "allow", admin: "allow" });
+      expect(decideAccess(path, null), path).toBe("sign-in");
+    }
+  });
+
+  it("a person's own applications and bookings need a login and nothing more", () => {
+    for (const path of ["/account/applications", "/account/bookings"]) {
+      for (const role of ROLES) expect(decideAccess(path, who(role)), `${path} ${role}`).toBe("allow");
+      expect(decideAccess(path, null), path).toBe("sign-in");
+    }
+  });
+
   it("/admin/hr is for admin and for anyone holding an hr_role, whatever their role", () => {
     for (const role of ROLES) {
       for (const hrRole of HR_ROLES) {

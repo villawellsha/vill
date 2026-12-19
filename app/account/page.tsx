@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Card, EmptyState, Loading, PageHeading } from "@/components/ui";
+import { Card, Loading, PageHeading } from "@/components/ui";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { requireAccess } from "@/lib/auth/session";
 import { ProfileForm } from "./profile-form";
@@ -9,9 +9,21 @@ async function Overview() {
   const viewer = await requireAccess("/account");
   return (
     <div className="space-y-6">
-      <EmptyState title="Nothing to show yet">
-        Your applications, bookings, lease and payments will appear here.
-      </EmptyState>
+      <Card>
+        <h2 className="text-lg font-medium">Your rentals</h2>
+        <ul className="mt-2 space-y-1">
+          <li>
+            <Link href="/account/applications" className="inline-flex min-h-11 items-center text-brand underline underline-offset-2">
+              My applications
+            </Link>
+          </li>
+          <li>
+            <Link href="/account/bookings" className="inline-flex min-h-11 items-center text-brand underline underline-offset-2">
+              My bookings
+            </Link>
+          </li>
+        </ul>
+      </Card>
       <Card>
         <h2 className="text-lg font-medium">Your details</h2>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">

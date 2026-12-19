@@ -33,14 +33,15 @@ describe("/api/cron", () => {
     }
   });
 
-  it("with the right secret, runs the job list: empty at this step", async () => {
+  it("with the right secret, runs the job list; with no database connection each job is reported as failed, by name only", async () => {
     vi.stubEnv("CRON_SECRET", "s3cret-value");
+    vi.stubEnv("DATABASE_URL", "");
     const response = await call("Bearer s3cret-value");
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(500);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = await response.json();
-    expect(body).toMatchObject({ ok: true, ran: [], failed: [] });
-    expect(body.pending).toEqual([...JOB_ORDER]);
+    expect(body).toMatchObject({ ok: false, ran: [], failed: registeredJobs() });
+    expect([...body.failed, ...body.pending].sort()).toEqual([...JOB_ORDER].sort());
   });
 });
 
@@ -61,8 +62,8 @@ describe("the job list", () => {
     ]);
   });
 
-  it("no job is registered yet", () => {
-    expect(registeredJobs()).toEqual([]);
+  it("the jobs built so far are registered: holds expire from build step 8 (rule 50)", () => {
+    expect(registeredJobs()).toEqual(["expire_holds"]);
   });
 
   it("runs registered jobs in the fixed order, whatever order they were registered in", async () => {

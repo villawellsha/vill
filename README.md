@@ -103,6 +103,17 @@ sign-in is not set up.
 - A visitor without a login gets no message from this site after sending a form, and the page says so:
   notifications are tied to a login. Staff are notified in the app (and by email when email is configured).
 
+### Step 8: applications and staff holds (rules 13, 48, 50)
+
+- **Apply** on a listing (`/listings/<id>/apply`) needs a login. The form asks for a move-in date, months, number of people, employer or school, and an optional photo or scan of an ID. The ID goes from the browser straight to the private bucket under the applicant's own folder (`<user id>/ids/<random>.<ext>`); only that person and office staff can open it, through a link that lasts 10 minutes.
+- Rule 13: one open application per person per unit or bed, held by two partial unique indexes. Applying moves the person's open inquiry about the same place to `applied`.
+- **My applications** (`/account/applications`): status, add or replace the ID, withdraw. **My bookings** (`/account/bookings`): places held for the person, with the time the hold ends, and a cancel button.
+- **Applications and holds** (`/admin/bookings`, office staff only): review, approve, or decline with a reason (rule 48). From an application, staff can **hold the place**: an `active` reservation with no fee, for the number of days in the `hold_days` setting unless another number (1 to 90) is typed. The place becomes Reserved and leaves the public site (rules 3 and 4). Declining or withdrawing the application, or cancelling or declining the hold, frees the place in the same transaction (rule 8).
+- Rule 50: the scheduled job `expire_holds` ends holds past their time, frees the place and tells the applicant and the office once. It is safe to run twice.
+- Every change to a reservation is written to `booking_events` by a trigger; that table cannot be edited.
+- Approving sets the status only at this step; the tenant record and the draft lease join it in step 9. Paid reservations, the booking code and refunds arrive with steps 12 and 13.
+- The applicant is told in the app (and by email when email is set up). When that cannot be done, the screen says so.
+
 ### What a visitor can see, and how fast a change shows
 
 A visitor reads the database as `anon`. Row Level Security lets `anon` read a unit or bed only when it
@@ -145,6 +156,7 @@ app's schema.
 | `0009_status.sql` | `status_log`, `status_apply()`, `set_status()`, derived status, minimal `leases` and `reservations` with the rule 7 unique indexes |
 | `0010_public_site.sql` | visitor policies and column grants (rule 4), views `listings` and `listing_areas`, `search_listings()`, `move_in_cost()`, `favorites` |
 | `0011_leads_viewings.sql` | `inquiries`, `viewing_slots`, `viewings`, the stage, capacity and overlap triggers of rule 51, `submit_inquiry()`, `book_viewing()`, `open_viewing_slots()`, policies |
+| `0012_applications_holds.sql` | `applications` (rule 13 indexes), the rest of `reservations`, `booking_events`, `submit_application()`, review, approve and decline functions, `place_hold()`, `end_reservation()`, `expire_holds()`, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

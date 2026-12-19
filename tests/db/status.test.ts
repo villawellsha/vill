@@ -562,12 +562,18 @@ describe("status_log: policies", () => {
   });
 });
 
-describe("leases and reservations (smallest form): policies", () => {
+// Reading opened with the step that built each table out (reservations: step 8,
+// tests/db/bookings.test.ts). Direct writes stay closed to every role.
+const READ_OPENED: ReadonlySet<string> = new Set(["reservations"]);
+
+describe("leases and reservations: policies on direct access", () => {
   for (const table of ["leases", "reservations"] as const) {
     for (const role of ["tenant", "employee", "caretaker", "staff", "admin"] as const) {
-      it(`${table}: ${role} can neither read nor write it yet`, async () => {
+      it(`${table}: ${role} cannot write it directly${READ_OPENED.has(table) ? "" : ", nor read it yet"}`, async () => {
         const unitId = await availableUnit();
-        await expect(db.as(cast[role], (run) => run(`select id from rentals.${table}`))).rejects.toThrow(/permission denied/);
+        if (!READ_OPENED.has(table)) {
+          await expect(db.as(cast[role], (run) => run(`select id from rentals.${table}`))).rejects.toThrow(/permission denied/);
+        }
         await expect(
           db.as(cast[role], (run) => run(`insert into rentals.${table} (unit_id, status) values ($1, 'active')`, [unitId])),
         ).rejects.toThrow(/permission denied/);

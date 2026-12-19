@@ -1,4 +1,8 @@
+import { expireHolds } from "@/lib/bookings/jobs";
 import type { Sql } from "@/lib/db/sql";
+import { siteUrl } from "@/lib/env";
+import { getEmailProvider } from "@/lib/notify/email";
+import type { NotifyDeps } from "@/lib/notify/notify";
 
 /**
  * The scheduled route's jobs, in the fixed order of SPEC §8.3. A build step
@@ -10,7 +14,7 @@ import type { Sql } from "@/lib/db/sql";
  */
 export const JOB_ORDER = [
   "expire_unpaid_orders", //         1. rules 29, 43   (build step 12/13)
-  "expire_holds", //                 2. rules 50, 34   (step 13)
+  "expire_holds", //                 2. rules 50, 34   (step 8: staff holds; step 13: refunds)
   "retry_pending_refunds", //        3.                (step 12)
   "create_missing_rent_charges", //  4. rule 15        (step 9)
   "add_late_fees", //                5. rule 39        (step 10)
@@ -34,8 +38,19 @@ export type JobContext = {
 export type Job = (context: JobContext) => Promise<void>;
 export type JobRegistry = Partial<Record<JobName, Job>>;
 
-/** No jobs yet: each arrives with the build step that owns its rule. */
-export const JOBS: JobRegistry = {};
+function database(context: JobContext): Sql {
+  if (!context.sql) throw new Error("This job needs the database connection.");
+  return context.sql();
+}
+
+const notifyDeps = (): NotifyDeps => ({ email: getEmailProvider(), siteUrl: siteUrl() });
+
+/** Each job arrives with the build step that owns its rule. */
+export const JOBS: JobRegistry = {
+  expire_holds: async (context) => {
+    await expireHolds(database(context), context.now, notifyDeps());
+  },
+};
 
 export function registeredJobs(registry: JobRegistry = JOBS): JobName[] {
   return JOB_ORDER.filter((name) => registry[name] !== undefined);

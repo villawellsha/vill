@@ -292,6 +292,55 @@ export type ViewingRow = Timestamps & {
 
 export type OpenViewingSlot = { slot_id: string; starts_at: string; ends_at: string; places_left: number };
 
+export type ApplicationStatus = "submitted" | "under_review" | "approved" | "declined" | "withdrawn";
+
+export type ApplicationRow = Timestamps & {
+  id: string;
+  applicant_id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  desired_move_in: string;
+  stay_months: number | null;
+  occupants: number;
+  employer_or_business: string;
+  id_file_path: string | null;
+  status: ApplicationStatus;
+  decision_note: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  inquiry_id: string | null;
+  consent_at: string;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type ReservationStatus = "pending_payment" | "active" | "converted" | "expired" | "cancelled" | "declined";
+
+export type ReservationRow = Timestamps & {
+  id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  status: ReservationStatus;
+  applicant_id: string | null;
+  application_id: string | null;
+  source: "staff" | "online";
+  hold_until: string | null;
+  fee_centavos: number;
+  note: string;
+  closed_reason: string;
+  closed_at: string | null;
+  closed_by: string | null;
+  created_by: string | null;
+};
+
+export type BookingEventRow = Timestamps & {
+  id: string;
+  reservation_id: string;
+  event: "created" | "activated" | "converted" | "expired" | "cancelled" | "declined" | "checked_in" | "note";
+  actor_id: string | null;
+  note: string;
+};
+
 type InquiryArgs = { p_listing_id: string; p_name: string; p_mobile: string; p_email: string; p_message: string; p_consent: boolean };
 
 export type Database = {
@@ -369,6 +418,9 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      applications: { Row: ApplicationRow; Insert: never; Update: never; Relationships: [] };
+      reservations: { Row: ReservationRow; Insert: never; Update: never; Relationships: [] };
+      booking_events: { Row: BookingEventRow; Insert: never; Update: never; Relationships: [] };
       inquiries: {
         Row: InquiryRow;
         Insert: InquiryWrite & { name: string };
@@ -418,6 +470,26 @@ export type Database = {
       };
       submit_inquiry: { Args: InquiryArgs; Returns: string };
       book_viewing: { Args: InquiryArgs & { p_slot_id: string }; Returns: string };
+      place_title: { Args: { p_unit_id: string | null; p_bed_id: string | null }; Returns: string | null };
+      submit_application: {
+        Args: {
+          p_listing_id: string;
+          p_move_in: string;
+          p_stay_months: number | null;
+          p_occupants: number;
+          p_employer: string;
+          p_id_path: string | null;
+          p_consent: boolean;
+        };
+        Returns: string;
+      };
+      attach_application_id: { Args: { p_application_id: string; p_id_path: string }; Returns: undefined };
+      withdraw_application: { Args: { p_application_id: string }; Returns: undefined };
+      start_application_review: { Args: { p_application_id: string }; Returns: undefined };
+      approve_application: { Args: { p_application_id: string; p_note: string }; Returns: undefined };
+      decline_application: { Args: { p_application_id: string; p_reason: string }; Returns: undefined };
+      place_hold: { Args: { p_application_id: string; p_days: number | null; p_note: string }; Returns: string };
+      end_reservation: { Args: { p_reservation_id: string; p_status: "cancelled" | "declined"; p_reason: string }; Returns: undefined };
       open_viewing_slots: { Args: { p_listing_id: string }; Returns: OpenViewingSlot[] };
     };
     Enums: Record<never, never>;
