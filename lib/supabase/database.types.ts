@@ -727,6 +727,49 @@ export type MaintenanceTicketRow = Timestamps & {
 /** A tenant's own ticket: no cost. */
 export type MyTicket = Pick<MaintenanceTicketRow, "id" | "number" | "lease_id" | "unit_id" | "bed_id" | "title" | "description" | "status" | "resolution_note" | "photos" | "created_at" | "closed_at">;
 
+export type ExpenseCategory = "repairs" | "utilities" | "payroll" | "taxes" | "insurance" | "supplies" | "other";
+
+export type ExpenseRow = Timestamps & {
+  id: string;
+  expense_date: string;
+  property_id: string | null;
+  category: ExpenseCategory;
+  amount_centavos: number;
+  description: string;
+  receipt_path: string | null;
+  ticket_id: string | null;
+  status: "active" | "void";
+  voided_at: string | null;
+  voided_by: string | null;
+  void_reason: string;
+  created_by: string | null;
+};
+
+/** What rentals.operations_dashboard() answers. The money figures are absent for a caretaker. */
+export type OperationsDashboard = {
+  today: string;
+  week_end: string;
+  money: boolean;
+  places: Record<string, number>;
+  arrivals: { day: string; property: string; place: string; kind: "lease" | "hold" }[];
+  arrivals_count: number;
+  move_outs: { day: string; property: string; place: string }[];
+  move_outs_count: number;
+  open_tickets: number;
+  blocking_tickets: number;
+  expiring_leases: number;
+  expiring_holds: number;
+  due_this_week_count?: number;
+  due_this_week_centavos?: number;
+  overdue_count?: number;
+  overdue_centavos?: number;
+  proofs_to_review?: number;
+};
+
+type ReportRow = Record<string, string | number | null>;
+type ReportPeriodArgs = { p_from: string; p_to: string; p_property_id?: string | null };
+type ReportArgs = { p_property_id?: string | null };
+
 type InquiryArgs = { p_listing_id: string; p_name: string; p_mobile: string; p_email: string; p_message: string; p_consent: boolean };
 
 export type Database = {
@@ -861,6 +904,7 @@ export type Database = {
       inspection_items: { Row: InspectionItemRow; Insert: never; Update: never; Relationships: [] };
       deposit_transactions: { Row: DepositTransactionRow; Insert: never; Update: never; Relationships: [] };
       maintenance_tickets: { Row: MaintenanceTicketRow; Insert: never; Update: never; Relationships: [] };
+      expenses: { Row: ExpenseRow; Insert: never; Update: never; Relationships: [] };
     };
     Views: {
       listings: { Row: ListingRow; Relationships: [] };
@@ -1033,6 +1077,19 @@ export type Database = {
       cancel_my_ticket: { Args: { p_ticket_id: string }; Returns: undefined };
       set_ticket_cost: { Args: { p_ticket_id: string; p_cost_centavos: number }; Returns: undefined };
       my_tickets: { Args: Record<never, never>; Returns: MyTicket[] };
+      record_expense: {
+        Args: { p_expense_date: string; p_property_id: string | null; p_category: string; p_amount_centavos: number; p_description: string; p_receipt_path: string | null };
+        Returns: string;
+      };
+      edit_expense: { Args: { p_expense_id: string; p_description: string; p_receipt_path: string | null }; Returns: undefined };
+      void_expense: { Args: { p_expense_id: string; p_reason: string }; Returns: undefined };
+      report_rent_roll: { Args: ReportArgs; Returns: ReportRow[] };
+      report_collections: { Args: ReportPeriodArgs; Returns: ReportRow[] };
+      report_arrears: { Args: ReportArgs; Returns: ReportRow[] };
+      report_deposit_liability: { Args: ReportArgs; Returns: ReportRow[] };
+      report_occupancy: { Args: ReportArgs; Returns: ReportRow[] };
+      report_expenses: { Args: ReportPeriodArgs; Returns: ReportRow[] };
+      operations_dashboard: { Args: Record<never, never>; Returns: OperationsDashboard };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

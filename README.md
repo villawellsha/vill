@@ -250,6 +250,20 @@ All three live on the unit page and the bed page in Inventory (meters on the uni
 - **Photos, rule 27.** Private bucket, as for checklists. With the owner's storage policy the property's caretakers and the tenant who reported the ticket can open them.
 - **Messages.** A tenant's new ticket tells the office and the caretakers of that property; resolving or cancelling it tells the tenant.
 
+### Step 17: expenses, operations dashboard, reports with CSV (rules 70, 72 to 74)
+
+- **Screens.** Back office → **Operations** (the first page), **Reports**, and Finance → **Expenses**.
+- **Expenses, rule 73.** A date, a property or none (overhead), a kind (repairs, utilities, payroll, taxes, insurance, supplies, other), an amount, an optional note and an optional receipt file (private bucket, folder `expenses`). Recorded by office staff.
+- **Rule 72.** Resolving a maintenance ticket with a cost makes exactly one Repairs expense for that ticket, dated the day it was resolved. Changing the cost on the ticket changes that expense; a cost of 0 voids it and a new cost brings the same row back. It is never voided by hand, and there is never a second one. Tickets resolved with a cost before this step got their expense when the migration ran.
+- **Rule 74.** The amount, date, kind and property of an expense never change: the **admin** voids it with a reason, and the correct one is entered as a new expense. Only the note and the receipt can be changed. Voids and changes are in the audit log. An expense is never deleted.
+- **Payroll cost is HR data.** An expense of kind Payroll is recorded and read only by the admin and by a person whose HR role is `payroll`; the row policy refuses office staff, caretakers, employees and tenants, and the expenses report leaves it out for office staff. It takes no receipt file here, because office staff can open every file in the private bucket.
+- **Reports.** Rent roll, collections, arrears aging, deposit liability, occupancy and expenses. Office staff only. Each has a property filter (collections and expenses also a period, by default this month so far), shows totals, and downloads as a CSV file with every row. Money in the file is plain pesos (`1234.50`); a cell that a spreadsheet would run as a formula is made plain text.
+  - *Collections* counts confirmed payments by the day they were paid. A charge paid out of a security deposit is not counted: that money was collected when the deposit was paid.
+  - *Arrears aging* is what is past its due date today, in columns of 1 to 30, 31 to 60, 61 to 90 and over 90 days.
+  - *Occupancy* is how things stand today: occupied places (lease active, including on notice) out of places on offer (not draft, not inactive). Occupancy over a period comes with the daily snapshot of rule 71 in step 22.
+- **Rule 70.** Each report is one function in `lib/kpi/reports.ts` asking one database function; the screen and the CSV file both call it. The dashboard is `lib/kpi/operations.ts`.
+- **Operations dashboard.** Units and beds by status; arrivals and move-outs this week (today and the next six days); charges due this week and overdue; proofs to review; open and blocking tickets; leases ending within 30 days and holds lapsing within 48 hours. A caretaker sees only their own properties and no money. Nobody's name is on it.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -278,6 +292,7 @@ app's schema.
 | `0018_assets_keys_meters.sql` | `assets`, `asset_condition_log`, `key_log`, `meter_readings`, `record_key()`, `record_meter_reading()`, `charge_meter_reading()`, the key check in `end_lease()`, utility settings, policies |
 | `0019_checklists_deposits.sql` | `inspections`, `inspection_items`, `deposit_transactions`, the move-in checklist on activation, checklist functions, `deposit_settle()`, `refund_deposit()`, payment method `deposit`, the checklist gate in `end_lease()`, check-in opens the checklist, policies |
 | `0020_maintenance.sql` | `maintenance_tickets`, ticket functions, blocking tickets and status (rule 10), `leases_sync_status()` and `reservations_sync_status()` replaced for rule 19, `my_tickets()`, policies |
+| `0021_expenses_reports.sql` | `expenses`, `record_expense()`, `edit_expense()`, `void_expense()`, the ticket cost trigger (rule 72), the six `report_*()` functions, `operations_dashboard()`, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests
@@ -311,7 +326,7 @@ caretaker signs up like anyone, then an admin sets their role on `/admin/users`.
 ## Layout
 
 `app/` routes · `components/` hand-written UI · `lib/<module>/` rules (`auth`, `settings`, `notify`,
-`storage`, `cron`, `db`, `supabase`, `inventory`, `listings`) · `proxy.ts` session refresh and route protection ·
+`storage`, `cron`, `db`, `supabase`, `inventory`, `listings`, `expenses`, `kpi`) · `proxy.ts` session refresh and route protection ·
 `supabase/migrations/` schema and policies · `tests/` unit and policy tests.
 
 ## Deployment

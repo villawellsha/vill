@@ -69,6 +69,15 @@ describe("route protection", () => {
     }
   });
 
+  it("/admin/reports and /admin/finance/expenses are for office staff; the payroll officer gets no money screen through hr_role (SPEC §4, §6.3)", () => {
+    for (const path of ["/admin/reports", "/admin/reports/rent-roll", "/admin/reports/collections/csv", "/admin/finance/expenses"]) {
+      const result = Object.fromEntries(ROLES.map((role) => [role, decideAccess(path, who(role))]));
+      expect(result, path).toEqual({ tenant: "forbidden", employee: "forbidden", caretaker: "forbidden", staff: "allow", admin: "allow" });
+      expect(decideAccess(path, who("employee", "payroll")), path).toBe("forbidden");
+      expect(decideAccess(path, null), path).toBe("sign-in");
+    }
+  });
+
   it("/admin/check-in is for caretakers and office staff (rule 49); cancellation policies are for an admin", () => {
     const checkIn = Object.fromEntries(ROLES.map((role) => [role, decideAccess("/admin/check-in", who(role))]));
     expect(checkIn).toEqual({ tenant: "forbidden", employee: "forbidden", caretaker: "allow", staff: "allow", admin: "allow" });

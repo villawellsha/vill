@@ -6,6 +6,7 @@ const LINKS = [
   { href: "/admin/finance/payments", label: "Payments and receipts" },
   { href: "/admin/finance/refunds", label: "Refunds" },
   { href: "/admin/finance/deposits", label: "Deposits" },
+  { href: "/admin/finance/expenses", label: "Expenses" },
   { href: "/admin/finance/orders", label: "Online orders" },
   { href: "/admin/finance/webhooks", label: "Webhook events" },
   { href: "/admin/finance/ledger", label: "Ledger" },
