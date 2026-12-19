@@ -4,7 +4,11 @@ import { Card, Loading, Notice, PageHeading } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/session";
 import { formatManilaDay } from "@/lib/dates";
 import { STATUS_LABELS, STATUSES } from "@/lib/inventory/constants";
+import { KPIS } from "@/lib/kpi/definitions";
+import { formatKpi } from "@/lib/kpi/format";
+import { asPerson, kpiBatch } from "@/lib/kpi/kpis";
 import { operationsDashboard } from "@/lib/kpi/operations";
+import { periodOf } from "@/lib/kpi/periods";
 import { formatPesos } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 
@@ -40,9 +44,14 @@ function Movements({ rows, empty }: { rows: readonly { day: string; property: st
 /** SPEC §6.3. Every figure comes from lib/kpi/operations.ts (rule 70). */
 async function Overview() {
   const viewer = await requireAccess("/admin");
-  const data = await operationsDashboard(await createClient());
+  const supabase = await createClient();
+  const data = await operationsDashboard(supabase);
   if (!data) return <Notice tone="error">The dashboard could not be loaded. Reload the page to try again.</Notice>;
   const office = viewer.role === "staff" || viewer.role === "admin";
+  // Rule 70: the same KPI functions as the reports and the KPI pages, for this month.
+  const month = periodOf("month", data.today);
+  const monthKeys = ["occupancy_rate", "rent_billed", "rent_collected", "collection_rate"] as const;
+  const monthFigures = office ? await kpiBatch(asPerson(supabase), monthKeys.map((key) => ({ key, from: month.from, to: month.to }))) : null;
   const count = (value: number | undefined) => (value ?? 0).toLocaleString("en");
   const totalPlaces = Object.values(data.places).reduce((sum, value) => sum + value, 0);
 
@@ -68,6 +77,32 @@ async function Overview() {
           Open inventory
         </Link>
       </Card>
+
+      {office ? (
+        <Card className="space-y-3">
+          <h2 className="font-medium">{month.label} so far</h2>
+          {monthFigures ? (
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {monthFigures.map((figure) => (
+                <Figure key={figure.key} label={KPIS[figure.key].name} value={formatKpi(figure.value, KPIS[figure.key].unit)} />
+              ))}
+            </dl>
+          ) : (
+            <p className="text-sm text-muted">These figures could not be loaded. Reload the page to try again.</p>
+          )}
+          <div className="flex flex-wrap gap-x-5">
+            <Link href="/admin/kpi" className={linkClass}>
+              Open the KPI pages
+            </Link>
+            <Link href={`/admin/reports/occupancy?from=${month.from}&to=${data.today}`} className={linkClass}>
+              Occupancy report
+            </Link>
+            <Link href={`/admin/reports/collections?from=${month.from}&to=${data.today}`} className={linkClass}>
+              Collections report
+            </Link>
+          </div>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-2">

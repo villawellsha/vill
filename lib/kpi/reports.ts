@@ -23,7 +23,7 @@ export type ReportRow = CsvRow;
 export type ReportColumn = CsvColumn & { total?: boolean };
 
 type Functions = Database["rentals"]["Functions"];
-type ReportFunction = "report_rent_roll" | "report_collections" | "report_arrears" | "report_deposit_liability" | "report_occupancy" | "report_expenses";
+type ReportFunction = "report_rent_roll" | "report_collections_detail" | "report_arrears" | "report_deposit_liability" | "report_occupancy_period" | "report_expenses";
 /** The signed-in person's Supabase client: the reports run with their rights. */
 export type ReportClient = ServerSupabase;
 
@@ -56,11 +56,11 @@ export const REPORTS: Record<ReportName, ReportDefinition> = {
   collections: {
     name: "collections",
     title: "Collections",
-    lead: "Confirmed payments received in the period. Charges paid out of a security deposit are not counted: that money was collected when the deposit was paid.",
+    lead: "Confirmed payments received in the period. Charges paid out of a security deposit are not counted: that money was collected when the deposit was paid. The total of \"Of which rent\" is the KPI rent collected.",
     period: true,
     columns: [
       date("paid_on", "Paid on"), text("property", "Property"), text("place", "Unit or bed"), text("tenant", "Tenant"), text("method", "Method"), text("reference", "Reference"),
-      money("amount_centavos", "Amount"), money("refunded_centavos", "Refunded"), money("net_centavos", "Net"),
+      money("amount_centavos", "Amount"), money("refunded_centavos", "Refunded"), money("net_centavos", "Net"), money("rent_centavos", "Of which rent"),
     ],
   },
   arrears: {
@@ -87,11 +87,11 @@ export const REPORTS: Record<ReportName, ReportDefinition> = {
   occupancy: {
     name: "occupancy",
     title: "Occupancy",
-    lead: "The units and beds of each property today. A place counts when it is on offer (not a draft, not inactive); it is occupied while a lease is active on it.",
-    period: false,
+    lead: "The units and beds of each property over the period, from the daily occupancy record, counted in place-days (one place for one day). A place counts when it is on offer (not a draft, not inactive); it is occupied while a lease is active on it.",
+    period: true,
     columns: [
-      text("property", "Property"), count("places", "Places on offer"), count("occupied", "Occupied"), count("reserved", "Reserved"), count("available", "Available"),
-      count("maintenance", "Maintenance"), count("not_offered", "Not on offer"), { key: "occupancy_percent", label: "Occupied (%)", kind: "number" },
+      text("property", "Property"), { key: "days_recorded", label: "Days on record", kind: "number" }, count("places", "Place-days on offer"), count("occupied", "Occupied"), count("reserved", "Reserved"),
+      count("available", "Available"), count("maintenance", "Maintenance"), count("not_offered", "Not on offer"), { key: "occupancy_percent", label: "Occupied (%)", kind: "number" },
     ],
   },
   expenses: {
@@ -161,7 +161,7 @@ async function ask<Name extends ReportFunction>(client: ReportClient, name: Name
 export const rentRoll = (client: ReportClient, filters: ReportFilters) => ask(client, "report_rent_roll", { p_property_id: filters.propertyId });
 
 export async function collections(client: ReportClient, filters: ReportFilters) {
-  const rows = await ask(client, "report_collections", { p_from: filters.from, p_to: filters.to, p_property_id: filters.propertyId });
+  const rows = await ask(client, "report_collections_detail", { p_from: filters.from, p_to: filters.to, p_property_id: filters.propertyId });
   return rows?.map((row) => ({ ...row, method: label(PAYMENT_METHOD_LABELS, row.method) })) ?? null;
 }
 
@@ -175,7 +175,9 @@ export async function depositLiability(client: ReportClient, filters: ReportFilt
   return rows?.map((row) => ({ ...row, lease_status: label(LEASE_STATUS_LABELS, row.lease_status) })) ?? null;
 }
 
-export const occupancyToday = (client: ReportClient, filters: ReportFilters) => ask(client, "report_occupancy", { p_property_id: filters.propertyId });
+/** Occupancy over the period, per property: the same place-days the KPI occupancy rate is made of. */
+export const occupancyInPeriod = (client: ReportClient, filters: ReportFilters) =>
+  ask(client, "report_occupancy_period", { p_from: filters.from, p_to: filters.to, p_property_id: filters.propertyId });
 
 export async function expensesInPeriod(client: ReportClient, filters: ReportFilters) {
   const rows = await ask(client, "report_expenses", { p_from: filters.from, p_to: filters.to, p_property_id: filters.propertyId });
@@ -193,7 +195,7 @@ const RUNNERS: Record<ReportName, (client: ReportClient, filters: ReportFilters)
   collections,
   arrears: arrearsAging,
   deposits: depositLiability,
-  occupancy: occupancyToday,
+  occupancy: occupancyInPeriod,
   expenses: expensesInPeriod,
 };
 

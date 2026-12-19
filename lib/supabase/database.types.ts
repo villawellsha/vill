@@ -985,6 +985,21 @@ export type OperationsDashboard = {
 };
 
 type ReportRow = Record<string, string | number | null>;
+
+export type OccupancyDailyRow = Timestamps & { id: string; day: string; unit_id: string | null; bed_id: string | null; property_id: string; status: InventoryStatus };
+export type KpiDefinitionRow = Timestamps & {
+  id: string;
+  key: string;
+  name: string;
+  category: "occupancy" | "revenue" | "expenses" | "leads" | "maintenance" | "hr";
+  unit: "percent" | "days" | "centavos" | "count" | "hours";
+  direction: "up" | "down";
+  timing: "period" | "as_of";
+  audience: "money" | "money_payroll" | "hr" | "payroll";
+  formula: string;
+  sort_order: number;
+};
+export type KpiTargetRow = Timestamps & { id: string; kpi_key: string; property_id: string | null; effective_month: string; value: number | null; note: string; created_by: string | null };
 type ReportPeriodArgs = { p_from: string; p_to: string; p_property_id?: string | null };
 type ReportArgs = { p_property_id?: string | null };
 
@@ -1141,6 +1156,10 @@ export type Database = {
       payroll_adjustments: { Row: PayrollAdjustmentRow; Insert: never; Update: never; Relationships: [] };
       payroll_inputs: { Row: PayrollInputRow; Insert: never; Update: never; Relationships: [] };
       /*HR-TABLES*/
+      occupancy_daily: { Row: OccupancyDailyRow; Insert: never; Update: never; Relationships: [] };
+      kpi_definitions: { Row: KpiDefinitionRow; Insert: never; Update: never; Relationships: [] };
+      kpi_targets: { Row: KpiTargetRow; Insert: never; Update: never; Relationships: [] };
+      /*KPI-TABLES*/
     };
     Views: {
       listings: { Row: ListingRow; Relationships: [] };
@@ -1325,6 +1344,11 @@ export type Database = {
       report_arrears: { Args: ReportArgs; Returns: ReportRow[] };
       report_deposit_liability: { Args: ReportArgs; Returns: ReportRow[] };
       report_occupancy: { Args: ReportArgs; Returns: ReportRow[] };
+      report_occupancy_period: { Args: ReportPeriodArgs; Returns: ReportRow[] };
+      report_collections_detail: { Args: ReportPeriodArgs; Returns: ReportRow[] };
+      kpi_values: { Args: { p_requests: Json; p_property_id?: string | null }; Returns: Json };
+      set_kpi_target: { Args: { p_key: string; p_property_id: string | null; p_effective_month: string; p_value: number | null; p_note: string }; Returns: string };
+      /*KPI-FUNCTIONS*/
       report_expenses: { Args: ReportPeriodArgs; Returns: ReportRow[] };
       operations_dashboard: { Args: Record<never, never>; Returns: OperationsDashboard };
       my_employee_id: { Args: Record<never, never>; Returns: string | null };

@@ -360,6 +360,17 @@ This site prepares payroll **inputs**. It does not compute pay, tax or governmen
 - **Payroll cost** (rule 73). A payroll officer who is not office staff now has a screen to record and read expenses of category `payroll`: HR → Payroll cost. The amount is typed from the company's own payroll.
 - **Reminders.** `send_hr_reminders` also tells HR, payroll and the admins, once, when a pay period has ended and is still open.
 
+## What is built (phase G: build steps 22 and 23)
+
+### Step 22: KPI functions, occupancy snapshot, definitions, targets (rules 70, 71, 75, 76, 78, 81)
+
+- **Screens.** Back office → **KPI**: this month's figures for the KPIs of your role, **Definitions** (how each is worked out) and, for the admin, **Targets**. The operations dashboard has a "this month so far" card (occupancy rate, rent billed, rent collected, collection rate) read from the same functions. The occupancy report now covers a period, and the collections report has an "Of which rent" column.
+- **Rule 70.** Each of the 22 KPIs is one database function (`rentals.kpi_<key>`) asked by one function in `lib/kpi/kpis.ts`. People reach them through `rentals.kpi_values()`, which checks the role; the scheduled route through `rentals.kpi_compute()`. The reports read the same rows (`occupancy_summary`, `collections_rows`), so a report and a KPI cannot disagree.
+- **Rule 71.** The scheduled job `write_occupancy_snapshot` writes one `occupancy_daily` row per unit rented whole and per bed for the Manila day. The table is never edited. A run that was missed is filled in from the status log the next time (31 days back at most). Until today's row exists, today is read from the live statuses.
+- **Rule 75, how each is defined.** Kept in the table `kpi_definitions` and shown on the Definitions screen. In short: a place is on offer when it is not a draft or inactive, and occupied when its status is occupied or notice. Rent billed is the rent due in the period; rent collected is money received in the period that went to rent; the collection rate is one over the other. Arrears, deposit liability, open blocking tickets and headcount are figures as of the last day of the period (today, if it has not ended). Net operating income is rent collected less every expense.
+- **Rule 76.** A target is a KPI, a property or all of them, a value and the month it starts. `kpi_targets` is append-only: a changed target is a new row. Targets start empty. Only the admin sets one, and each is written to `audit_log` (rule 78).
+- **Rule 81, enforced by the database.** Money KPIs: office staff and the admin. HR KPIs: hr, payroll and the admin. Two narrower cases follow from step 17, where payroll cost is readable only by the admin and the payroll officer: **net operating income** is for the admin (and office staff who are also the payroll officer), because beside the other expenses it would give payroll cost away; the **payroll cost ratio** is for payroll and the admin, not hr. Office staff get expenses by category without the payroll category.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -394,6 +405,7 @@ app's schema.
 | `0024_hr_attendance.sql` | `hr_settings`, `shifts`, `schedules`, `holidays`, `attendance`, `attendance_corrections`, `overtime_requests`, the clock, correction and overtime functions, `attendance_summary()`, policies |
 | `0025_hr_leave.sql` | `leave_types`, `leave_requests`, `leave_ledger`, `leave_balances`, the ledger trigger that alone moves a balance, leave functions, `attendance_days()` replaced to mark leave, policies |
 | `0026_hr_pay_periods.sql` | `pay_periods` with the overlap guard, `payroll_adjustments`, `payroll_inputs`, the freeze trigger on attendance, corrections, overtime, leave, schedules and holidays, review, lock and export functions, policies |
+| `0027_kpi_core.sql` | `occupancy_daily` (append-only) and `write_occupancy_snapshot()`, `kpi_definitions` with the 22 KPIs, `kpi_targets` (append-only) and `set_kpi_target()`, one `kpi_<key>()` function per KPI, `kpi_compute()`, `kpi_values()`, `report_occupancy_period()`, `report_collections_detail()`, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

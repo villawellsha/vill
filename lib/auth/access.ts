@@ -19,6 +19,9 @@ const adminOnly = (viewer: Viewer) => viewer.role === "admin";
 // supervisor whose role is `employee` can still open /admin/hr.
 const hrOffice = (viewer: Viewer) => viewer.role === "admin" || viewer.hrRole !== "none";
 const employees = (viewer: Viewer) => viewer.role !== "tenant";
+// Rule 81: HR KPIs are for hr, payroll and the admin; money KPIs for office staff and the admin.
+const hrKpi = (viewer: Viewer) => viewer.role === "admin" || viewer.hrRole === "hr" || viewer.hrRole === "payroll";
+const anyKpi = (viewer: Viewer) => office(viewer) || hrKpi(viewer);
 
 /** Most specific prefix first. */
 const RULES: Rule[] = [
@@ -37,6 +40,19 @@ const RULES: Rule[] = [
   { prefix: "/admin/finance", allows: office },
   // Reports are money screens: office staff only (SPEC §4, §6.3).
   { prefix: "/admin/reports", allows: office },
+  // KPI dashboards (rule 81). Targets, settings and chart notes are the admin's (SPEC §4).
+  { prefix: "/admin/kpi/targets", allows: adminOnly },
+  { prefix: "/admin/kpi/settings", allows: adminOnly },
+  { prefix: "/admin/kpi/hr", allows: hrKpi },
+  { prefix: "/admin/kpi/definitions", allows: anyKpi },
+  { prefix: "/admin/kpi/alerts", allows: anyKpi },
+  { prefix: "/admin/kpi/occupancy", allows: office },
+  { prefix: "/admin/kpi/revenue", allows: office },
+  { prefix: "/admin/kpi/expenses", allows: office },
+  { prefix: "/admin/kpi/leads", allows: office },
+  { prefix: "/admin/kpi/maintenance", allows: office },
+  // The overview shows each person the KPIs of their own role.
+  { prefix: "/admin/kpi", allows: anyKpi },
   { prefix: "/admin", allows: backOffice },
   { prefix: "/staff", allows: employees },
   { prefix: "/account", allows: anyone },

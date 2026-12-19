@@ -4,6 +4,7 @@ import type { Sql } from "@/lib/db/sql";
 import { alertLeasesEnding, createMissingRentCharges } from "@/lib/leases/jobs";
 import { siteUrl } from "@/lib/env";
 import { sendHrReminders } from "@/lib/hr/jobs";
+import { writeOccupancySnapshot } from "@/lib/kpi/snapshot";
 import { getEmailProvider } from "@/lib/notify/email";
 import type { NotifyDeps } from "@/lib/notify/notify";
 import { getPaymentGateway } from "@/lib/payments/gateway";
@@ -76,6 +77,9 @@ export const JOBS: JobRegistry = {
   },
   send_hr_reminders: async (context) => {
     await sendHrReminders(database(context), context.now, notifyDeps());
+  },
+  write_occupancy_snapshot: async (context) => {
+    await writeOccupancySnapshot(database(context));
   },
 };
 
