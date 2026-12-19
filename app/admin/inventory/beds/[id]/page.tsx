@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ActionButton } from "@/components/forms/action-button";
 import { RecordForm } from "@/components/forms/record-form";
 import { Crumbs, Fold } from "@/components/inventory/crumbs";
 import { PhotosCard, PublishCard, TermsCard } from "@/components/inventory/listing-controls";
 import { StatusPanel } from "@/components/inventory/status-panel";
 import { Loading, PageHeading } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/session";
-import { saveBedAction } from "@/lib/inventory/actions";
+import { deleteInventoryAction, saveBedAction } from "@/lib/inventory/actions";
 import { BED_FIELDS, fieldValues } from "@/lib/inventory/forms";
 import { isUuid } from "@/lib/inventory/ids";
 import { createClient } from "@/lib/supabase/server";
@@ -60,6 +61,20 @@ async function Bed({ params }: Pick<PageProps<"/admin/inventory/beds/[id]">, "pa
         canEdit={canEdit}
         note={unit && !unit.published ? "Its unit is not published yet, so this bed stays hidden until the unit is published too." : "The description comes from its unit."}
       />
+
+      {canEdit && !bed.published && (bed.status === "draft" || bed.status === "inactive") ? (
+        <div>
+          <ActionButton
+            action={deleteInventoryAction}
+            hidden={{ kind: "bed", id: bed.id, back: `/admin/inventory/units/${bed.unit_id}` }}
+            confirm={`Delete bed ${bed.code}? This cannot be undone.`}
+            pendingLabel="Deleting…"
+          >
+            Delete this bed
+          </ActionButton>
+          <p className="mt-1 text-xs text-muted">Only a bed with no lease or reservation in its history can be deleted. Otherwise set it to Inactive.</p>
+        </div>
+      ) : null}
     </div>
   );
 }

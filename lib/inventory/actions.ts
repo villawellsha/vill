@@ -7,6 +7,7 @@ import { getViewer } from "@/lib/auth/session";
 import { supabaseConfigured } from "@/lib/env";
 import { BUCKETS } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
+import { MANUAL_STATUSES, STATUS_LABELS } from "./constants";
 import { dbMessage } from "./errors";
 import {
   BED_FIELDS,
@@ -219,6 +220,56 @@ export async function setPublishedAction(_previous: FormState, formData: FormDat
       ? "Published. It shows on the public site while its status is Available, or On notice with a date."
       : "Unpublished. It no longer shows on the public site.",
   };
+}
+
+// ---------------------------------------------------------------------------
+// Status by hand (rules 3 and 5), and deleting (rule 12). The database
+// functions and triggers are what enforce them.
+// ---------------------------------------------------------------------------
+
+export async function setStatusAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const kind = formData.get("kind") === "bed" ? "bed" : "unit";
+  const targetId = id(formData, "id");
+  const status = String(formData.get("status") ?? "");
+  const reason = String(formData.get("reason") ?? "");
+  const values = { status, reason };
+  if (!targetId) return { ok: false, message: "That unit or bed could not be found.", values };
+  const errors: Record<string, string> = {};
+  if (!(MANUAL_STATUSES as readonly string[]).includes(status)) errors.status = "Choose a status.";
+  if (reason.trim().length < 3) errors.reason = "Give a reason for the change.";
+  else if (reason.trim().length > 500) errors.reason = "Keep the reason to 500 characters or fewer.";
+  if (Object.keys(errors).length > 0) return { ok: false, message: "Nothing was changed.", errors, values };
+
+  const who = await office();
+  if (!who.ok) return { ok: false, message: who.message, values };
+  const { error } = await who.supabase.rpc("set_status", {
+    p_unit_id: kind === "unit" ? targetId : null,
+    p_bed_id: kind === "bed" ? targetId : null,
+    p_status: status,
+    p_reason: reason,
+  });
+  if (error) return { ok: false, message: dbMessage(error, "Nothing was changed. Try again."), values };
+  refresh();
+  return { ok: true, message: `Status set to ${STATUS_LABELS[status as keyof typeof STATUS_LABELS]}. It is in the status log and the audit log.` };
+}
+
+export async function deleteInventoryAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const kind = formData.get("kind") === "bed" ? "beds" : "units";
+  const targetId = id(formData, "id");
+  const back = String(formData.get("back") ?? "");
+  if (!targetId) return { ok: false, message: "That unit or bed could not be found." };
+  const who = await office();
+  if (!who.ok) return { ok: false, message: who.message };
+  const { data: files } = await who.supabase
+    .from("unit_media")
+    .select("path, thumb_path")
+    .eq(kind === "units" ? "unit_id" : "bed_id", targetId);
+  const { data: gone, error } = await who.supabase.from(kind).delete().eq("id", targetId).select("id");
+  if (error) return { ok: false, message: dbMessage(error, "Nothing was deleted. Try again.") };
+  if (!gone || gone.length === 0) return { ok: false, message: "Nothing was deleted: it may already be gone." };
+  const names = (files ?? []).flatMap((row) => [row.path, ...(row.thumb_path ? [row.thumb_path] : [])]);
+  if (names.length > 0) await who.supabase.storage.from(BUCKETS.public).remove(names);
+  redirect(/^\/admin\/inventory\/(properties|units)\/[0-9a-f-]{36}$/.test(back) ? back : "/admin/inventory");
 }
 
 // ---------------------------------------------------------------------------

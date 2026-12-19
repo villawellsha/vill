@@ -169,6 +169,18 @@ export type PropertyStaffRow = Timestamps & {
   updated_by: string | null;
 };
 
+export type StatusLogRow = Timestamps & {
+  id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  property_id: string;
+  old_status: InventoryStatus | null;
+  new_status: InventoryStatus;
+  source: "created" | "manual" | "lease" | "reservation" | "derived" | "ticket" | "system";
+  reason: string;
+  actor_id: string | null;
+};
+
 export type Database = {
   rentals: {
     Tables: {
@@ -220,6 +232,12 @@ export type Database = {
         Update: BedWrite & { published?: boolean };
         Relationships: [];
       };
+      status_log: {
+        Row: StatusLogRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       unit_media: {
         Row: UnitMediaRow;
         Insert: { unit_id?: string | null; bed_id?: string | null; path: string; thumb_path?: string | null; caption?: string; sort_order?: number; is_cover?: boolean };
@@ -243,6 +261,10 @@ export type Database = {
       is_assigned_to: { Args: { p_property_id: string }; Returns: boolean };
       ensure_profile: { Args: Record<never, never>; Returns: undefined };
       delete_property: { Args: { p_property_id: string }; Returns: undefined };
+      set_status: {
+        Args: { p_unit_id: string | null; p_bed_id: string | null; p_status: string; p_reason: string };
+        Returns: string;
+      };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ActionButton } from "@/components/forms/action-button";
 import { RecordForm } from "@/components/forms/record-form";
 import { Crumbs, Facts, Fold } from "@/components/inventory/crumbs";
 import { PhotosCard, PublishCard, TermsCard } from "@/components/inventory/listing-controls";
@@ -9,7 +10,7 @@ import { PublishedBadge, StatusBadge } from "@/components/inventory/status-badge
 import { StatusPanel } from "@/components/inventory/status-panel";
 import { Card, EmptyState, Loading, PageHeading } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/session";
-import { saveBedAction, saveUnitAction } from "@/lib/inventory/actions";
+import { deleteInventoryAction, saveBedAction, saveUnitAction } from "@/lib/inventory/actions";
 import { RENT_MODE_LABELS, UNIT_TYPE_LABELS } from "@/lib/inventory/constants";
 import { BED_FIELDS, UNIT_FIELDS, fieldValues } from "@/lib/inventory/forms";
 import { isUuid } from "@/lib/inventory/ids";
@@ -106,6 +107,20 @@ async function Unit({ params }: Pick<PageProps<"/admin/inventory/units/[id]">, "
             </Fold>
           ) : null}
         </section>
+      ) : null}
+
+      {canEdit && !unit.published && (unit.status === "draft" || unit.status === "inactive") ? (
+        <div>
+          <ActionButton
+            action={deleteInventoryAction}
+            hidden={{ kind: "unit", id: unit.id, back: `/admin/inventory/properties/${unit.property_id}` }}
+            confirm={`Delete ${unit.code}${byBed ? " and its beds" : ""}? This cannot be undone.`}
+            pendingLabel="Deleting…"
+          >
+            Delete this unit
+          </ActionButton>
+          <p className="mt-1 text-xs text-muted">Only a unit with no lease or reservation in its history can be deleted. Otherwise set it to Inactive.</p>
+        </div>
       ) : null}
     </div>
   );
