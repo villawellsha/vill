@@ -13,6 +13,7 @@ import { profileNames } from "@/lib/bookings/queries";
 import { formatManilaDateTime, formatManilaDay } from "@/lib/dates";
 import { isUuid } from "@/lib/inventory/ids";
 import { listPlaces, placeLabel } from "@/lib/leads/queries";
+import { LEASE_STATUS_LABELS } from "@/lib/leases/constants";
 import { signedUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,11 +27,13 @@ async function Application({ params }: Pick<PageProps<"/admin/bookings/applicati
   const { data: application } = await supabase.from("applications").select("*").eq("id", id).maybeSingle();
   if (!application) notFound();
 
-  const [places, { data: reservations }, { data: holdDays }] = await Promise.all([
+  const [places, { data: reservations }, { data: holdDays }, { data: leases }] = await Promise.all([
     listPlaces(supabase),
     supabase.from("reservations").select("id, status, hold_until, note, closed_reason, created_at").eq("application_id", id).order("created_at", { ascending: false }),
     supabase.from("settings").select("value").eq("key", "hold_days").maybeSingle(),
+    supabase.from("leases").select("id, status").eq("application_id", id).order("created_at", { ascending: false }).limit(1),
   ]);
+  const lease = leases?.[0];
   const reservationIds = (reservations ?? []).map((reservation) => reservation.id);
   const [{ data: events }, idLink] = await Promise.all([
     reservationIds.length > 0
@@ -113,7 +116,17 @@ async function Application({ params }: Pick<PageProps<"/admin/bookings/applicati
           <p className="text-xs text-muted">Declining releases any hold made for this application.</p>
         </Card>
       ) : (
-        <Notice>This application is {APPLICATION_STATUS_LABELS[application.status].toLowerCase()}. It is no longer decided here.</Notice>
+        <Notice>
+          This application is {APPLICATION_STATUS_LABELS[application.status].toLowerCase()}. It is no longer decided here.
+          {lease ? (
+            <>
+              {" "}
+              <Link href={`/admin/leases/${lease.id}`} className="text-brand underline underline-offset-2">
+                Open its lease ({LEASE_STATUS_LABELS[lease.status].toLowerCase()})
+              </Link>
+            </>
+          ) : null}
+        </Notice>
       )}
 
       <section className="space-y-3">

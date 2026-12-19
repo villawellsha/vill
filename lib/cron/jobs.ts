@@ -1,5 +1,6 @@
 import { expireHolds } from "@/lib/bookings/jobs";
 import type { Sql } from "@/lib/db/sql";
+import { alertLeasesEnding, createMissingRentCharges } from "@/lib/leases/jobs";
 import { siteUrl } from "@/lib/env";
 import { getEmailProvider } from "@/lib/notify/email";
 import type { NotifyDeps } from "@/lib/notify/notify";
@@ -49,6 +50,12 @@ const notifyDeps = (): NotifyDeps => ({ email: getEmailProvider(), siteUrl: site
 export const JOBS: JobRegistry = {
   expire_holds: async (context) => {
     await expireHolds(database(context), context.now, notifyDeps());
+  },
+  create_missing_rent_charges: async (context) => {
+    await createMissingRentCharges(database(context));
+  },
+  alert_leases_ending: async (context) => {
+    await alertLeasesEnding(database(context), context.now, notifyDeps());
   },
 };
 

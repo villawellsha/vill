@@ -111,8 +111,24 @@ sign-in is not set up.
 - **Applications and holds** (`/admin/bookings`, office staff only): review, approve, or decline with a reason (rule 48). From an application, staff can **hold the place**: an `active` reservation with no fee, for the number of days in the `hold_days` setting unless another number (1 to 90) is typed. The place becomes Reserved and leaves the public site (rules 3 and 4). Declining or withdrawing the application, or cancelling or declining the hold, frees the place in the same transaction (rule 8).
 - Rule 50: the scheduled job `expire_holds` ends holds past their time, frees the place and tells the applicant and the office once. It is safe to run twice.
 - Every change to a reservation is written to `booking_events` by a trigger; that table cannot be edited.
-- Approving sets the status only at this step; the tenant record and the draft lease join it in step 9. Paid reservations, the booking code and refunds arrive with steps 12 and 13.
+- Paid reservations, the booking code and refunds arrive with steps 12 and 13.
 - The applicant is told in the app (and by email when email is set up). When that cannot be done, the screen says so.
+
+### Step 9: leasing (rules 13 to 19 and 52)
+
+- **Approving an application** now also makes the tenant record (once per person) and one draft lease, prefilled from the unit or bed: rent, deposit and advance (months × rent), the dates asked for, and the start date's day as the due day (rule 13).
+- **Leases** (`/admin/leases`, office staff only): set a draft's terms, attach the signed contract (private bucket, in the tenant's folder), activate, record notice, end, and decide requests.
+- **Activation** is one database transaction (rule 14): the place becomes Occupied, the tenant's hold is marked converted, the deposit, advance and rent charges are created, and the inquiry it came from is marked Won. It is refused while another lease is active on the place, while it is held for someone else, or while it is not available.
+- **Rent charges** (rule 15) are one per calendar month, due on the lease's due day. A first or last part month is rent ÷ days in that month × days occupied, rounded to the centavo. The whole computation is `rentals.rent_schedule()`; the scheduled job `create_missing_rent_charges` adds any that are missing and is safe to run twice.
+- A charge is never edited or deleted, and its status changes only inside a rule (rule 16). Payments arrive with step 10; until then every charge is unpaid or void.
+- After activation the rent, dates, tenant and place do not change in place, for any connection (rule 17).
+- **Notice to vacate** (rule 18) sets the notice date and the last day, shows the place as On notice with the day after as its "available from", voids rent after the last day and charges the last month by the day.
+- **Ending** (rule 19) voids unpaid charges for anything after today and returns the place to Available. Until the move-out checklist exists (step 15), a lease can be ended on or after its last day; to end it sooner, record notice with the earlier last day first.
+- **Requests** (rule 52): a tenant asks on `/account/lease` to extend or to move out early; staff approve or decline with a reason. An approved extension moves the end date and adds rent charges; an approved early move-out applies rule 18. The fee for either is a setting and becomes one charge linked to the request.
+- **My lease** (`/account/lease`): terms, contract, charge schedule, requests. Paying and receipts arrive with steps 10 to 12.
+- The scheduled job `alert_leases_ending` tells the office and the tenant once when a lease ends within the number of days in settings.
+- Four settings were added under "Leasing": lease ending alert (30 days), notice period (30 days), extension fee (₱0) and early move-out fee (₱0). The owner should confirm them (SPEC §11, item 8).
+- Not built yet, each with its own step: the move-in and move-out checklists (15), payments and receipts (10 to 12), the holding fee credited at activation (13), Maintenance after a lease ends with a blocking ticket open (16).
 
 ### What a visitor can see, and how fast a change shows
 
@@ -157,6 +173,7 @@ app's schema.
 | `0010_public_site.sql` | visitor policies and column grants (rule 4), views `listings` and `listing_areas`, `search_listings()`, `move_in_cost()`, `favorites` |
 | `0011_leads_viewings.sql` | `inquiries`, `viewing_slots`, `viewings`, the stage, capacity and overlap triggers of rule 51, `submit_inquiry()`, `book_viewing()`, `open_viewing_slots()`, policies |
 | `0012_applications_holds.sql` | `applications` (rule 13 indexes), the rest of `reservations`, `booking_events`, `submit_application()`, review, approve and decline functions, `place_hold()`, `end_reservation()`, `expire_holds()`, policies |
+| `0013_leasing.sql` | `tenants`, the rest of `leases` (rule 17 guard), `charges` (rule 16 guard), `lease_requests`, `rent_schedule()`, approval that drafts a lease, `activate_lease()`, `record_notice()`, `end_lease()`, request functions, four leasing settings, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

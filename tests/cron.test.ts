@@ -62,8 +62,8 @@ describe("the job list", () => {
     ]);
   });
 
-  it("the jobs built so far are registered: holds expire from build step 8 (rule 50)", () => {
-    expect(registeredJobs()).toEqual(["expire_holds"]);
+  it("the jobs built so far are registered: holds (step 8, rule 50), rent charges and lease alerts (step 9, rule 15)", () => {
+    expect(registeredJobs()).toEqual(["expire_holds", "create_missing_rent_charges", "alert_leases_ending"]);
   });
 
   it("runs registered jobs in the fixed order, whatever order they were registered in", async () => {

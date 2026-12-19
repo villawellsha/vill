@@ -20,7 +20,7 @@ type Definition<T> = {
   label: string;
   help: string;
   unit?: string;
-  group: "Booking" | "Late payment" | "Refunds" | "Business details";
+  group: "Booking" | "Leasing" | "Late payment" | "Refunds" | "Business details";
   isPublic: boolean;
   choices?: readonly { value: string; label: string }[];
   multiline?: boolean;
@@ -53,6 +53,46 @@ export const SETTINGS = {
     help: "How long a unit or bed stays reserved once the holding fee is paid.",
     unit: "days",
     group: "Booking",
+    isPublic: false,
+  }),
+  lease_ending_alert_days: define({
+    kind: "integer",
+    schema: wholeNumber(1, 365),
+    default: 30,
+    label: "Lease ending alert",
+    help: "How many days before a lease ends the office and the tenant are told.",
+    unit: "days",
+    group: "Leasing",
+    isPublic: false,
+  }),
+  notice_period_days: define({
+    kind: "integer",
+    schema: wholeNumber(0, 365),
+    default: 30,
+    label: "Notice period",
+    help: "How much notice a tenant must give when asking to move out early.",
+    unit: "days",
+    group: "Leasing",
+    isPublic: false,
+  }),
+  extension_fee_centavos: define({
+    kind: "centavos",
+    schema: centavos,
+    default: 0,
+    label: "Extension fee",
+    help: "Charged once when a lease extension is approved. 0 for none.",
+    unit: "₱",
+    group: "Leasing",
+    isPublic: false,
+  }),
+  early_move_out_fee_centavos: define({
+    kind: "centavos",
+    schema: centavos,
+    default: 0,
+    label: "Early move-out fee",
+    help: "Charged once when an early move-out is approved. 0 for none.",
+    unit: "₱",
+    group: "Leasing",
     isPublic: false,
   }),
   grace_days: define({
@@ -160,7 +200,7 @@ export type SettingKey = keyof typeof SETTINGS;
 export type SettingsValues = { [K in SettingKey]: (typeof SETTINGS)[K]["default"] };
 
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
-export const SETTING_GROUPS = ["Booking", "Late payment", "Refunds", "Business details"] as const;
+export const SETTING_GROUPS = ["Booking", "Leasing", "Late payment", "Refunds", "Business details"] as const;
 
 export const SETTING_DEFAULTS = Object.fromEntries(
   SETTING_KEYS.map((key) => [key, SETTINGS[key].default]),

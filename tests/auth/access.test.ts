@@ -61,16 +61,16 @@ describe("route protection", () => {
     }
   });
 
-  it("/admin/bookings is for office staff: applications carry IDs (SPEC §4)", () => {
-    for (const path of ["/admin/bookings", "/admin/bookings/applications/00000000-0000-4000-8000-000000000001"]) {
+  it("/admin/bookings and /admin/leases are for office staff: applications carry IDs and leases are money screens (SPEC §4)", () => {
+    for (const path of ["/admin/bookings", "/admin/bookings/applications/00000000-0000-4000-8000-000000000001", "/admin/leases", "/admin/leases/00000000-0000-4000-8000-000000000001"]) {
       const result = Object.fromEntries(ROLES.map((role) => [role, decideAccess(path, who(role))]));
       expect(result, path).toEqual({ tenant: "forbidden", employee: "forbidden", caretaker: "forbidden", staff: "allow", admin: "allow" });
       expect(decideAccess(path, null), path).toBe("sign-in");
     }
   });
 
-  it("a person's own applications and bookings need a login and nothing more", () => {
-    for (const path of ["/account/applications", "/account/bookings"]) {
+  it("a person's own applications, bookings and lease need a login and nothing more", () => {
+    for (const path of ["/account/applications", "/account/bookings", "/account/lease"]) {
       for (const role of ROLES) expect(decideAccess(path, who(role)), `${path} ${role}`).toBe("allow");
       expect(decideAccess(path, null), path).toBe("sign-in");
     }

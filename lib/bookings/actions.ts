@@ -168,7 +168,7 @@ export async function approveApplicationAction(_previous: FormState, formData: F
       })
     : false;
   refresh();
-  return { ok: true, message: told(saved, "Approved.") };
+  return { ok: true, message: told(saved, "Approved. A draft lease was made for this applicant: open it under Leases to set the terms and activate it.") };
 }
 
 export async function declineApplicationAction(_previous: FormState, formData: FormData): Promise<FormState> {

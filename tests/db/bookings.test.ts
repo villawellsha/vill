@@ -232,6 +232,17 @@ describe("staff holds (rules 3, 7, 8, 13, 48)", () => {
     expect((await unitState(unit)).status).toBe("available");
   });
 
+  it("a reservation with no applicant on record is not anyone's to cancel but office staff's", async () => {
+    const unit = await makeListedUnit(db, property);
+    const [{ id }] = await db.as("app_rentals", (run) => run<{ id: string }>("insert into rentals.reservations (unit_id, status) values ($1, 'active') returning id", [unit]));
+    for (const actor of [cast.tenant, other, cast.caretaker, cast.employee]) {
+      await expect(call(actor, "select rentals.end_reservation($1, $2, $3)", [id, "cancelled", "Not mine"])).rejects.toThrow(/could not be found/);
+    }
+    expect((await unitState(unit)).status).toBe("reserved");
+    await call(cast.staff, "select rentals.end_reservation($1, $2, $3)", [id, "cancelled", "Made by mistake"]);
+    expect((await unitState(unit)).status).toBe("available");
+  });
+
   it("rule 13: declining an application releases its hold; withdrawing it does too", async () => {
     const unit = await makeListedUnit(db, property);
     const bed = await makeListedBed(db, property);

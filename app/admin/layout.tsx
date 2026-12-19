@@ -11,6 +11,7 @@ const LINKS: AreaLink[] = [
   { href: "/admin/inventory", label: "Inventory" },
   { href: "/admin/leads", label: "Leads" },
   { href: "/admin/bookings", label: "Applications and holds" },
+  { href: "/admin/leases", label: "Leases" },
   { href: "/admin/users", label: "Users and roles" },
   { href: "/admin/settings", label: "Settings" },
   { href: "/admin/hr", label: "HR" },

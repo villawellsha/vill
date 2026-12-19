@@ -328,7 +328,7 @@ describe("rule 6: a unit rented by the bed takes its status from its beds", () =
 describe("rule 7: at most one active lease and one live hold", () => {
   it("rule 7: the four partial unique indexes exist", async () => {
     const rows = await db.sql.query<{ indexname: string; indexdef: string }>(
-      "select indexname, indexdef from pg_indexes where schemaname = 'rentals' and tablename in ('leases', 'reservations') and indexdef like 'CREATE UNIQUE%' and indexname not like '%pkey' order by 1",
+      "select indexname, indexdef from pg_indexes where schemaname = 'rentals' and tablename in ('leases', 'reservations') and indexdef like 'CREATE UNIQUE%' and (indexname like '%one_active_per%' or indexname like '%one_live_per%') order by 1",
     );
     expect(rows.map((row) => row.indexname)).toEqual([
       "leases_one_active_per_bed", "leases_one_active_per_unit", "reservations_one_live_per_bed", "reservations_one_live_per_unit",
@@ -501,7 +501,8 @@ describe("rule 12: a unit or bed with history is never deleted", () => {
   it("rule 12: the same for a bed, and for a unit whose bed has history", async () => {
     const room = await roomWithBeds(["available", "available"]);
     const lease = await insertRow("leases", { bedId: room.beds[0] }, "active");
-    await moveRow("leases", lease, "cancelled");
+    // From build step 9 an active lease is ended, never cancelled (0013 leases_guard).
+    await moveRow("leases", lease, "ended");
     await expect(db.as(cast.admin, (run) => run("delete from rentals.beds where id = $1", [room.beds[0]]))).rejects.toThrow(/Set it to Inactive instead/);
     await expect(db.as(cast.admin, (run) => run("delete from rentals.units where id = $1", [room.unitId]))).rejects.toThrow(/Set it to Inactive instead/);
     await db.as(cast.admin, (run) => run("delete from rentals.beds where id = $1", [room.beds[1]]));
@@ -563,8 +564,9 @@ describe("status_log: policies", () => {
 });
 
 // Reading opened with the step that built each table out (reservations: step 8,
-// tests/db/bookings.test.ts). Direct writes stay closed to every role.
-const READ_OPENED: ReadonlySet<string> = new Set(["reservations"]);
+// tests/db/bookings.test.ts; leases: step 9, tests/db/leasing.test.ts).
+// Direct writes stay closed to every role.
+const READ_OPENED: ReadonlySet<string> = new Set(["reservations", "leases"]);
 
 describe("leases and reservations: policies on direct access", () => {
   for (const table of ["leases", "reservations"] as const) {

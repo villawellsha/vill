@@ -341,6 +341,77 @@ export type BookingEventRow = Timestamps & {
   note: string;
 };
 
+export type TenantRow = Timestamps & {
+  id: string;
+  profile_id: string;
+  legal_name: string;
+  mobile: string;
+  emergency_contact: string;
+  id_file_path: string | null;
+  notes: string;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type LeaseStatus = "draft" | "active" | "ended" | "cancelled";
+
+export type LeaseRow = Timestamps & {
+  id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  status: LeaseStatus;
+  tenant_id: string | null;
+  application_id: string | null;
+  reservation_id: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  monthly_rent_centavos: number | null;
+  due_day: number | null;
+  deposit_centavos: number | null;
+  advance_centavos: number | null;
+  contract_path: string | null;
+  notice_date: string | null;
+  activated_at: string | null;
+  activated_by: string | null;
+  ended_at: string | null;
+  ended_by: string | null;
+  end_reason: string;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type ChargeRow = Timestamps & {
+  id: string;
+  lease_id: string;
+  type: "rent" | "deposit" | "advance" | "utility" | "late_fee" | "damage" | "other";
+  period_start: string | null;
+  period_end: string | null;
+  amount_centavos: number;
+  due_date: string;
+  status: "unpaid" | "partial" | "paid" | "void";
+  description: string;
+  source_table: string | null;
+  source_id: string | null;
+  voided_at: string | null;
+  voided_by: string | null;
+  void_reason: string;
+  created_by: string | null;
+};
+
+export type LeaseRequestRow = Timestamps & {
+  id: string;
+  lease_id: string;
+  type: "extension" | "early_move_out";
+  requested_date: string;
+  reason: string;
+  status: "pending" | "approved" | "declined";
+  decision_note: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  fee_centavos: number;
+  requested_by: string | null;
+};
+
 type InquiryArgs = { p_listing_id: string; p_name: string; p_mobile: string; p_email: string; p_message: string; p_consent: boolean };
 
 export type Database = {
@@ -421,6 +492,10 @@ export type Database = {
       applications: { Row: ApplicationRow; Insert: never; Update: never; Relationships: [] };
       reservations: { Row: ReservationRow; Insert: never; Update: never; Relationships: [] };
       booking_events: { Row: BookingEventRow; Insert: never; Update: never; Relationships: [] };
+      tenants: { Row: TenantRow; Insert: never; Update: never; Relationships: [] };
+      leases: { Row: LeaseRow; Insert: never; Update: never; Relationships: [] };
+      charges: { Row: ChargeRow; Insert: never; Update: never; Relationships: [] };
+      lease_requests: { Row: LeaseRequestRow; Insert: never; Update: never; Relationships: [] };
       inquiries: {
         Row: InquiryRow;
         Insert: InquiryWrite & { name: string };
@@ -470,6 +545,31 @@ export type Database = {
       };
       submit_inquiry: { Args: InquiryArgs; Returns: string };
       book_viewing: { Args: InquiryArgs & { p_slot_id: string }; Returns: string };
+      save_lease_terms: {
+        Args: {
+          p_lease_id: string;
+          p_start_date: string;
+          p_end_date: string;
+          p_monthly_rent_centavos: number;
+          p_due_day: number;
+          p_deposit_centavos: number;
+          p_advance_centavos: number;
+        };
+        Returns: undefined;
+      };
+      set_lease_contract: { Args: { p_lease_id: string; p_path: string }; Returns: undefined };
+      save_tenant: { Args: { p_tenant_id: string; p_legal_name: string; p_mobile: string; p_emergency_contact: string; p_notes: string }; Returns: undefined };
+      my_tenant_id: { Args: Record<string, never>; Returns: string | null };
+      activate_lease: { Args: { p_lease_id: string }; Returns: undefined };
+      cancel_lease: { Args: { p_lease_id: string; p_reason: string }; Returns: undefined };
+      record_notice: { Args: { p_lease_id: string; p_notice_date: string | null; p_end_date: string }; Returns: undefined };
+      end_lease: { Args: { p_lease_id: string; p_reason: string }; Returns: undefined };
+      request_lease_change: { Args: { p_lease_id: string; p_type: string; p_date: string; p_reason: string }; Returns: string };
+      decide_lease_request: { Args: { p_request_id: string; p_approve: boolean; p_note: string }; Returns: undefined };
+      rent_schedule: {
+        Args: { p_start: string; p_end: string; p_rent_centavos: number; p_due_day: number };
+        Returns: { period_start: string; period_end: string; amount_centavos: number; due_date: string }[];
+      };
       place_title: { Args: { p_unit_id: string | null; p_bed_id: string | null }; Returns: string | null };
       submit_application: {
         Args: {
