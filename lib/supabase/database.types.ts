@@ -702,6 +702,7 @@ export type DepositTransactionRow = Timestamps & {
 
 export type TicketStatus = "open" | "in_progress" | "resolved" | "cancelled";
 
+/** Without the cost: nobody reads that column from the table (0022). Office staff call ticket_costs(). */
 export type MaintenanceTicketRow = Timestamps & {
   id: string;
   number: number;
@@ -715,7 +716,6 @@ export type MaintenanceTicketRow = Timestamps & {
   description: string;
   status: TicketStatus;
   is_blocking: boolean;
-  cost_centavos: number | null;
   resolution_note: string;
   photos: string[];
   started_at: string | null;
@@ -744,6 +744,76 @@ export type ExpenseRow = Timestamps & {
   void_reason: string;
   created_by: string | null;
 };
+
+export type EmployeeRow = Timestamps & {
+  id: string;
+  employee_no: string;
+  full_name: string;
+  position: string;
+  property_id: string | null;
+  supervisor_id: string | null;
+  profile_id: string | null;
+  hired_on: string | null;
+  ended_on: string | null;
+  status: "active" | "inactive";
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+/** What rentals.read_employee_private() answers (rule 55). The table itself is read by nobody. */
+export type EmployeePrivate = {
+  employee_id: string;
+  birth_date: string | null;
+  home_address: string;
+  mobile: string;
+  personal_email: string;
+  emergency_contact: string;
+  sss_no: string;
+  philhealth_no: string;
+  pagibig_no: string;
+  tin: string;
+  bank_name: string;
+  bank_account_name: string;
+  bank_account_no: string;
+  updated_at: string | null;
+};
+
+export type PayType = "monthly" | "daily" | "hourly";
+
+export type CompensationRow = Timestamps & {
+  id: string;
+  employee_id: string;
+  effective_date: string;
+  pay_type: PayType;
+  rate_centavos: number;
+  note: string;
+  created_by: string | null;
+};
+
+export type EmployeeDocumentKind = "contract" | "id" | "certificate" | "memo" | "other";
+
+export type EmployeeDocumentRow = Timestamps & {
+  id: string;
+  employee_id: string;
+  title: string;
+  kind: EmployeeDocumentKind;
+  file_path: string;
+  shared_with_employee: boolean;
+  uploaded_by: string | null;
+};
+
+/** What rentals.my_employee_record() answers: the caller's own record, with the names they cannot read elsewhere. */
+export type MyEmployeeRecord = {
+  id: string;
+  employee_no: string;
+  full_name: string;
+  position: string;
+  property: string | null;
+  supervisor: string | null;
+  hired_on: string | null;
+  status: "active" | "inactive";
+};
+/*HR-TYPES*/
 
 /** What rentals.operations_dashboard() answers. The money figures are absent for a caretaker. */
 export type OperationsDashboard = {
@@ -905,6 +975,10 @@ export type Database = {
       deposit_transactions: { Row: DepositTransactionRow; Insert: never; Update: never; Relationships: [] };
       maintenance_tickets: { Row: MaintenanceTicketRow; Insert: never; Update: never; Relationships: [] };
       expenses: { Row: ExpenseRow; Insert: never; Update: never; Relationships: [] };
+      employees: { Row: EmployeeRow; Insert: never; Update: never; Relationships: [] };
+      compensation: { Row: CompensationRow; Insert: never; Update: never; Relationships: [] };
+      employee_documents: { Row: EmployeeDocumentRow; Insert: never; Update: never; Relationships: [] };
+      /*HR-TABLES*/
     };
     Views: {
       listings: { Row: ListingRow; Relationships: [] };
@@ -1077,6 +1151,7 @@ export type Database = {
       cancel_my_ticket: { Args: { p_ticket_id: string }; Returns: undefined };
       set_ticket_cost: { Args: { p_ticket_id: string; p_cost_centavos: number }; Returns: undefined };
       my_tickets: { Args: Record<never, never>; Returns: MyTicket[] };
+      ticket_costs: { Args: { p_ticket_ids: string[] | null }; Returns: { ticket_id: string; cost_centavos: number }[] };
       record_expense: {
         Args: { p_expense_date: string; p_property_id: string | null; p_category: string; p_amount_centavos: number; p_description: string; p_receipt_path: string | null };
         Returns: string;
@@ -1090,6 +1165,32 @@ export type Database = {
       report_occupancy: { Args: ReportArgs; Returns: ReportRow[] };
       report_expenses: { Args: ReportPeriodArgs; Returns: ReportRow[] };
       operations_dashboard: { Args: Record<never, never>; Returns: OperationsDashboard };
+      my_employee_id: { Args: Record<never, never>; Returns: string | null };
+      my_employee_record: { Args: Record<never, never>; Returns: MyEmployeeRecord | null };
+      hr_properties: { Args: Record<never, never>; Returns: { id: string; name: string }[] };
+      save_employee: {
+        Args: {
+          p_employee_id: string | null;
+          p_employee_no: string;
+          p_full_name: string;
+          p_position: string;
+          p_property_id: string | null;
+          p_supervisor_id: string | null;
+          p_hired_on: string | null;
+          p_ended_on: string | null;
+          p_status: string;
+        };
+        Returns: string;
+      };
+      link_employee_login: { Args: { p_employee_id: string; p_email: string }; Returns: undefined };
+      unlink_employee_login: { Args: { p_employee_id: string }; Returns: undefined };
+      employee_login_email: { Args: { p_employee_id: string }; Returns: string | null };
+      read_employee_private: { Args: { p_employee_id: string }; Returns: EmployeePrivate };
+      save_employee_private: { Args: { p_employee_id: string; p_values: Json }; Returns: number };
+      add_compensation: { Args: { p_employee_id: string; p_effective_date: string; p_pay_type: string; p_rate_centavos: number; p_note: string }; Returns: string };
+      add_employee_document: { Args: { p_employee_id: string; p_title: string; p_kind: string; p_file_path: string; p_shared: boolean }; Returns: string };
+      remove_employee_document: { Args: { p_document_id: string }; Returns: string };
+      /*HR-FUNCTIONS*/
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

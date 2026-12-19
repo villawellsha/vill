@@ -21,7 +21,7 @@ async function Tickets({ searchParams }: Pick<PageProps<"/admin/maintenance">, "
   const [{ data: tickets, error }, { data: units }, { data: beds }] = await Promise.all([
     supabase
       .from("maintenance_tickets")
-      .select("id, number, unit_id, bed_id, title, status, is_blocking, cost_centavos, lease_id, created_at, closed_at")
+      .select("id, number, unit_id, bed_id, title, status, is_blocking, lease_id, created_at, closed_at")
       .in("status", show === "open" ? ["open", "in_progress"] : ["resolved", "cancelled"])
       .order("is_blocking", { ascending: false })
       .order("created_at", { ascending: false })
@@ -29,6 +29,9 @@ async function Tickets({ searchParams }: Pick<PageProps<"/admin/maintenance">, "
     supabase.from("units").select("id, code, name, rent_mode").order("code"),
     supabase.from("beds").select("id, unit_id, code").order("code"),
   ]);
+  // Costs come from a function that answers office staff only; a caretaker gets none.
+  const { data: costs } = isOffice && tickets?.length ? await supabase.rpc("ticket_costs", { p_ticket_ids: tickets.map((ticket) => ticket.id) }) : { data: null };
+  const costOf = new Map((costs ?? []).map((row) => [row.ticket_id, row.cost_centavos]));
   const unitLabel = new Map((units ?? []).map((unit) => [unit.id, `${unit.code} · ${unit.name}`]));
   const bedLabel = new Map((beds ?? []).map((bed) => [bed.id, `${unitLabel.get(bed.unit_id) ?? "A unit"} · bed ${bed.code}`]));
   const places = [
@@ -68,7 +71,7 @@ async function Tickets({ searchParams }: Pick<PageProps<"/admin/maintenance">, "
                 {ticket.is_blocking && ticketIsOpen(ticket.status) ? " · Blocking" : ""}
                 {ticket.lease_id ? " · reported by the tenant" : ""} · opened {formatManilaDateTime(ticket.created_at)}
                 {ticket.closed_at ? ` · closed ${formatManilaDateTime(ticket.closed_at)}` : ""}
-                {isOffice && ticket.cost_centavos !== null && ticket.cost_centavos > 0 ? ` · cost ${formatPesos(ticket.cost_centavos)}` : ""}
+                {(costOf.get(ticket.id) ?? 0) > 0 ? ` · cost ${formatPesos(costOf.get(ticket.id) ?? 0)}` : ""}
               </p>
             </li>
           ))}

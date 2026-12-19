@@ -264,6 +264,36 @@ All three live on the unit page and the bed page in Inventory (meters on the uni
 - **Rule 70.** Each report is one function in `lib/kpi/reports.ts` asking one database function; the screen and the CSV file both call it. The dashboard is `lib/kpi/operations.ts`.
 - **Operations dashboard.** Units and beds by status; arrivals and move-outs this week (today and the next six days); charges due this week and overdue; proofs to review; open and blocking tickets; leases ending within 30 days and holds lapsing within 48 hours. A caretaker sees only their own properties and no money. Nobody's name is on it.
 
+## What is built (phase F: build steps 18 to 21)
+
+HR prepares payroll; it does not compute pay, tax or contributions (SPEC §2). Every HR page and every
+staff self-service page is sent with `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`
+(`next.config.ts`).
+
+### Before step 18: two gaps closed (`0022`)
+
+- **The cost of a maintenance ticket** was hidden from a caretaker by the screens only. Now nobody reads the `cost_centavos` column from the table (column grants); office staff read costs through `rentals.ticket_costs()`, which gives everyone else no row.
+- **Rules 5 and 10.** A place cannot be set to Available by hand while a blocking ticket is open on it. It becomes Available by itself when the last blocking ticket closes.
+
+### Step 18: HR records (rules 53 to 56, 69)
+
+- **Screens.** Back office → **HR** → **Employees** (`/admin/hr/employees`), a record page, and a separate **Private details** page. Staff self-service: **Overview** (my record) and **My documents**.
+- **Who sees what, enforced by the database:**
+
+  | | hr | payroll | supervisor | the employee | office staff, caretaker, tenant |
+  |---|---|---|---|---|---|
+  | Employee records | all, and changes them | all, read only | their own team, read only | their own | nothing |
+  | Private details (rule 55) | reads and changes | reads | nothing | nothing | nothing |
+  | Pay (rule 56) | nothing | reads, adds rows | nothing | nothing | nothing |
+  | Documents | all | nothing | nothing | their own, when HR shared them | nothing |
+
+  The admin holds every HR role. An HR role is independent of the main role: an HR officer does not have to be office staff.
+- **Rule 53.** An employee record needs no login. **Rule 54.** HR links a login by the email address the person signed up with; a role of Tenant becomes Employee, any other role stays. Removing the link puts Employee back to Tenant. Setting where a person works gives no access to that property: caretaker access is `property_staff` only, and the form says so.
+- **Rule 55.** `employee_private` (birth date, home address, personal contact, SSS, PhilHealth, Pag-IBIG, TIN, bank details) has no policy and no table privilege for any signed-in role. It is read one person at a time through `read_employee_private()` and changed through `save_employee_private()`. It is never in a list, a notification, an address or a log.
+- **Rule 56.** Pay is a row with a start date, a kind (per month, per day, per hour) and an amount. A raise is a new row. A trigger refuses every update and delete, on every connection.
+- **Rule 69.** Opening the private details page, changing a private detail, and adding a pay row each write one `audit_log` row: who, when, for which employee. The audit row holds **no value**: a change lists the names of the fields that changed, and a pay row says from which date, never how much.
+- **Documents** are files in a bucket of their own, `rentals-hr`, because office staff can open every file in `rentals-private`. The bucket and its three policies are made by `supabase/owner-sql/hr_documents_bucket.sql`, which the project owner runs once. Until then an upload fails and the screen says so.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -293,6 +323,8 @@ app's schema.
 | `0019_checklists_deposits.sql` | `inspections`, `inspection_items`, `deposit_transactions`, the move-in checklist on activation, checklist functions, `deposit_settle()`, `refund_deposit()`, payment method `deposit`, the checklist gate in `end_lease()`, check-in opens the checklist, policies |
 | `0020_maintenance.sql` | `maintenance_tickets`, ticket functions, blocking tickets and status (rule 10), `leases_sync_status()` and `reservations_sync_status()` replaced for rule 19, `my_tickets()`, policies |
 | `0021_expenses_reports.sql` | `expenses`, `record_expense()`, `edit_expense()`, `void_expense()`, the ticket cost trigger (rule 72), the six `report_*()` functions, `operations_dashboard()`, policies |
+| `0022_ticket_cost_and_blocked_status.sql` | column grants that keep a ticket's cost from everyone but `ticket_costs()` (office staff); `set_status()` refuses Available while a blocking ticket is open |
+| `0023_hr_records.sql` | `employees`, `employee_private`, `compensation`, `employee_documents`, the HR role helpers, employee, login-link, private-detail, pay and document functions, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests
@@ -326,7 +358,7 @@ caretaker signs up like anyone, then an admin sets their role on `/admin/users`.
 ## Layout
 
 `app/` routes · `components/` hand-written UI · `lib/<module>/` rules (`auth`, `settings`, `notify`,
-`storage`, `cron`, `db`, `supabase`, `inventory`, `listings`, `expenses`, `kpi`) · `proxy.ts` session refresh and route protection ·
+`storage`, `cron`, `db`, `supabase`, `inventory`, `listings`, `expenses`, `kpi`, `hr`) · `proxy.ts` session refresh and route protection ·
 `supabase/migrations/` schema and policies · `tests/` unit and policy tests.
 
 ## Deployment

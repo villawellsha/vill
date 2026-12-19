@@ -315,3 +315,66 @@ describe("rule 27: opening a ticket photo (supabase/owner-sql/private_file_links
     expect(await visible(cast.employee)).toBe(0);
   });
 });
+
+describe("SPEC §4: the cost of a ticket is refused to a caretaker by the database (0022)", () => {
+  let unit: string;
+  let id: string;
+  beforeAll(async () => {
+    unit = await makeUnit(db, property);
+    id = await open(cast.caretaker, { unit }, { title: "Cracked tile" });
+    await call(cast.staff, "select rentals.resolve_ticket($1, 'Replaced', 120000)", [id]);
+  });
+
+  it("nobody reads the cost column from the table: not the caretaker of the property, not by naming it, not with *", async () => {
+    for (const actor of [cast.caretaker, otherCaretaker, cast.tenant, cast.employee, cast.staff, cast.admin]) {
+      await expect(call(actor, "select cost_centavos from rentals.maintenance_tickets where id = $1", [id])).rejects.toThrow(/permission denied/);
+      await expect(call(actor, "select * from rentals.maintenance_tickets where id = $1", [id])).rejects.toThrow(/permission denied/);
+      await expect(call(actor, "select 1 from rentals.maintenance_tickets where cost_centavos > 0")).rejects.toThrow(/permission denied/);
+    }
+    await expect(call("anon", "select id from rentals.maintenance_tickets")).rejects.toThrow(/permission denied/);
+  });
+
+  it("the caretaker still reads every other column of a ticket of their property", async () => {
+    const [row] = await call<Record<string, unknown>>(cast.caretaker, "select id, number, title, status, is_blocking, resolution_note, photos, closed_at from rentals.maintenance_tickets where id = $1", [id]);
+    expect(row).toMatchObject({ id, title: "Cracked tile", status: "resolved", resolution_note: "Replaced" });
+  });
+
+  it("ticket_costs() answers office staff, and gives everyone else no row", async () => {
+    for (const actor of [cast.staff, cast.admin]) {
+      expect(await call<{ ticket_id: string; cost: number }>(actor, "select ticket_id, cost_centavos::int as cost from rentals.ticket_costs($1)", [[id]])).toEqual([{ ticket_id: id, cost: 120000 }]);
+    }
+    for (const actor of [cast.caretaker, otherCaretaker, cast.tenant, cast.employee]) {
+      expect(await call(actor, "select * from rentals.ticket_costs($1)", [[id]])).toEqual([]);
+      expect(await call(actor, "select * from rentals.ticket_costs()")).toEqual([]);
+    }
+    await expect(call("anon", "select * from rentals.ticket_costs()")).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("rules 5 and 10: not Available by hand while a blocking ticket is open (0022)", () => {
+  it("set_status refuses Available on a unit with an open blocking ticket, and allows it once the ticket is closed", async () => {
+    const unit = await availableUnit();
+    const id = await open(cast.caretaker, { unit }, { blocking: true });
+    expect(await statusOf({ unit })).toBe("maintenance");
+    await expect(call(cast.staff, "select rentals.set_status($1, null, 'available', 'Looks fine to me')", [unit])).rejects.toThrow(/blocking maintenance ticket is open/);
+    await expect(call(cast.admin, "select rentals.set_status($1, null, 'available', 'Looks fine to me')", [unit])).rejects.toThrow(/blocking maintenance ticket is open/);
+    expect(await statusOf({ unit })).toBe("maintenance");
+    // The other statuses staff may set by hand are still allowed.
+    await call(cast.staff, "select rentals.set_status($1, null, 'inactive', 'Closed for the season')", [unit]);
+    await expect(call(cast.staff, "select rentals.set_status($1, null, 'available', 'Open again')", [unit])).rejects.toThrow(/blocking maintenance ticket is open/);
+    await call(cast.caretaker, "select rentals.resolve_ticket($1, 'Fixed')", [id]);
+    await call(cast.staff, "select rentals.set_status($1, null, 'available', 'Open again')", [unit]);
+    expect(await statusOf({ unit })).toBe("available");
+  });
+
+  it("the same for a bed, also when the blocking ticket is on its room as a whole", async () => {
+    const room = await makeUnit(db, property, { rent_mode: "by_bed", type: "room" });
+    const bed = await makeBed(db, room);
+    await applyStatus(db, { bedId: bed }, "available");
+    const id = await open(cast.staff, { unit: room }, { blocking: true });
+    expect(await statusOf({ bed })).toBe("maintenance");
+    await expect(call(cast.staff, "select rentals.set_status(null, $1, 'available', 'Looks fine to me')", [bed])).rejects.toThrow(/blocking maintenance ticket is open/);
+    await call(cast.staff, "select rentals.set_ticket_blocking($1, false)", [id]);
+    expect(await statusOf({ bed })).toBe("available");
+  });
+});

@@ -25,3 +25,14 @@ export async function officeStaff(): Promise<Guarded> {
   if (who.viewer.role !== "staff" && who.viewer.role !== "admin") return { ok: false, message: "Your role does not allow this." };
   return who;
 }
+
+/**
+ * A person who holds the given hr_role. The admin holds every one (SPEC §4).
+ * An hr_role is independent of `role`: an HR officer need not be office staff.
+ */
+export async function hrRole(needed: "hr" | "payroll" | "supervisor"): Promise<Guarded> {
+  const who = await signedIn();
+  if (!who.ok) return who;
+  if (who.viewer.role !== "admin" && who.viewer.hrRole !== needed) return { ok: false, message: "Your role does not allow this." };
+  return who;
+}

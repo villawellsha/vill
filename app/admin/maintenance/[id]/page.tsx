@@ -19,6 +19,9 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Ticket" };
 
+const TICKET_COLUMNS =
+  "id, number, property_id, unit_id, bed_id, asset_id, lease_id, reported_by, title, description, status, is_blocking, resolution_note, photos, started_at, started_by, closed_at, closed_by, created_at, updated_at";
+
 async function Ticket({ params }: Pick<PageProps<"/admin/maintenance/[id]">, "params">) {
   const { id } = await params;
   const viewer = await requireAccess("/admin/maintenance");
@@ -26,8 +29,11 @@ async function Ticket({ params }: Pick<PageProps<"/admin/maintenance/[id]">, "pa
   const isOffice = viewer.role === "staff" || viewer.role === "admin";
   const supabase = await createClient();
   // Row Level Security decides: a caretaker of another property gets no row, and so "not found".
-  const { data: ticket } = await supabase.from("maintenance_tickets").select("*").eq("id", id).maybeSingle();
-  if (!ticket) notFound();
+  // The cost is not a column anyone can read from the table: office staff get it from ticket_costs().
+  const { data: row } = await supabase.from("maintenance_tickets").select(TICKET_COLUMNS).eq("id", id).maybeSingle();
+  if (!row) notFound();
+  const { data: costs } = isOffice ? await supabase.rpc("ticket_costs", { p_ticket_ids: [id] }) : { data: null };
+  const ticket = { ...row, cost_centavos: costs?.[0]?.cost_centavos ?? null };
   const [{ data: unit }, { data: bed }, { data: asset }, links] = await Promise.all([
     ticket.unit_id ? supabase.from("units").select("id, code, name, status").eq("id", ticket.unit_id).maybeSingle() : Promise.resolve({ data: null }),
     ticket.bed_id ? supabase.from("beds").select("id, code, label, status").eq("id", ticket.bed_id).maybeSingle() : Promise.resolve({ data: null }),

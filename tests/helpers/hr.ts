@@ -1,0 +1,51 @@
+import type { Actor, Cast, TestDb } from "./db";
+
+/** Fixtures for the HR tests. Every name and figure here is made up for the test. */
+
+export type HrCast = Cast & {
+  hr: { id: string };
+  payroll: { id: string };
+  supervisor: { id: string };
+  /** A second employee login, to prove a colleague is refused. */
+  colleague: { id: string };
+};
+
+/** The five roles of createCast(), plus one login per hr_role. None of the HR logins is office staff. */
+export async function createHrCast(db: TestDb, cast: Cast): Promise<HrCast> {
+  return {
+    ...cast,
+    hr: { id: await db.createUser("hr@example.test", { role: "employee", hrRole: "hr" }) },
+    payroll: { id: await db.createUser("payroll@example.test", { role: "employee", hrRole: "payroll" }) },
+    supervisor: { id: await db.createUser("supervisor@example.test", { role: "employee", hrRole: "supervisor" }) },
+    colleague: { id: await db.createUser("colleague@example.test", { role: "employee" }) },
+  };
+}
+
+export const hrKit = (db: TestDb, cast: HrCast) => {
+  const call = <T = Record<string, unknown>>(actor: Actor, text: string, params: unknown[] = []) => db.as(actor, (run) => run<T>(text, params));
+  const one = async <T = Record<string, unknown>>(text: string, params: unknown[] = []) => (await db.sql.query<T>(text, params))[0];
+  let counter = 0;
+
+  /** An employee record made by HR. `login` links it to that login as the operator would (no role change). */
+  async function employee(options: { name?: string; supervisor?: string | null; login?: { id: string }; property?: string | null } = {}): Promise<string> {
+    counter += 1;
+    const [{ id }] = await call<{ id: string }>(cast.hr, "select rentals.save_employee(null, $1, $2, 'Test position', $3, $4, date '2026-01-05', null, 'active') as id", [
+      `T-${counter}`, options.name ?? `Test Employee ${counter}`, options.property ?? null, options.supervisor ?? null,
+    ]);
+    if (options.login) await db.sql.query("update rentals.employees set profile_id = $2 where id = $1", [id, options.login.id]);
+    return id;
+  }
+
+  /**
+   * The usual team: the supervisor's own record, one employee who reports to
+   * them (the `employee` login), and a colleague who does not.
+   */
+  async function team() {
+    const boss = await employee({ name: "Test Supervisor", login: cast.supervisor });
+    const worker = await employee({ name: "Test Worker", supervisor: boss, login: cast.employee });
+    const other = await employee({ name: "Test Colleague", login: cast.colleague });
+    return { boss, worker, other };
+  }
+
+  return { call, one, employee, team };
+};
