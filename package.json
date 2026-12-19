@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "vercel-build": "node scripts/migrate.mjs && next build"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
