@@ -371,6 +371,15 @@ This site prepares payroll **inputs**. It does not compute pay, tax or governmen
 - **Rule 76.** A target is a KPI, a property or all of them, a value and the month it starts. `kpi_targets` is append-only: a changed target is a new row. Targets start empty. Only the admin sets one, and each is written to `audit_log` (rule 78).
 - **Rule 81, enforced by the database.** Money KPIs: office staff and the admin. HR KPIs: hr, payroll and the admin. Two narrower cases follow from step 17, where payroll cost is readable only by the admin and the payroll officer: **net operating income** is for the admin (and office staff who are also the payroll officer), because beside the other expenses it would give payroll cost away; the **payroll cost ratio** is for payroll and the admin, not hr. Office staff get expenses by category without the payroll category.
 
+### Step 23: KPI dashboards, annotations, alerts, weekly email (rules 77 to 81)
+
+- **Screens.** Back office → KPI: **Overview**, **Occupancy**, **Revenue and collections**, **Expenses and NOI**, **Leads funnel**, **Maintenance**, **HR**, **Alerts**, and for the admin **Settings and notes**. Each dashboard has the same filter (month, quarter or year; which one; property) and shows every figure with its target, the period before and the same period last year, what it was made of, and a month-by-month chart drawn with plain bars (no chart library, no script). A page shows only the KPIs of your role; the database refuses the others.
+- **Rule 77.** One page load asks the database once, with the whole list of figures (`lib/kpi/dashboard.ts`), and every figure still comes from its one KPI function.
+- **Rule 78.** `kpi_settings` holds the alert levels (they start empty) and whether the weekly summary is on (it starts on). Only the admin changes them, through functions that write `audit_log`.
+- **Rule 79.** The scheduled job `check_kpi_alerts` compares each KPI that has an alert level with it and writes a `kpi_alerts` row, at most one per KPI per month. A monthly total is judged on the last completed month; a figure on one day (arrears, deposits held, open blocking tickets, headcount) as it stands today. The admins get one message per alert. A message about a KPI that involves payroll cost gives no figure.
+- **Rule 80.** The admin pins a dated note (`chart_annotations`), for all properties or one. It shows under every chart that covers its date. Adding and removing are in the audit log.
+- **Rule 81.** The scheduled job `email_weekly_summary` runs every day and acts on Monday (Manila): last week's occupancy, rent billed and collected, collection rate, arrears and open blocking tickets go to the admins, once. With no email provider set it is an in-app message only and is marked as not emailed.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -406,6 +415,7 @@ app's schema.
 | `0025_hr_leave.sql` | `leave_types`, `leave_requests`, `leave_ledger`, `leave_balances`, the ledger trigger that alone moves a balance, leave functions, `attendance_days()` replaced to mark leave, policies |
 | `0026_hr_pay_periods.sql` | `pay_periods` with the overlap guard, `payroll_adjustments`, `payroll_inputs`, the freeze trigger on attendance, corrections, overtime, leave, schedules and holidays, review, lock and export functions, policies |
 | `0027_kpi_core.sql` | `occupancy_daily` (append-only) and `write_occupancy_snapshot()`, `kpi_definitions` with the 22 KPIs, `kpi_targets` (append-only) and `set_kpi_target()`, one `kpi_<key>()` function per KPI, `kpi_compute()`, `kpi_values()`, `report_occupancy_period()`, `report_collections_detail()`, policies |
+| `0028_kpi_dashboards.sql` | `kpi_settings` with `set_kpi_alert_level()` and `set_kpi_weekly_summary()`, `kpi_alerts` (append-only) and `check_kpi_alerts()`, `chart_annotations` with `add_chart_annotation()` and `remove_chart_annotation()`, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

@@ -62,7 +62,7 @@ describe("the job list", () => {
     ]);
   });
 
-  it("the jobs built so far are registered: orders and refunds (step 12, rules 29, 36), holds (step 8, rule 50), rent charges and lease alerts (step 9, rule 15), late fees and reminders (step 10, rules 39, 40), HR reminders (steps 19 to 21), the occupancy snapshot (step 22, rule 71)", () => {
+  it("the jobs built so far are registered: orders and refunds (step 12, rules 29, 36), holds (step 8, rule 50), rent charges and lease alerts (step 9, rule 15), late fees and reminders (step 10, rules 39, 40), HR reminders (steps 19 to 21), the occupancy snapshot (step 22, rule 71), KPI alerts and the weekly summary (step 23, rules 79, 81): all eleven", () => {
     expect(registeredJobs()).toEqual([
       "expire_unpaid_orders",
       "expire_holds",
@@ -73,6 +73,8 @@ describe("the job list", () => {
       "alert_leases_ending",
       "send_hr_reminders",
       "write_occupancy_snapshot",
+      "check_kpi_alerts",
+      "email_weekly_summary",
     ]);
   });
 

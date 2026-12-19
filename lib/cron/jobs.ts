@@ -4,7 +4,9 @@ import type { Sql } from "@/lib/db/sql";
 import { alertLeasesEnding, createMissingRentCharges } from "@/lib/leases/jobs";
 import { siteUrl } from "@/lib/env";
 import { sendHrReminders } from "@/lib/hr/jobs";
+import { checkKpiAlerts } from "@/lib/kpi/alerts";
 import { writeOccupancySnapshot } from "@/lib/kpi/snapshot";
+import { emailWeeklySummary } from "@/lib/kpi/weekly";
 import { getEmailProvider } from "@/lib/notify/email";
 import type { NotifyDeps } from "@/lib/notify/notify";
 import { getPaymentGateway } from "@/lib/payments/gateway";
@@ -80,6 +82,12 @@ export const JOBS: JobRegistry = {
   },
   write_occupancy_snapshot: async (context) => {
     await writeOccupancySnapshot(database(context));
+  },
+  check_kpi_alerts: async (context) => {
+    await checkKpiAlerts(database(context), context.now, notifyDeps());
+  },
+  email_weekly_summary: async (context) => {
+    await emailWeeklySummary(database(context), context.now, notifyDeps());
   },
 };
 

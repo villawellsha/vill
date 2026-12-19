@@ -999,6 +999,9 @@ export type KpiDefinitionRow = Timestamps & {
   formula: string;
   sort_order: number;
 };
+export type KpiSettingRow = Timestamps & { id: string; key: string; value: Json; created_by: string | null; updated_by: string | null };
+export type KpiAlertRow = Timestamps & { id: string; kpi_key: string; period_start: string; measured_from: string; measured_to: string; side: "below" | "above"; level: number; value: number };
+export type ChartAnnotationRow = Timestamps & { id: string; note_date: string; note: string; property_id: string | null; created_by: string | null };
 export type KpiTargetRow = Timestamps & { id: string; kpi_key: string; property_id: string | null; effective_month: string; value: number | null; note: string; created_by: string | null };
 type ReportPeriodArgs = { p_from: string; p_to: string; p_property_id?: string | null };
 type ReportArgs = { p_property_id?: string | null };
@@ -1159,6 +1162,9 @@ export type Database = {
       occupancy_daily: { Row: OccupancyDailyRow; Insert: never; Update: never; Relationships: [] };
       kpi_definitions: { Row: KpiDefinitionRow; Insert: never; Update: never; Relationships: [] };
       kpi_targets: { Row: KpiTargetRow; Insert: never; Update: never; Relationships: [] };
+      kpi_settings: { Row: KpiSettingRow; Insert: never; Update: never; Relationships: [] };
+      kpi_alerts: { Row: KpiAlertRow; Insert: never; Update: never; Relationships: [] };
+      chart_annotations: { Row: ChartAnnotationRow; Insert: never; Update: never; Relationships: [] };
       /*KPI-TABLES*/
     };
     Views: {
@@ -1348,6 +1354,10 @@ export type Database = {
       report_collections_detail: { Args: ReportPeriodArgs; Returns: ReportRow[] };
       kpi_values: { Args: { p_requests: Json; p_property_id?: string | null }; Returns: Json };
       set_kpi_target: { Args: { p_key: string; p_property_id: string | null; p_effective_month: string; p_value: number | null; p_note: string }; Returns: string };
+      set_kpi_weekly_summary: { Args: { p_on: boolean }; Returns: undefined };
+      set_kpi_alert_level: { Args: { p_key: string; p_below: number | null; p_above: number | null }; Returns: undefined };
+      add_chart_annotation: { Args: { p_note_date: string; p_note: string; p_property_id: string | null }; Returns: string };
+      remove_chart_annotation: { Args: { p_annotation_id: string }; Returns: undefined };
       /*KPI-FUNCTIONS*/
       report_expenses: { Args: ReportPeriodArgs; Returns: ReportRow[] };
       operations_dashboard: { Args: Record<never, never>; Returns: OperationsDashboard };
