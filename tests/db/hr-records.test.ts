@@ -248,7 +248,9 @@ describe("rule 56 and rule 69: compensation", () => {
   it("no row is edited or deleted, by anyone, on any connection", async () => {
     await expect(db.sql.query("update rentals.compensation set rate_centavos = 1 where id = $1", [first])).rejects.toThrow(/append-only/);
     await expect(db.sql.query("delete from rentals.compensation where id = $1", [first])).rejects.toThrow(/append-only/);
-    await expect(db.sql.query("truncate rentals.compensation")).rejects.toThrow(/append-only/);
+    // Since step 21 payroll_inputs refers to compensation, so the database refuses a plain truncate before the trigger is asked.
+    await expect(db.sql.query("truncate rentals.compensation")).rejects.toThrow(/append-only|referenced in a foreign key/);
+    await expect(db.sql.query("truncate rentals.compensation cascade")).rejects.toThrow(/append-only/);
     await expect(call("app_rentals", "update rentals.compensation set rate_centavos = 1 where id = $1", [first])).rejects.toThrow();
     for (const actor of [cast.admin, cast.payroll, cast.hr]) {
       await expect(call(actor, "update rentals.compensation set rate_centavos = 1 where id = $1", [first])).rejects.toThrow(/permission denied/);

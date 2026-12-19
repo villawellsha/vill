@@ -334,6 +334,32 @@ staff self-service page is sent with `Cache-Control: private, no-store` and `X-R
 - **Attendance.** A date of an approved leave shows as on leave, paid or unpaid, and is not an absence.
 - **Reminders.** `send_hr_reminders` now also covers waiting leave requests.
 
+### Step 21: pay periods, locking, payroll-ready export (rules 66 to 69)
+
+This site prepares payroll **inputs**. It does not compute pay, tax or government contributions (SPEC §2), so it holds no pay formula and no statutory table.
+
+- **Screens.** HR → **Pay periods** (list, one period: review, lock, adjustments, download) and **Payroll cost**.
+- **Rule 66.** A pay period has a first day, a last day (at most 62 days) and a status: open, in review, locked. A trigger refuses an overlap on every connection. HR or payroll makes a period and moves it between open and review; **payroll or the admin** locks it.
+- **Rule 67.** A period is locked from review, after its last day, when no correction, overtime or leave request inside it is still waiting and nobody is still clocked in. From then on a trigger refuses every insert, update and delete on `attendance`, `attendance_corrections`, `overtime_requests`, `leave_requests`, `schedules` and `holidays` for its dates, on every connection, and the period itself cannot be reopened. A correction to a locked date is an **adjustment**: employee, date, which figure, by how much, why. It is kept in the earliest open period after that date and goes out with that period's export, without changing the computed figures of either period.
+- **Rule 68.** Locking writes `payroll_inputs`, one row per employee, never changed afterwards:
+
+  | Column | What it is |
+  |---|---|
+  | Days worked | Days with both a time in and a time out |
+  | Regular minutes (and hours to two places) | The sum of each day's regular minutes (step 19) |
+  | Late, undertime minutes; absences | Summed and counted from the same days |
+  | Overtime minutes: ordinary day, rest day, regular holiday, special day | Approved overtime actually worked, by the kind of day |
+  | Paid and unpaid leave days | Dates of approved leave |
+  | Regular holiday and special day minutes | Regular minutes worked on a listed holiday |
+  | Pay type, rate, in force since | The pay row (rule 56) with the latest start date on or before the last day of the period; empty when none was entered |
+  | Adjustments for earlier periods | Those entered in this period |
+
+  It downloads as a CSV from the period page. There is no column for gross pay, net pay, tax or any contribution.
+- **Rule 69.** Locking and each download write one `audit_log` row naming the period and who did it, with no figure and no rate.
+- **Who sees what, enforced by the database.** `payroll_inputs` and the export: payroll and the admin only (not HR, not a supervisor, not the employee). Adjustments and the review figures (which carry no pay): HR, payroll, the admin. The list of periods: anyone with an HR role or an employee record.
+- **Payroll cost** (rule 73). A payroll officer who is not office staff now has a screen to record and read expenses of category `payroll`: HR → Payroll cost. The amount is typed from the company's own payroll.
+- **Reminders.** `send_hr_reminders` also tells HR, payroll and the admins, once, when a pay period has ended and is still open.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -367,6 +393,7 @@ app's schema.
 | `0023_hr_records.sql` | `employees`, `employee_private`, `compensation`, `employee_documents`, the HR role helpers, employee, login-link, private-detail, pay and document functions, policies |
 | `0024_hr_attendance.sql` | `hr_settings`, `shifts`, `schedules`, `holidays`, `attendance`, `attendance_corrections`, `overtime_requests`, the clock, correction and overtime functions, `attendance_summary()`, policies |
 | `0025_hr_leave.sql` | `leave_types`, `leave_requests`, `leave_ledger`, `leave_balances`, the ledger trigger that alone moves a balance, leave functions, `attendance_days()` replaced to mark leave, policies |
+| `0026_hr_pay_periods.sql` | `pay_periods` with the overlap guard, `payroll_adjustments`, `payroll_inputs`, the freeze trigger on attendance, corrections, overtime, leave, schedules and holidays, review, lock and export functions, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

@@ -92,6 +92,24 @@ describe("HR reminders (job 8)", () => {
     expect(told).toEqual([cast.hr.id, cast.admin.id].sort());
   });
 
+  it("tells HR, payroll and the admin once when a pay period has ended and is still open", async () => {
+    const deps = { email: fakeEmail({ configured: false }).provider };
+    await sendHrReminders(db.sql, now, deps); // settle the requests of the tests above
+    const [{ id: ended }] = await kit.call<{ id: string }>(cast.payroll, "select rentals.save_pay_period($1, $2) as id", [manilaDay(-45), manilaDay(-31)]);
+    await kit.call(cast.payroll, "select rentals.save_pay_period($1, $2)", [manilaDay(-3), manilaDay(10)]); // not over: no reminder
+    const [{ id: reviewed }] = await kit.call<{ id: string }>(cast.payroll, "select rentals.save_pay_period($1, $2) as id", [manilaDay(-30), manilaDay(-16)]);
+    await kit.call(cast.hr, "select rentals.set_pay_period_status($1, 'review')", [reviewed]); // already in review: no reminder
+    expect(await sendHrReminders(db.sql, now, deps)).toBe(3);
+    const rows = await db.sql.query<{ user_id: string; title: string; body: string; link: string; dedupe_key: string }>("select user_id, title, body, link, dedupe_key from rentals.notifications where kind = 'hr.period_ready'");
+    expect(rows.map((row) => row.user_id).sort()).toEqual([cast.hr.id, cast.payroll.id, cast.admin.id].sort());
+    for (const row of rows) {
+      expect(row.dedupe_key).toBe(`hr:period:${ended}:ready`);
+      expect(row.link).toBe("/admin/hr/periods");
+      expect(`${row.title} ${row.body}`).not.toMatch(/\d/);
+    }
+    expect(await sendHrReminders(db.sql, now, deps)).toBe(0);
+  });
+
   it("does not remind a supervisor about their own request", async () => {
     const [{ id }] = await kit.call<{ id: string }>(cast.supervisor, "select rentals.request_overtime($1, 30, $2) as id", [manilaDay(-1), REASON]);
     await sendHrReminders(db.sql, now, { email: fakeEmail({ configured: false }).provider });

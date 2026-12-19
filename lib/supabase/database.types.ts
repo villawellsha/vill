@@ -936,6 +936,31 @@ export type LeaveLedgerRow = Timestamps & {
   created_by: string | null;
 };
 export type LeaveBalanceRow = Timestamps & { id: string; employee_id: string; leave_type_id: string; year: number; balance_days: number };
+export type PayPeriodRow = Timestamps & { id: string; start_date: string; end_date: string; status: "open" | "review" | "locked"; locked_at: string | null; locked_by: string | null; created_by: string | null };
+export type PayrollAdjustmentRow = Timestamps & { id: string; pay_period_id: string; employee_id: string; for_date: string; item: string; amount: number; note: string; created_by: string | null };
+/** The figures of one employee in one period (rule 68). Durations are whole minutes. No pay. */
+export type PeriodFigures = {
+  employee_no: string;
+  full_name: string;
+  days_worked: number;
+  regular_minutes: number;
+  late_minutes: number;
+  undertime_minutes: number;
+  absences: number;
+  overtime_ordinary_minutes: number;
+  overtime_rest_day_minutes: number;
+  overtime_regular_holiday_minutes: number;
+  overtime_special_holiday_minutes: number;
+  paid_leave_days: number;
+  unpaid_leave_days: number;
+  regular_holiday_minutes: number;
+  special_holiday_minutes: number;
+};
+export type PayrollAdjustmentNote = { for_date: string; item: string; amount: number; note: string };
+export type PayrollPay = { pay_type: PayType | null; rate_centavos: number | null; compensation_effective_date: string | null; adjustments: PayrollAdjustmentNote[] };
+export type PayrollInputRow = Timestamps & PeriodFigures & PayrollPay & { id: string; pay_period_id: string; employee_id: string; compensation_id: string | null };
+export type PayrollExportRow = PeriodFigures & PayrollPay & { start_date: string; end_date: string };
+export type PayPeriodBlockers = { not_over: boolean; corrections: number; overtime: number; leave: number; clocked_in: number };
 /*HR-TYPES*/
 
 /** What rentals.operations_dashboard() answers. The money figures are absent for a caretaker. */
@@ -1112,6 +1137,9 @@ export type Database = {
       leave_requests: { Row: LeaveRequestRow; Insert: never; Update: never; Relationships: [] };
       leave_ledger: { Row: LeaveLedgerRow; Insert: never; Update: never; Relationships: [] };
       leave_balances: { Row: LeaveBalanceRow; Insert: never; Update: never; Relationships: [] };
+      pay_periods: { Row: PayPeriodRow; Insert: never; Update: never; Relationships: [] };
+      payroll_adjustments: { Row: PayrollAdjustmentRow; Insert: never; Update: never; Relationships: [] };
+      payroll_inputs: { Row: PayrollInputRow; Insert: never; Update: never; Relationships: [] };
       /*HR-TABLES*/
     };
     Views: {
@@ -1344,6 +1372,15 @@ export type Database = {
       request_leave: { Args: { p_leave_type_id: string; p_start: string; p_end: string; p_reason: string; p_employee_id: string | null }; Returns: string };
       decide_leave: { Args: { p_request_id: string; p_approve: boolean; p_note: string }; Returns: undefined };
       cancel_leave: { Args: { p_request_id: string; p_note: string }; Returns: undefined };
+      save_pay_period: { Args: { p_start: string; p_end: string }; Returns: string };
+      delete_pay_period: { Args: { p_period_id: string }; Returns: undefined };
+      set_pay_period_status: { Args: { p_period_id: string; p_status: "open" | "review" }; Returns: undefined };
+      pay_period_blockers: { Args: { p_period_id: string }; Returns: PayPeriodBlockers };
+      pay_period_preview: { Args: { p_period_id: string }; Returns: (PeriodFigures & { employee_id: string })[] };
+      lock_pay_period: { Args: { p_period_id: string }; Returns: number };
+      payroll_export: { Args: { p_period_id: string }; Returns: PayrollExportRow[] };
+      add_payroll_adjustment: { Args: { p_employee_id: string; p_for_date: string; p_item: string; p_amount: number; p_note: string }; Returns: string };
+      remove_payroll_adjustment: { Args: { p_adjustment_id: string }; Returns: undefined };
       /*HR-FUNCTIONS*/
     };
     Enums: Record<never, never>;

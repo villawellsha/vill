@@ -41,11 +41,36 @@ async function remind(sql: Sql, deps: NotifyDeps, table: string, key: string, ti
   return written;
 }
 
+/**
+ * A pay period whose last day has passed and that is still open is ready for
+ * review: HR, payroll and the admins are told, once per period.
+ */
+async function remindPeriods(sql: Sql, deps: NotifyDeps): Promise<number> {
+  const periods = await sql.query<{ id: string }>(
+    "select id from rentals.pay_periods where status = 'open' and end_date < rentals.manila_today() order by start_date",
+  );
+  if (periods.length === 0) return 0;
+  const people = await sql.query<{ id: string }>("select id from rentals.profiles where role = 'admin' or hr_role in ('hr', 'payroll') order by id");
+  let written = 0;
+  for (const period of periods) {
+    for (const person of people) {
+      const result = await notify(
+        sql,
+        { userId: person.id, kind: "hr.period_ready", title: "A pay period is ready for review", body: "A pay period has ended. Review it, then lock it to make the payroll inputs.", link: "/admin/hr/periods", dedupeKey: `hr:period:${period.id}:ready` },
+        deps,
+      );
+      if (result.status === "created") written += 1;
+    }
+  }
+  return written;
+}
+
 /** Returns how many reminders were newly written. Running it again writes none. */
 export async function sendHrReminders(sql: Sql, _now: Date, deps: NotifyDeps): Promise<number> {
   let written = 0;
   written += await remind(sql, deps, "attendance_corrections", "correction", "An attendance correction is waiting", "An attendance correction is waiting for a decision.", "/admin/hr/requests");
   written += await remind(sql, deps, "overtime_requests", "overtime", "An overtime request is waiting", "An overtime request is waiting for a decision.", "/admin/hr/requests");
   written += await remind(sql, deps, "leave_requests", "leave", "A leave request is waiting", "A leave request is waiting for a decision.", "/admin/hr/leave");
+  written += await remindPeriods(sql, deps);
   return written;
 }

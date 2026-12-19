@@ -38,3 +38,5 @@ const HR_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/
 export function isHrFilePath(path: unknown, employeeId: string): path is string {
   return typeof path === "string" && HR_FILE.test(path) && path.startsWith(`${employeeId}/`);
 }
+
+export const PERIOD_STATUS = { open: "Open", review: "In review", locked: "Locked" } as const;

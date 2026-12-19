@@ -40,6 +40,9 @@ const HR_LINKS: Entry[] = [
   // Corrections and overtime are decided by a supervisor or HR; payroll only reads attendance.
   { href: "/admin/hr/requests", label: "Corrections and overtime", allows: (powers) => powers.hr || powers.supervisor },
   { href: "/admin/hr/leave", label: "Leave", allows: everyone },
+  { href: "/admin/hr/periods", label: "Pay periods", allows: (powers) => powers.hr || powers.payroll },
+  // Rule 73: payroll cost is recorded and read by payroll and the admin only.
+  { href: "/admin/hr/payroll-cost", label: "Payroll cost", allows: (powers) => powers.payroll },
 ];
 
 export function hrLinks(viewer: Viewer): HrLink[] {
