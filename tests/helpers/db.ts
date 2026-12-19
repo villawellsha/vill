@@ -70,6 +70,45 @@ create schema rentals;
 grant usage on schema rentals to anon, authenticated, service_role, app_rentals;
 `;
 
+/** Migrations before this number were applied by the project owner. */
+const FIRST_APP_ROLE_MIGRATION = "0008";
+
+/** Give \`app_rentals\` what it has on the hosted project: every object in \`rentals\`, and the right to add more. */
+const HAND_OVER = /* sql */ `
+grant create on schema rentals to app_rentals;
+-- rentals.ensure_profile (0001, security definer) reads auth.users as its owner.
+grant select on auth.users to app_rentals;
+do $$
+declare
+  item record;
+begin
+  for item in
+    select c.oid::regclass::text as name, c.relkind
+    from pg_class c
+    where c.relnamespace = 'rentals'::regnamespace and c.relkind in ('r', 'v', 'S', 'p', 'm')
+    order by (c.relkind = 'S')
+  loop
+    begin
+      execute format('alter %s %s owner to app_rentals',
+        case item.relkind when 'v' then 'view' when 'S' then 'sequence' when 'm' then 'materialized view' else 'table' end,
+        item.name);
+    exception when others then
+      -- a sequence owned by a column follows its table
+      null;
+    end;
+  end loop;
+  for item in
+    select p.oid::regprocedure::text as name, p.prokind
+    from pg_proc p
+    where p.pronamespace = 'rentals'::regnamespace
+  loop
+    execute format('alter %s %s owner to app_rentals',
+      case item.prokind when 'p' then 'procedure' else 'function' end, item.name);
+  end loop;
+end
+$$;
+`;
+
 export type Role = "tenant" | "employee" | "caretaker" | "staff" | "admin";
 export type HrRole = "none" | "supervisor" | "hr" | "payroll";
 
@@ -102,10 +141,24 @@ export function migrationFiles(): string[] {
 export async function createTestDb(): Promise<TestDb> {
   const pg = new PGlite();
   await pg.exec(BOOTSTRAP);
+  let handedOver = false;
   for (const file of migrationFiles()) {
+    // From 0008 on, the hosted database is migrated by the app's own role,
+    // which owns everything in \`rentals\`. Do the same here, so that a
+    // migration needing more rights than that role has fails in tests.
+    const asAppRole = file.slice(0, 4) >= FIRST_APP_ROLE_MIGRATION;
     try {
+      if (asAppRole && !handedOver) {
+        await pg.exec(HAND_OVER);
+        handedOver = true;
+      }
+      // One transaction per file, as scripts/migrate.mjs does.
+      await pg.exec("begin");
+      if (asAppRole) await pg.exec("set local role app_rentals");
       await pg.exec(readFileSync(MIGRATIONS_DIR + file, "utf8"));
+      await pg.exec("commit");
     } catch (error) {
+      await pg.exec("rollback").catch(() => {});
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
     }
   }

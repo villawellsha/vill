@@ -32,6 +32,9 @@ async function AccountLinks() {
   const unread = count ?? 0;
   return (
     <>
+      <Link href="/favorites" className={linkClass}>
+        Saved places
+      </Link>
       <Link href="/account" className={linkClass}>
         My account
       </Link>
@@ -76,6 +79,9 @@ export function SiteHeader() {
           Triple R Rentals
         </Link>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5">
+          <Link href="/search" className={linkClass}>
+            Find a place
+          </Link>
           <Suspense fallback={null}>
             <AccountLinks />
           </Suspense>

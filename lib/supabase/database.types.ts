@@ -181,6 +181,61 @@ export type StatusLogRow = Timestamps & {
   actor_id: string | null;
 };
 
+export type ListingCategory = "house" | "commercial" | "bed";
+
+/** One row of the view rentals.listings: a unit rented whole, or a bed, that a visitor may see (rule 4). */
+export type ListingRow = {
+  listing_id: string;
+  kind: "unit" | "bed";
+  unit_id: string;
+  bed_id: string | null;
+  property_id: string;
+  title: string;
+  unit_type: UnitType;
+  category: ListingCategory;
+  property_name: string;
+  area: string;
+  area_slug: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  house_rules: string;
+  description: string;
+  inclusions: string;
+  floor_area_sqm: number | null;
+  capacity: number | null;
+  monthly_rent_centavos: number;
+  deposit_months: number;
+  advance_months: number;
+  holding_fee_centavos: number;
+  books_online: boolean;
+  status: "available" | "notice";
+  available_from: string | null;
+  cover_path: string | null;
+};
+
+export type ListingAreaRow = { area_slug: string; area: string; listing_count: number };
+
+/** rentals.move_in_cost(): the breakdown of rule 44, in whole centavos. */
+export type MoveInCost = {
+  monthly_rent_centavos: number;
+  deposit_months: number;
+  advance_months: number;
+  holding_fee_centavos: number;
+  deposit_centavos: number;
+  advance_centavos: number;
+  first_rent_centavos: number;
+  total_centavos: number;
+  due_at_move_in_centavos: number;
+};
+
+export type FavoriteRow = Timestamps & {
+  id: string;
+  profile_id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+};
+
 export type Database = {
   rentals: {
     Tables: {
@@ -238,6 +293,12 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      favorites: {
+        Row: FavoriteRow;
+        Insert: { unit_id?: string | null; bed_id?: string | null };
+        Update: never;
+        Relationships: [];
+      };
       unit_media: {
         Row: UnitMediaRow;
         Insert: { unit_id?: string | null; bed_id?: string | null; path: string; thumb_path?: string | null; caption?: string; sort_order?: number; is_cover?: boolean };
@@ -251,7 +312,10 @@ export type Database = {
         Relationships: [];
       };
     };
-    Views: Record<never, never>;
+    Views: {
+      listings: { Row: ListingRow; Relationships: [] };
+      listing_areas: { Row: ListingAreaRow; Relationships: [] };
+    };
     Functions: {
       admin_set_role: {
         Args: { p_user_id: string; p_role: Role; p_hr_role: HrRole };
@@ -261,6 +325,17 @@ export type Database = {
       is_assigned_to: { Args: { p_property_id: string }; Returns: boolean };
       ensure_profile: { Args: Record<never, never>; Returns: undefined };
       delete_property: { Args: { p_property_id: string }; Returns: undefined };
+      search_listings: {
+        Args: {
+          p_area_slug?: string | null;
+          p_category?: string | null;
+          p_min_centavos?: number | null;
+          p_max_centavos?: number | null;
+          p_move_in?: string | null;
+        };
+        Returns: ListingRow[];
+      };
+      move_in_cost: { Args: { p_unit_id: string | null; p_bed_id: string | null }; Returns: MoveInCost | null };
       set_status: {
         Args: { p_unit_id: string | null; p_bed_id: string | null; p_status: string; p_reason: string };
         Returns: string;

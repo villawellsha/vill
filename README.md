@@ -68,6 +68,48 @@ sign-in is not set up.
 - Storage buckets `rentals-public` and `rentals-private` with policies.
 - `/api/cron`: secret check and the ordered job list of SPEC §8.3, with no jobs registered yet.
 
+## What is built (phase B: build steps 4 to 6)
+
+- `/admin/inventory`: owners, properties, units, beds and photos, for staff and admins. A caretaker sees
+  only the properties they are assigned to, and cannot change anything there. Photos are made smaller in
+  the browser (1600 px, plus a 480 px thumbnail) and uploaded straight to the `rentals-public` bucket.
+- Status rules 2 to 9 live in the database. A status changes only through `rentals.status_apply()`
+  (used by triggers) or `rentals.set_status()` (by hand: staff or admin, four statuses, always with a
+  reason, refused while a lease is active or a hold is live). Every change is written to `status_log`.
+  A unit rented by the bed takes its status from its beds.
+- `leases` and `reservations` exist only as far as the status rules need them (id, unit or bed, status,
+  timestamps, and the one-active-per-unit and one-live-hold-per-unit unique indexes). Build steps 8 and
+  9 add the rest with new migrations. No screen writes to them yet.
+- Public site: `/` and `/search` (area, type, price range, move-in date; list and map), `/areas/<slug>`,
+  `/listings/<id>` (photos, description, house rules, cost to move in), `/favorites` for signed-in
+  people. "Apply", "Ask a question" and "Schedule a viewing" lead to a page that says the step is not
+  open yet.
+- The cost to move in is computed in one place, `rentals.move_in_cost_breakdown()`, and read through
+  `rentals.move_in_cost(unit, bed)`. Checkout will use the same function.
+
+### What a visitor can see, and how fast a change shows
+
+A visitor reads the database as `anon`. Row Level Security lets `anon` read a unit or bed only when it
+is published and its status is Available, or Notice with a date it becomes free (rule 4), and column
+grants leave out owner details, internal notes and unit codes. Public pages always read as `anon`,
+even for a signed-in person, so there is one rule for what is public.
+
+Public listing data is never cached: each page load asks the database. A status change therefore shows
+on the next page load, whatever caused it, well inside the 60 seconds the rule allows. The page shell
+(header, headings, form) is prerendered; only the listing data is fetched per request.
+
+### The map
+
+Leaflet with OpenStreetMap tiles; no API key, no account, no tracking script. The map code is loaded only
+on pages that show a map, and only when at least one result has a map point. Showing a map makes the
+visitor's browser fetch tile images from `tile.openstreetmap.org`.
+
+### Sample data for local work
+
+`scripts/dev-only-seed.sql` adds a few made-up properties, all named "(sample)". It refuses to run on a
+database that has Supabase's system roles or that is not on this machine. It is never run by a
+migration, the build or the tests' migration step. No migration contains business data.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -83,6 +125,13 @@ app's schema.
 | `0005_notifications.sql` | `notifications` with the de-duplication constraint, policies |
 | `0006_properties_property_staff.sql` | minimal `properties` (id, name), `property_staff`, `is_assigned_to()`, policies |
 | `0007_storage.sql` | buckets `rentals-public`, `rentals-private`, policies on `storage.objects` |
+| `0008_inventory.sql` | `owners`, full `properties`, `units`, `beds`, `unit_media`, publish and terms rules, policies |
+| `0009_status.sql` | `status_log`, `status_apply()`, `set_status()`, derived status, minimal `leases` and `reservations` with the rule 7 unique indexes |
+| `0010_public_site.sql` | visitor policies and column grants (rule 4), views `listings` and `listing_areas`, `search_listings()`, `move_in_cost()`, `favorites` |
+
+From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
+does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests
+apply `0008` onward as that role too.
 
 ### Making the first admin
 
@@ -112,7 +161,7 @@ caretaker signs up like anyone, then an admin sets their role on `/admin/users`.
 ## Layout
 
 `app/` routes · `components/` hand-written UI · `lib/<module>/` rules (`auth`, `settings`, `notify`,
-`storage`, `cron`, `db`, `supabase`) · `proxy.ts` session refresh and route protection ·
+`storage`, `cron`, `db`, `supabase`, `inventory`, `listings`) · `proxy.ts` session refresh and route protection ·
 `supabase/migrations/` schema and policies · `tests/` unit and policy tests.
 
 ## Deployment

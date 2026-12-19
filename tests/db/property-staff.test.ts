@@ -35,10 +35,13 @@ describe("properties: policies (minimal table; build step 4 adds the rest)", () 
     expect(await names(otherCaretaker)).toEqual(["Property B"]);
   });
 
-  it("tenant and employee read none; a visitor is refused", async () => {
+  it("tenant and employee read none; a visitor sees no unlisted property and no private column", async () => {
     expect(await names(cast.tenant)).toEqual([]);
     expect(await names(cast.employee)).toEqual([]);
-    await expect(db.as("anon", (run) => run("select id from rentals.properties"))).rejects.toThrow(/permission denied/);
+    // Since the public site (migration 0010) a visitor may read the public
+    // columns of a property that has a listed unit. These two have none.
+    expect(await db.as("anon", (run) => run("select id from rentals.properties"))).toEqual([]);
+    await expect(db.as("anon", (run) => run("select * from rentals.properties"))).rejects.toThrow(/permission denied/);
   });
 
   for (const role of ["staff", "admin"] as const) {
@@ -85,7 +88,7 @@ describe("property_staff: policies", () => {
     expect(await rows(cast.caretaker)).toEqual([{ profile_id: cast.caretaker.id }]);
   });
 
-  it("tenant and employee read none; a visitor is refused", async () => {
+  it("tenant and employee read none; a visitor sees no unlisted property and no private column", async () => {
     expect(await rows(cast.tenant)).toEqual([]);
     expect(await rows(cast.employee)).toEqual([]);
     await expect(db.as("anon", (run) => run("select id from rentals.property_staff"))).rejects.toThrow(/permission denied/);
