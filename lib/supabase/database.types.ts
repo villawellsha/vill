@@ -571,6 +571,75 @@ export type LeaseRequestRow = Timestamps & {
   requested_by: string | null;
 };
 
+export type AssetCondition = "good" | "fair" | "damaged" | "missing";
+
+export type AssetRow = Timestamps & {
+  id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  name: string;
+  category: string;
+  serial: string;
+  condition: AssetCondition;
+  purchase_date: string | null;
+  purchase_cost_centavos: number | null;
+  notes: string;
+  active: boolean;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type AssetConditionLogRow = Timestamps & {
+  id: string;
+  asset_id: string;
+  property_id: string;
+  old_condition: AssetCondition | null;
+  new_condition: AssetCondition;
+  source: "created" | "inspection" | "ticket";
+  source_id: string | null;
+  note: string;
+  actor_id: string | null;
+};
+
+export type KeyAction = "issued" | "returned" | "lost" | "replaced";
+
+export type KeyLogRow = Timestamps & {
+  id: string;
+  seq: number;
+  unit_id: string | null;
+  bed_id: string | null;
+  property_id: string;
+  key_label: string;
+  action: KeyAction;
+  to_whom: string;
+  lease_id: string | null;
+  note: string;
+  actor_id: string | null;
+  occurred_at: string;
+};
+
+export type MeterType = "electric" | "water";
+
+export type MeterReadingRow = Timestamps & {
+  id: string;
+  seq: number;
+  unit_id: string;
+  property_id: string;
+  meter_type: MeterType;
+  reading: number;
+  read_date: string;
+  photo_path: string | null;
+  is_baseline: boolean;
+  previous_reading: number | null;
+  previous_read_date: string | null;
+  rate_centavos: number | null;
+  charge_id: string | null;
+  charged_at: string | null;
+  charged_by: string | null;
+  note: string;
+  recorded_by: string | null;
+};
+
 type InquiryArgs = { p_listing_id: string; p_name: string; p_mobile: string; p_email: string; p_message: string; p_consent: boolean };
 
 export type Database = {
@@ -682,6 +751,25 @@ export type Database = {
         Update: { status?: ViewingRow["status"]; note?: string };
         Relationships: [];
       };
+      assets: {
+        Row: AssetRow;
+        Insert: {
+          unit_id?: string | null;
+          bed_id?: string | null;
+          name: string;
+          category?: string;
+          serial?: string;
+          condition?: AssetCondition;
+          purchase_date?: string | null;
+          purchase_cost_centavos?: number | null;
+          notes?: string;
+        };
+        Update: { name?: string; category?: string; serial?: string; purchase_date?: string | null; purchase_cost_centavos?: number | null; notes?: string; active?: boolean };
+        Relationships: [];
+      };
+      asset_condition_log: { Row: AssetConditionLogRow; Insert: never; Update: never; Relationships: [] };
+      key_log: { Row: KeyLogRow; Insert: never; Update: never; Relationships: [] };
+      meter_readings: { Row: MeterReadingRow; Insert: never; Update: never; Relationships: [] };
     };
     Views: {
       listings: { Row: ListingRow; Relationships: [] };
@@ -813,6 +901,16 @@ export type Database = {
       place_hold: { Args: { p_application_id: string; p_days: number | null; p_note: string }; Returns: string };
       end_reservation: { Args: { p_reservation_id: string; p_status: "cancelled" | "declined"; p_reason: string }; Returns: undefined };
       open_viewing_slots: { Args: { p_listing_id: string }; Returns: OpenViewingSlot[] };
+      record_key: {
+        Args: { p_unit_id: string | null; p_bed_id: string | null; p_label: string; p_action: KeyAction; p_to_whom: string; p_to_tenant: boolean; p_note: string };
+        Returns: string;
+      };
+      record_meter_reading: {
+        Args: { p_unit_id: string; p_meter_type: MeterType; p_reading: number; p_read_date: string | null; p_photo_path: string | null; p_new_meter: boolean; p_note: string };
+        Returns: string;
+      };
+      delete_meter_reading: { Args: { p_reading_id: string }; Returns: undefined };
+      charge_meter_reading: { Args: { p_reading_id: string }; Returns: string };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

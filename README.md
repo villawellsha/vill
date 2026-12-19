@@ -212,6 +212,18 @@ migration, the build or the tests' migration step. No migration contains busines
 - Scheduled job 1 now also expires the reservations of unpaid orders, and job 2 opens the refunds due on expired holds. Unpaid checkouts are also expired when a listing, the booking page, My bookings or a checkout is opened. Holds past their time expire on the scheduled run only.
 - **Not decided here:** how the advance rent is used for the final months of a lease. The spec does not say, so nothing does it automatically; staff apply money to charges by hand in Finance.
 
+## What is built (phase E: build steps 14 to 17)
+
+### Step 14: assets, keys and meters, and utility charges (rules 23 to 27)
+
+All three live on the unit page and the bed page in Inventory (meters on the unit page only). Office staff do everything; a caretaker sees them for assigned properties, and records keys and readings.
+
+- **Assets.** Furniture and appliances of a unit or bed. Office staff add, edit, mark as removed, and delete one added by mistake. **Rule 25**: the condition (Good, Fair, Damaged, Missing) is not a field anyone can type into. It changes only through a checklist (step 15) or a maintenance ticket (step 16), and each change is one line in `asset_condition_log` with what caused it.
+- **Keys, rule 23.** Each key handed out, returned, lost or replaced is one line in `key_log`, which is never edited. A key is known by its name on that unit or bed ("Front door 1"). A key handed to the tenant is tied to the active lease, and **that lease cannot be ended while the key is still out**; the key is returned, or office staff mark it lost. Marking a key lost is for office staff and is written to the audit log (rule 26).
+- **Meters, rule 24.** A reading is never lower than the one before it (the function and the table both refuse). The first reading of a meter is its starting point. When a meter is replaced, office staff start again from the new number, with a reason, and that is audited. Only the latest reading of a meter can be deleted, by office staff, and only while it has not been charged.
+- **Utility charge.** Office staff turn a reading into **one** `utility` charge on the unit's active lease: what was used × the rate in Settings → Utilities, due 7 days later (a setting). A reading is charged once; if staff void that charge, the reading can be charged again. The rates start at **0, meaning not set** (SPEC §11): nothing is charged until an admin enters them. A unit rented by the bed is not charged from its meter, because the meter is shared; staff decide how to split it.
+- **Meter photos, rule 27.** In the private bucket, under the folder of the person who took the photo. Office staff and that person can open it. For a caretaker to open a photo taken by someone else on their property, the project owner runs `supabase/owner-sql/private_file_links.sql` once (one storage policy; a migration here cannot touch the `storage` schema).
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -237,6 +249,7 @@ app's schema.
 | `0015_payment_proofs.sql` | proof of payment: `submit_payment_proof()`, `approve_payment_proof()`, `reject_payment_proof()` |
 | `0016_orders_gateway.sql` | `orders`, `order_items`, `refunds`, `webhook_events`, checkout, expiry, `order_mark_paid()`, `webhook_record()`, refund functions, policies |
 | `0017_online_booking.sql` | `cancellation_policies`, booking code and snapshots on `reservations`, `start_booking()`, refunds on ending a booking, holding-fee credit in `activate_lease()`, `check_in_lookup()`, `check_in()`, policies |
+| `0018_assets_keys_meters.sql` | `assets`, `asset_condition_log`, `key_log`, `meter_readings`, `record_key()`, `record_meter_reading()`, `charge_meter_reading()`, the key check in `end_lease()`, utility settings, policies |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

@@ -20,7 +20,7 @@ type Definition<T> = {
   label: string;
   help: string;
   unit?: string;
-  group: "Booking" | "Leasing" | "Late payment" | "Refunds" | "Business details";
+  group: "Booking" | "Leasing" | "Late payment" | "Refunds" | "Utilities" | "Business details";
   isPublic: boolean;
   choices?: readonly { value: string; label: string }[];
   multiline?: boolean;
@@ -168,6 +168,36 @@ export const SETTINGS = {
     group: "Refunds",
     isPublic: false,
   }),
+  electric_rate_centavos: define({
+    kind: "centavos",
+    schema: centavos,
+    default: 0,
+    label: "Electricity rate per kWh",
+    help: "What a tenant pays for each kWh on the meter. Leave at 0 until you set a rate: no electricity charge is made while it is 0.",
+    unit: "₱",
+    group: "Utilities",
+    isPublic: false,
+  }),
+  water_rate_centavos: define({
+    kind: "centavos",
+    schema: centavos,
+    default: 0,
+    label: "Water rate per cubic metre",
+    help: "What a tenant pays for each cubic metre on the meter. Leave at 0 until you set a rate: no water charge is made while it is 0.",
+    unit: "₱",
+    group: "Utilities",
+    isPublic: false,
+  }),
+  utility_due_days: define({
+    kind: "integer",
+    schema: wholeNumber(0, 60),
+    default: 7,
+    label: "Days to pay a utility charge",
+    help: "A utility charge is due this many days after it is made.",
+    unit: "days",
+    group: "Utilities",
+    isPublic: false,
+  }),
   business_name: define({
     kind: "text",
     schema: shortText,
@@ -230,7 +260,7 @@ export type SettingKey = keyof typeof SETTINGS;
 export type SettingsValues = { [K in SettingKey]: (typeof SETTINGS)[K]["default"] };
 
 export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
-export const SETTING_GROUPS = ["Booking", "Leasing", "Late payment", "Refunds", "Business details"] as const;
+export const SETTING_GROUPS = ["Booking", "Leasing", "Late payment", "Refunds", "Utilities", "Business details"] as const;
 
 export const SETTING_DEFAULTS = Object.fromEntries(
   SETTING_KEYS.map((key) => [key, SETTINGS[key].default]),

@@ -6,6 +6,7 @@ import { RecordForm } from "@/components/forms/record-form";
 import { Crumbs, Fold } from "@/components/inventory/crumbs";
 import { PhotosCard, PublishCard, TermsCard } from "@/components/inventory/listing-controls";
 import { StatusPanel } from "@/components/inventory/status-panel";
+import { AssetsCard, KeysCard } from "@/components/inventory/upkeep-cards";
 import { Loading, PageHeading } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/session";
 import { deleteInventoryAction, saveBedAction } from "@/lib/inventory/actions";
@@ -61,6 +62,9 @@ async function Bed({ params }: Pick<PageProps<"/admin/inventory/beds/[id]">, "pa
         canEdit={canEdit}
         note={unit && !unit.published ? "Its unit is not published yet, so this bed stays hidden until the unit is published too." : "The description comes from its unit."}
       />
+
+      <AssetsCard place={{ kind: "bed", id: bed.id }} canEdit={canEdit} />
+      <KeysCard place={{ kind: "bed", id: bed.id }} isOffice={canEdit} />
 
       {canEdit && !bed.published && (bed.status === "draft" || bed.status === "inactive") ? (
         <div>

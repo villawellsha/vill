@@ -18,7 +18,7 @@ export const PRIVATE_FILE_TYPES: Record<string, "jpg" | "png" | "webp" | "pdf"> 
 /** A little under the bucket's own 10 MB limit. */
 export const PRIVATE_FILE_MAX_BYTES = 8 * 1024 * 1024;
 
-export type PrivateFolder = "ids" | "contracts" | "proofs";
+export type PrivateFolder = "ids" | "contracts" | "proofs" | "meters" | "checklists" | "tickets" | "expenses";
 
 const NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
