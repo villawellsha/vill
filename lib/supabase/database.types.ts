@@ -52,9 +52,111 @@ export type NotificationRow = Timestamps & {
   read_at: string | null;
 };
 
+export type PropertyKind = "residential" | "commercial" | "mixed";
+export type UnitType = "house" | "apartment" | "room" | "commercial";
+export type RentMode = "whole" | "by_bed";
+export type InventoryStatus = "draft" | "available" | "reserved" | "occupied" | "notice" | "maintenance" | "inactive";
+
+export type OwnerRow = Timestamps & {
+  id: string;
+  name: string;
+  contact: string;
+  notes: string;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
 export type PropertyRow = Timestamps & {
   id: string;
   name: string;
+  owner_id: string | null;
+  kind: PropertyKind;
+  address: string;
+  area: string;
+  area_slug: string;
+  latitude: number | null;
+  longitude: number | null;
+  house_rules: string;
+  internal_notes: string;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+type PropertyWrite = {
+  name?: string;
+  owner_id?: string | null;
+  kind?: PropertyKind;
+  address?: string;
+  area?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  house_rules?: string;
+  internal_notes?: string;
+};
+
+/** Rent, deposit months, advance months and holding fee: set on a unit or a bed (rule 11). */
+type Terms = {
+  monthly_rent_centavos: number | null;
+  deposit_months: number;
+  advance_months: number;
+  holding_fee_centavos: number;
+  bookable_online: boolean;
+};
+
+export type UnitRow = Timestamps &
+  Terms & {
+    id: string;
+    property_id: string;
+    code: string;
+    name: string;
+    type: UnitType;
+    rent_mode: RentMode;
+    floor_area_sqm: number | null;
+    capacity: number | null;
+    description: string;
+    inclusions: string;
+    status: InventoryStatus;
+    available_from: string | null;
+    published: boolean;
+    created_by: string | null;
+    updated_by: string | null;
+  };
+
+type UnitWrite = Partial<Terms> & {
+  code?: string;
+  name?: string;
+  type?: UnitType;
+  rent_mode?: RentMode;
+  floor_area_sqm?: number | null;
+  capacity?: number | null;
+  description?: string;
+  inclusions?: string;
+};
+
+export type BedRow = Timestamps &
+  Terms & {
+    id: string;
+    unit_id: string;
+    code: string;
+    label: string;
+    status: InventoryStatus;
+    available_from: string | null;
+    published: boolean;
+    created_by: string | null;
+    updated_by: string | null;
+  };
+
+type BedWrite = Partial<Terms> & { code?: string; label?: string };
+
+export type UnitMediaRow = Timestamps & {
+  id: string;
+  unit_id: string | null;
+  bed_id: string | null;
+  path: string;
+  thumb_path: string | null;
+  caption: string;
+  sort_order: number;
+  is_cover: boolean;
   created_by: string | null;
   updated_by: string | null;
 };
@@ -96,8 +198,32 @@ export type Database = {
       };
       properties: {
         Row: PropertyRow;
-        Insert: { name: string };
-        Update: { name?: string };
+        Insert: PropertyWrite & { name: string };
+        Update: PropertyWrite;
+        Relationships: [];
+      };
+      owners: {
+        Row: OwnerRow;
+        Insert: { name: string; contact?: string; notes?: string };
+        Update: { name?: string; contact?: string; notes?: string };
+        Relationships: [];
+      };
+      units: {
+        Row: UnitRow;
+        Insert: UnitWrite & { property_id: string; code: string; name: string; type: UnitType };
+        Update: UnitWrite & { published?: boolean };
+        Relationships: [];
+      };
+      beds: {
+        Row: BedRow;
+        Insert: BedWrite & { unit_id: string; code: string; label: string };
+        Update: BedWrite & { published?: boolean };
+        Relationships: [];
+      };
+      unit_media: {
+        Row: UnitMediaRow;
+        Insert: { unit_id?: string | null; bed_id?: string | null; path: string; thumb_path?: string | null; caption?: string; sort_order?: number; is_cover?: boolean };
+        Update: { caption?: string; sort_order?: number; is_cover?: boolean };
         Relationships: [];
       };
       property_staff: {
@@ -116,6 +242,7 @@ export type Database = {
       set_settings: { Args: { p_values: Json }; Returns: number };
       is_assigned_to: { Args: { p_property_id: string }; Returns: boolean };
       ensure_profile: { Args: Record<never, never>; Returns: undefined };
+      delete_property: { Args: { p_property_id: string }; Returns: undefined };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

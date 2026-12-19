@@ -13,6 +13,7 @@ type Rule = { prefix: string; allows: (viewer: Viewer) => boolean };
 
 const anyone = () => true;
 const backOffice = (viewer: Viewer) => ["caretaker", "staff", "admin"].includes(viewer.role);
+const office = (viewer: Viewer) => viewer.role === "staff" || viewer.role === "admin";
 const adminOnly = (viewer: Viewer) => viewer.role === "admin";
 // Admin implies every hr_role. An hr_role is independent of role, so a
 // supervisor whose role is `employee` can still open /admin/hr.
@@ -24,10 +25,13 @@ const RULES: Rule[] = [
   { prefix: "/admin/hr", allows: hrOffice },
   { prefix: "/admin/users", allows: adminOnly },
   { prefix: "/admin/settings", allows: adminOnly },
+  // Owner details are for office staff; a caretaker sees the rest of Inventory for their properties.
+  { prefix: "/admin/inventory/owners", allows: office },
   { prefix: "/admin", allows: backOffice },
   { prefix: "/staff", allows: employees },
   { prefix: "/account", allows: anyone },
   { prefix: "/notifications", allows: anyone },
+  { prefix: "/favorites", allows: anyone },
   { prefix: "/update-password", allows: anyone },
 ];
 

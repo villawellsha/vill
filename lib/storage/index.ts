@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-/** Supabase Storage buckets (supabase/migrations/0007_storage.sql). */
-export const BUCKETS = { public: "rentals-public", private: "rentals-private" } as const;
+import { BUCKETS } from "./buckets";
+
+export { BUCKETS };
 
 /** Private files are shown through signed links that last 10 minutes (SPEC §2). */
 export const SIGNED_URL_SECONDS = 600;
