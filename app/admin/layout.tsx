@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "Back office" };
 const LINKS: AreaLink[] = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/users", label: "Users and roles" },
+  { href: "/admin/settings", label: "Settings" },
   { href: "/admin/hr", label: "HR" },
 ];
 

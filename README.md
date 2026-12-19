@@ -54,10 +54,66 @@ sign-in is not set up.
 2. **Privileged** — `lib/db/privileged.ts`: postgres.js over `DATABASE_URL`. Server only, for work
    where the rule itself is the permission check.
 
+## What is built (phase A: build steps 1 to 3)
+
+- Sign up, sign in, sign out, reset password (Supabase Auth, email and password).
+- `rentals.profiles`, made by a trigger for every new login, always as `tenant`. Five roles plus `hr_role`.
+- Route protection by role for `/account`, `/admin`, `/staff`, `/admin/hr` (rules in `lib/auth/access.ts`),
+  checked in `proxy.ts`, again in each page, and enforced by Row Level Security on every table.
+- `/admin/users`: an admin changes a person's role and HR role.
+- `/admin/settings`: fees, hold lengths, grace days, business details (defaults of SPEC §12.1).
+- `/notifications`: in-app notifications. `notify()` (`lib/notify`) writes them and sends email when a
+  provider is configured; a de-duplication key makes a repeated message a no-op.
+- `audit_log`: append-only, enforced by trigger.
+- Storage buckets `rentals-public` and `rentals-private` with policies.
+- `/api/cron`: secret check and the ordered job list of SPEC §8.3, with no jobs registered yet.
+
+## Database
+
+Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
+`rentals` (the schema itself already exists), each file can be applied twice, and none reads another
+app's schema.
+
+| File | Adds |
+|---|---|
+| `0001_profiles.sql` | `profiles`, sign-up trigger on `auth.users`, role helper functions, policies |
+| `0002_audit_log.sql` | `audit_log`, append-only triggers, `audit_write()`, policies |
+| `0003_role_changes.sql` | last-admin guard, role-change audit trigger, `admin_set_role()` |
+| `0004_settings.sql` | `settings` with defaults, `set_settings()`, policies |
+| `0005_notifications.sql` | `notifications` with the de-duplication constraint, policies |
+| `0006_properties_property_staff.sql` | minimal `properties` (id, name), `property_staff`, `is_assigned_to()`, policies |
+| `0007_storage.sql` | buckets `rentals-public`, `rentals-private`, policies on `storage.objects` |
+
+### Making the first admin
+
+Everyone signs up as a tenant, and only an admin can change a role, so the first admin is made by hand.
+After that person has signed up and confirmed their email, run this once in the Supabase SQL editor,
+with their address:
+
+```sql
+update rentals.profiles set role = 'admin' where lower(email) = lower('owner@example.com');
+```
+
+It must report `UPDATE 1`. The change is written to `rentals.audit_log` like any other role change (with no
+actor, because it was not made from the app). Every later role change is made on `/admin/users`.
+The database refuses to remove the last admin.
+
+### Staff accounts
+
+There is no service-role key, so an admin cannot create a login for someone else. A staff member or
+caretaker signs up like anyone, then an admin sets their role on `/admin/users`.
+
+### Supabase Auth settings this app expects
+
+- Site URL: the value of `NEXT_PUBLIC_SITE_URL`.
+- Redirect URLs: `<site>/auth/callback` (used by the confirmation and reset emails).
+- Email confirmation: on.
+
 ## Layout
 
-`app/` routes · `components/` hand-written UI · `lib/<module>/` rules · `supabase/migrations/` schema
-and policies (plain SQL, applied in file-name order) · `tests/` unit and policy tests.
+`app/` routes · `components/` hand-written UI · `lib/<module>/` rules (`auth`, `settings`, `notify`,
+`storage`, `cron`, `db`, `supabase`) · `proxy.ts` session refresh and route protection ·
+`supabase/migrations/` schema and policies · `tests/` unit and policy tests.
 
 ## Deployment
 

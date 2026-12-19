@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { signOutAction } from "@/lib/auth/actions";
 import { decideAccess } from "@/lib/auth/access";
 import { getViewer } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
 
 const linkClass = "inline-flex min-h-11 items-center text-sm font-medium text-ink hover:text-brand";
 
@@ -22,6 +23,13 @@ async function AccountLinks() {
     );
   }
   const can = (path: string) => decideAccess(path, viewer) === "allow";
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", viewer.id)
+    .is("read_at", null);
+  const unread = count ?? 0;
   return (
     <>
       <Link href="/account" className={linkClass}>
@@ -42,6 +50,15 @@ async function AccountLinks() {
           HR
         </Link>
       ) : null}
+      <Link href="/notifications" className={linkClass}>
+        Notifications
+        {unread > 0 ? (
+          <span className="ml-1 rounded-full bg-brand px-2 py-0.5 text-xs text-white">
+            {unread > 99 ? "99+" : unread}
+            <span className="sr-only"> unread</span>
+          </span>
+        ) : null}
+      </Link>
       <form action={signOutAction}>
         <button type="submit" className={`${linkClass} cursor-pointer`}>
           Sign out

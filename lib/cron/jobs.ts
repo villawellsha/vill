@@ -1,0 +1,74 @@
+import type { Sql } from "@/lib/db/sql";
+
+/**
+ * The scheduled route's jobs, in the fixed order of SPEC §8.3. A build step
+ * adds a job by registering a function under its name in JOBS; where it runs
+ * in the sequence is decided here, not by the order of registration.
+ *
+ * Every job must be safe to run twice, and correct at any frequency (the
+ * route runs daily on the current plan, hourly on a larger one).
+ */
+export const JOB_ORDER = [
+  "expire_unpaid_orders", //         1. rules 29, 43   (build step 12/13)
+  "expire_holds", //                 2. rules 50, 34   (step 13)
+  "retry_pending_refunds", //        3.                (step 12)
+  "create_missing_rent_charges", //  4. rule 15        (step 9)
+  "add_late_fees", //                5. rule 39        (step 10)
+  "send_payment_reminders", //       6. rule 40        (step 10)
+  "alert_leases_ending", //          7.                (step 9)
+  "send_hr_reminders", //            8.                (steps 19–21)
+  "write_occupancy_snapshot", //     9. rule 71        (step 22)
+  "check_kpi_alerts", //            10. rule 79        (step 23)
+  "email_weekly_summary", //        11. rule 81        (step 23)
+] as const;
+
+export type JobName = (typeof JOB_ORDER)[number];
+
+export type JobContext = {
+  /** The moment this run started; jobs derive the Manila date from it. */
+  now: Date;
+  /** Privileged database connection, made on first use. */
+  sql?: () => Sql;
+};
+
+export type Job = (context: JobContext) => Promise<void>;
+export type JobRegistry = Partial<Record<JobName, Job>>;
+
+/** No jobs yet: each arrives with the build step that owns its rule. */
+export const JOBS: JobRegistry = {};
+
+export function registeredJobs(registry: JobRegistry = JOBS): JobName[] {
+  return JOB_ORDER.filter((name) => registry[name] !== undefined);
+}
+
+export type RunResult = {
+  ok: boolean;
+  ran: JobName[];
+  failed: JobName[];
+  /** In the order list but not built yet. */
+  pending: JobName[];
+};
+
+/**
+ * Runs the registered jobs one after another, in order. A job that throws is
+ * recorded by name and the rest still run. Error text is not returned or
+ * logged: it can hold personal data.
+ */
+export async function runJobs(registry: JobRegistry, context: JobContext): Promise<RunResult> {
+  const result: RunResult = { ok: true, ran: [], failed: [], pending: [] };
+  for (const name of JOB_ORDER) {
+    const job = registry[name];
+    if (!job) {
+      result.pending.push(name);
+      continue;
+    }
+    try {
+      await job(context);
+      result.ran.push(name);
+    } catch {
+      result.ok = false;
+      result.failed.push(name);
+    }
+  }
+  return result;
+}

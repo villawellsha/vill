@@ -31,6 +31,42 @@ export type AuditLogRow = Timestamps & {
   note: string | null;
 };
 
+export type SettingRow = Timestamps & {
+  id: string;
+  key: string;
+  value: Json;
+  is_public: boolean;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type NotificationRow = Timestamps & {
+  id: string;
+  user_id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string | null;
+  dedupe_key: string | null;
+  email_status: "not_requested" | "not_configured" | "pending" | "sent" | "failed";
+  read_at: string | null;
+};
+
+export type PropertyRow = Timestamps & {
+  id: string;
+  name: string;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+export type PropertyStaffRow = Timestamps & {
+  id: string;
+  property_id: string;
+  profile_id: string;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
 export type Database = {
   rentals: {
     Tables: {
@@ -46,6 +82,30 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      settings: {
+        Row: SettingRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      notifications: {
+        Row: NotificationRow;
+        Insert: never;
+        Update: { read_at?: string | null };
+        Relationships: [];
+      };
+      properties: {
+        Row: PropertyRow;
+        Insert: { name: string };
+        Update: { name?: string };
+        Relationships: [];
+      };
+      property_staff: {
+        Row: PropertyStaffRow;
+        Insert: { property_id: string; profile_id: string };
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: Record<never, never>;
     Functions: {
@@ -53,6 +113,8 @@ export type Database = {
         Args: { p_user_id: string; p_role: Role; p_hr_role: HrRole };
         Returns: Json;
       };
+      set_settings: { Args: { p_values: Json }; Returns: number };
+      is_assigned_to: { Args: { p_property_id: string }; Returns: boolean };
       ensure_profile: { Args: Record<never, never>; Returns: undefined };
     };
     Enums: Record<never, never>;

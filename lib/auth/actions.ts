@@ -3,11 +3,13 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { siteUrl, supabaseConfigured } from "@/lib/env";
+import { privilegedConfigured } from "@/lib/db/privileged";
+import { sendNotification } from "@/lib/notify";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor } from "./access";
 import { authErrorMessage } from "./errors";
 import type { FormState } from "./form-state";
-import { isHrRole, isRole } from "./roles";
+import { HR_ROLE_LABELS, ROLE_LABELS, isHrRole, isRole } from "./roles";
 import { safeNext } from "./safe-next";
 import { getViewer, requireAccess } from "./session";
 import {
@@ -174,5 +176,31 @@ export async function setRoleAction(_previous: FormState, formData: FormData): P
   }
   refresh();
   const changed = typeof data === "object" && data !== null && !Array.isArray(data) && data.changed === true;
-  return { ok: true, message: changed ? "Saved. The change is in the audit log." : "Nothing to change.", values };
+  if (!changed) return { ok: true, message: "Nothing to change.", values };
+
+  // Tell the person. The role is already saved; a notification that cannot be
+  // written must not make the save look failed, so it is reported, not thrown.
+  let told = false;
+  if (privilegedConfigured()) {
+    try {
+      const hrPart = parsed.data.hr_role === "none" ? "" : ` Your HR role is ${HR_ROLE_LABELS[parsed.data.hr_role]}.`;
+      await sendNotification({
+        userId: parsed.data.user_id,
+        kind: "profile.role_changed",
+        title: "Your access was changed",
+        body: `Your role is now ${ROLE_LABELS[parsed.data.role]}.${hrPart}`,
+        link: "/account",
+      });
+      told = true;
+    } catch {
+      told = false;
+    }
+  }
+  return {
+    ok: true,
+    message: told
+      ? "Saved. The change is in the audit log and the person was notified."
+      : "Saved. The change is in the audit log. The person was not notified: the notification could not be written.",
+    values,
+  };
 }
