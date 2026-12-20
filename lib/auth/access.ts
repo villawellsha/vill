@@ -88,3 +88,16 @@ export function homeFor(viewer: Viewer): string {
   if (viewer.role === "employee") return "/staff";
   return "/account";
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * True for `/listings/<something>` where the something cannot be the id of a
+ * unit or a bed. Such an address is a 404 before any page is rendered. A
+ * well-formed id that is not listed today is not: that place may be rented
+ * now and listed again later, and its page says so.
+ */
+export function isImpossibleListingPath(pathname: string): boolean {
+  const match = /^\/listings\/([^/]+)/.exec(pathname);
+  return match !== null && !UUID.test(match[1]);
+}

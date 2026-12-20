@@ -380,6 +380,37 @@ This site prepares payroll **inputs**. It does not compute pay, tax or governmen
 - **Rule 80.** The admin pins a dated note (`chart_annotations`), for all properties or one. It shows under every chart that covers its date. Adding and removing are in the audit log.
 - **Rule 81.** The scheduled job `email_weekly_summary` runs every day and acts on Monday (Manila): last week's occupancy, rent billed and collected, collection rate, arrears and open blocking tickets go to the admins, once. With no email provider set it is an in-app message only and is marked as not emailed.
 
+## What is built (phase H: build step 24, hardening)
+
+- **Policies, every table.** `tests/db/policies-every-table.test.ts` walks all 65 tables. For a visitor and each of the eight kinds of login it runs the direct insert, update and delete for real: 52 tables refuse all of them, and the 13 that can be written directly refuse everyone who is not office staff (or, for favorites, notifications and profiles, not the owner of the row). It pins the grants, the six tables a visitor may read and the twenty functions a visitor may run, and names the test file that proves each table's rows per role. A table added later fails this test until it is listed.
+- **Rate limit on sign-in (SPEC §7).** After 10 wrong passwords for one email address in 15 minutes, or 30 from one network address, the form stops asking the sign-in provider and says to wait or reset the password. Only hashes are kept (`sign_in_attempts`), for a day, and only the server's own connection reaches them. It needs `DATABASE_URL`; without it the provider's own limit is what remains. Inquiry, booking and proof upload already had their limits (steps 7, 13, 11).
+- **Privacy notice.** `/privacy` shows the operator's own text, entered by the admin under Settings → Business details → *Privacy notice*, and a plain description of what the system keeps and who sees it. Until the text is entered the page says it has not been supplied. Every page's footer links to it; every form that takes personal details (create account, ask, book a viewing, apply, book online) has the consent box.
+- **404.** A listing address whose id is not an id is a real 404. A well-formed id that is not listed today still gets its "not listed right now" page with HTTP 200, because the place may be listed again; search engines are told not to keep it. (The page streams, so the status cannot change once the lookup has run.)
+- **Headers.** Every page: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(self), microphone=()`.
+- **Demo data.** `scripts/dev-only-seed.sql` (local databases only; it refuses a hosted one) now also adds viewing times, a cancellation policy, assets, a shift, two leave types and a holiday, all marked "(sample)". It makes up no person: tenants, leases, payments, expenses and employees need a login.
+- **Deployment check.** `tests/config.test.ts` reads the files a deployment uses: every environment variable the code reads is in `.env.example`, the build applies migrations first, no secret is in the repository, no analytics or UI-kit package is installed, the headers above are set. Nothing is deployed by the tests.
+- **Browser checks.** `e2e/` (see `e2e/README.md`): the visitor's side at 360 px, with axe.
+
+### The acceptance list (SPEC §10) and where each item is proved
+
+| Item | Where |
+|---|---|
+| Rules: a test per numbered rule | every rule from 1 to 81 is named in a test title or comment under `tests/` |
+| Policies: every table, per role | each module's `tests/db/*.test.ts`, and `policies-every-table.test.ts` over all of them |
+| Money, with hand-worked figures | `tests/db/leasing.test.ts` (proration), `billing.test.ts` (oldest first, late fee once), `orders.test.ts` (refund never above paid), `online-booking.test.ts` (holding fee credited once) |
+| Idempotency | `orders.test.ts`, `online-booking.test.ts`, `tests/payments/webhook.test.ts` (same webhook three times); `acceptance.test.ts` (all eleven scheduled jobs run twice: no row added, changed or removed) |
+| Concurrency | `online-booking.test.ts` (two checkouts for one bed, one succeeds; backed by the unique index of rule 7) |
+| Story 1, visitor to lease | `acceptance.test.ts`, through the rule functions |
+| Story 2, online booking to check-in | `online-booking.test.ts`, `checklists-deposits.test.ts` |
+| Story 3, rent online and by proof, late fee once | `orders.test.ts`, `proofs.test.ts`, `billing.test.ts` |
+| Story 4, unpaid reservation expires | `online-booking.test.ts` (rules 29 and 43) |
+| Story 5, notice to refund | `leasing.test.ts`, `checklists-deposits.test.ts` |
+| Story 6, caretaker of another property | `property-staff.test.ts`, `inventory.test.ts`, `assets-keys-meters.test.ts`, `maintenance.test.ts`, `tests/auth/access.test.ts` |
+| Story 7, the HR month | `hr-attendance.test.ts`, `hr-leave.test.ts`, `hr-pay-periods.test.ts`, `tests/hr/payroll-export.test.ts` |
+| Story 8, the same figures on three screens | `kpi-core.test.ts` (the report and the KPI read the same rows; the dashboard card calls the same KPI functions) |
+
+The eight stories were **not** run in a browser: that needs a sign-in service the tests may write to, and there is none (see `docs/BUILD-NOTES.md`). They are proved through the database functions the screens call.
+
 ## Database
 
 Migrations are plain SQL in `supabase/migrations/`, applied in file-name order. Every object is in schema
@@ -416,6 +447,7 @@ app's schema.
 | `0026_hr_pay_periods.sql` | `pay_periods` with the overlap guard, `payroll_adjustments`, `payroll_inputs`, the freeze trigger on attendance, corrections, overtime, leave, schedules and holidays, review, lock and export functions, policies |
 | `0027_kpi_core.sql` | `occupancy_daily` (append-only) and `write_occupancy_snapshot()`, `kpi_definitions` with the 22 KPIs, `kpi_targets` (append-only) and `set_kpi_target()`, one `kpi_<key>()` function per KPI, `kpi_compute()`, `kpi_values()`, `report_occupancy_period()`, `report_collections_detail()`, policies |
 | `0028_kpi_dashboards.sql` | `kpi_settings` with `set_kpi_alert_level()` and `set_kpi_weekly_summary()`, `kpi_alerts` (append-only) and `check_kpi_alerts()`, `chart_annotations` with `add_chart_annotation()` and `remove_chart_annotation()`, policies |
+| `0029_hardening.sql` | `sign_in_attempts` with `sign_in_blocked()`, `sign_in_failed()`, `sign_in_succeeded()` (server connection only); the setting `business_privacy_notice` |
 
 From `0008` on, a migration is run by the app's own database role, one file per transaction. So it
 does not touch `auth` or `storage`, and refers to `rentals.profiles` rather than `auth.users`. The tests

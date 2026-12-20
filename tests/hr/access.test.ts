@@ -40,7 +40,10 @@ describe("SPEC §4: what each hr_role may do on the HR screens", () => {
 
 describe("SPEC §7: HR pages are never stored and never indexed", () => {
   it("next.config.ts sends no-store and noindex for /admin/hr and /staff, and for nothing else", async () => {
-    const rules = await nextConfig.headers!();
+    // Build step 24 added a rule for every page (framing, type guessing, referrer); it sets neither of these two headers.
+    const all = await nextConfig.headers!();
+    const rules = all.filter((rule) => rule.headers.some((header) => header.key === "Cache-Control" || header.key === "X-Robots-Tag"));
+    expect(all.filter((rule) => !rules.includes(rule)).map((rule) => rule.source)).toEqual(["/:path*"]);
     expect(rules.map((rule) => rule.source).sort()).toEqual(["/admin/hr", "/admin/hr/:path*", "/staff", "/staff/:path*"]);
     for (const rule of rules) {
       expect(rule.headers).toEqual([

@@ -15,7 +15,23 @@ const nextConfig: NextConfig = {
       { key: "Cache-Control", value: "private, no-store" },
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
     ];
-    return ["/admin/hr", "/admin/hr/:path*", "/staff", "/staff/:path*"].map((source) => ({ source, headers: hrHeaders }));
+    /**
+     * On every page (build step 24): the browser must not guess file types,
+     * no other site may show this one in a frame, an address that holds an id
+     * is not passed on to other sites, and the page may use the device's
+     * location (clocking in, when the setting is on) but not its microphone.
+     */
+    const everywhere = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "geolocation=(self), microphone=()" },
+    ];
+    return [
+      { source: "/:path*", headers: everywhere },
+      ...["/admin/hr", "/admin/hr/:path*", "/staff", "/staff/:path*"].map((source) => ({ source, headers: hrHeaders })),
+    ];
   },
   turbopack: {
     // This app is its own repository; do not let a lockfile higher up be taken as the root.

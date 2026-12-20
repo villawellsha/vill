@@ -1,9 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { siteUrl, supabaseConfigured } from "@/lib/env";
-import { privilegedConfigured } from "@/lib/db/privileged";
+import { privilegedConfigured, privilegedSql } from "@/lib/db/privileged";
 import { sendNotification } from "@/lib/notify";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor } from "./access";
@@ -12,6 +13,7 @@ import type { FormState } from "./form-state";
 import { HR_ROLE_LABELS, ROLE_LABELS, isHrRole, isRole } from "./roles";
 import { safeNext } from "./safe-next";
 import { getViewer, requireAccess } from "./session";
+import { SIGN_IN_BLOCKED_MESSAGE, signInBlocked, signInFailed, signInKeys, signInSucceeded } from "./sign-in-limit";
 import {
   fieldErrors,
   profileSchema,
@@ -67,11 +69,27 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error), values };
   if (!supabaseConfigured()) return { ...NOT_SET_UP, values };
 
+  // SPEC §7: the rate limit. It needs the server's own database connection;
+  // where that is not set, or does not answer, the sign-in provider's own
+  // limit is what remains, and a person is never locked out by our fault.
+  const keys = signInKeys(parsed.data.email, (await headers()).get("x-forwarded-for"));
+  const limit = async (run: (sql: ReturnType<typeof privilegedSql>) => Promise<boolean | void>) => {
+    if (!privilegedConfigured()) return false;
+    try {
+      return (await run(privilegedSql())) === true;
+    } catch {
+      return false;
+    }
+  };
+  if (await limit((sql) => signInBlocked(sql, keys))) return { ok: false, message: SIGN_IN_BLOCKED_MESSAGE, values };
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error || !data.user) {
+    if (error?.code === "invalid_credentials") await limit((sql) => signInFailed(sql, keys));
     return { ok: false, message: authErrorMessage(error ?? {}), values };
   }
+  await limit((sql) => signInSucceeded(sql, keys));
 
   const next = safeNext(text(formData, "next"));
   if (next) redirect(next);

@@ -1000,6 +1000,7 @@ export type KpiDefinitionRow = Timestamps & {
   sort_order: number;
 };
 export type KpiSettingRow = Timestamps & { id: string; key: string; value: Json; created_by: string | null; updated_by: string | null };
+export type SignInAttemptRow = Timestamps & { id: string; kind: "email" | "address"; key_hash: string };
 export type KpiAlertRow = Timestamps & { id: string; kpi_key: string; period_start: string; measured_from: string; measured_to: string; side: "below" | "above"; level: number; value: number };
 export type ChartAnnotationRow = Timestamps & { id: string; note_date: string; note: string; property_id: string | null; created_by: string | null };
 export type KpiTargetRow = Timestamps & { id: string; kpi_key: string; property_id: string | null; effective_month: string; value: number | null; note: string; created_by: string | null };
@@ -1164,6 +1165,7 @@ export type Database = {
       kpi_targets: { Row: KpiTargetRow; Insert: never; Update: never; Relationships: [] };
       kpi_settings: { Row: KpiSettingRow; Insert: never; Update: never; Relationships: [] };
       kpi_alerts: { Row: KpiAlertRow; Insert: never; Update: never; Relationships: [] };
+      sign_in_attempts: { Row: SignInAttemptRow; Insert: never; Update: never; Relationships: [] };
       chart_annotations: { Row: ChartAnnotationRow; Insert: never; Update: never; Relationships: [] };
       /*KPI-TABLES*/
     };

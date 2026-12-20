@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { CostBreakdown } from "@/components/listings/cost-breakdown";
 import { FavoriteButton } from "@/components/listings/favorite-button";
 import { MapLoader } from "@/components/listings/map-loader";
@@ -16,7 +16,27 @@ import { onlinePayment } from "@/lib/payments/availability";
 import { createClient } from "@/lib/supabase/server";
 import type { ListingRow } from "@/lib/supabase/database.types";
 
-export const metadata: Metadata = { title: "Listing" };
+/**
+ * The listing of this request, read once for the page and for its title.
+ * A checkout someone left unpaid is closed first, so its place is back on show (SPEC §12.1).
+ */
+const loadListing = cache(async (id: string) => {
+  await expireStale();
+  return getListing(id);
+});
+
+/**
+ * The title is the place's own. A place that is not listed today keeps its
+ * address (it may be listed again), so its page is answered, and search
+ * engines are asked not to keep it.
+ */
+export async function generateMetadata({ params }: Pick<PageProps<"/listings/[id]">, "params">): Promise<Metadata> {
+  const { id } = await params;
+  const loaded = await loadListing(id);
+  if (!loaded.ok) return { title: "Listing" };
+  if (!loaded.data) return { title: "Not listed right now", robots: { index: false, follow: true } };
+  return { title: loaded.data.title };
+}
 
 /** Depends on who is signed in, so it streams in on its own. */
 async function Favorite({ listing }: { listing: ListingRow }) {
@@ -50,9 +70,7 @@ function NotListed() {
 
 async function Listing({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
   const { id } = await params;
-  // A checkout someone left unpaid is closed first, so its place is back on show (SPEC §12.1).
-  await expireStale();
-  const loaded = await getListing(id);
+  const loaded = await loadListing(id);
   if (!loaded.ok) return <LoadProblem reason={loaded.reason} />;
   const listing = loaded.data;
   if (!listing) return <NotListed />;

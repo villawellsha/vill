@@ -1,4 +1,4 @@
--- DEV ONLY — made-up sample inventory for a local database.
+-- DEV ONLY — made-up sample inventory and demo data for a local database.
 --
 -- NEVER run this against the hosted project. Nothing in it is real: the
 -- names, addresses, prices and map points are invented so that the screens
@@ -120,6 +120,35 @@ begin
   insert into rentals.beds (unit_id, code, label, monthly_rent_centavos, deposit_months)
   values (v_room, '4', 'Upper bunk by the door', 400000, 1);
 
-  raise notice 'dev-only seed: sample inventory added.';
+  -- Demo data for the later screens. No person is made up: there are no
+  -- tenants, leases, payments or employees here, because each needs a login,
+  -- and logins are made by signing up.
+
+  -- Viewing times for the next few days (leads and viewings).
+  insert into rentals.viewing_slots (property_id, starts_at, ends_at, capacity) values
+    (v_north, date_trunc('day', now()) + interval '2 days 10 hours', date_trunc('day', now()) + interval '2 days 11 hours', 2),
+    (v_north, date_trunc('day', now()) + interval '3 days 15 hours', date_trunc('day', now()) + interval '3 days 16 hours', 1),
+    (v_south, date_trunc('day', now()) + interval '4 days 10 hours', date_trunc('day', now()) + interval '4 days 11 hours', 1);
+
+  -- A cancellation policy in force, so that the sample places marked for online booking can be tried (rule 47).
+  insert into rentals.cancellation_policies (name, tiers, active)
+  values ('Flexible (sample)', '[{"min_days": 14, "refund_percent": 100}, {"min_days": 7, "refund_percent": 50}, {"min_days": 0, "refund_percent": 0}]'::jsonb, true);
+
+  -- Things in the units (assets).
+  insert into rentals.assets (unit_id, name, category, condition, notes) values
+    (v_house, 'Refrigerator (sample)', 'Appliance', 'good', 'Made up by scripts/dev-only-seed.sql'),
+    (v_house, 'Dining table (sample)', 'Furniture', 'fair', 'Made up by scripts/dev-only-seed.sql'),
+    (v_room,  'Wall fan (sample)', 'Appliance', 'good', 'Made up by scripts/dev-only-seed.sql');
+
+  -- No expense either: an expense is recorded only through its own screen, by a signed-in person.
+
+  -- HR set-up: a shift, two leave types and a holiday. No employee is made up.
+  insert into rentals.shifts (name, start_time, end_time, break_minutes) values ('Day shift (sample)', '08:00', '17:00', 60);
+  insert into rentals.leave_types (name, yearly_allowance_days, is_paid, carries_over) values
+    ('Vacation leave (sample)', 5, true, false),
+    ('Unpaid leave (sample)', 0, false, false);
+  insert into rentals.holidays (holiday_date, name, kind) values ((date_trunc('year', current_date) + interval '1 year')::date, 'New Year''s Day (sample)', 'regular');
+
+  raise notice 'dev-only seed: sample inventory and demo data added.';
 end
 $seed$;

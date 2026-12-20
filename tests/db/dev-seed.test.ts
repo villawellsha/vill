@@ -56,6 +56,25 @@ describe("the dev-only seed script", () => {
     ]);
   });
 
+  it("the demo data for the later screens is all marked as sample, and makes up no person", async () => {
+    const labels = await db.sql.query<{ label: string }>(
+      `select name as label from rentals.cancellation_policies union all select name from rentals.assets
+       union all select name from rentals.shifts
+       union all select name from rentals.leave_types union all select name from rentals.holidays`);
+    expect(labels.length).toBe(8);
+    for (const row of labels) expect(row.label).toMatch(/\(sample\)$/);
+    expect(await count("viewing_slots")).toBe(3);
+    // The policy in force is one the database accepts, and a visitor reads it.
+    expect(await db.as("anon", (run) => run<{ name: string }>("select name from rentals.cancellation_policies"))).toEqual([{ name: "Flexible (sample)" }]);
+    // The sample viewing times are open to visitors for a listed place of that property.
+    const [house] = await db.sql.query<{ id: string }>("select id from rentals.units where code = 'H-1'");
+    expect(await db.as("anon", (run) => run("select slot_id from rentals.open_viewing_slots($1)", [house.id]))).toHaveLength(2);
+    for (const table of ["profiles", "tenants", "leases", "applications", "inquiries", "payments", "expenses", "employees", "kpi_targets", "kpi_alerts", "chart_annotations"]) {
+      expect(await count(table), table).toBe(0);
+    }
+    expect((await db.sql.query<{ value: unknown }>("select value from rentals.kpi_settings where key = 'alert_levels'"))[0].value).toEqual({});
+  });
+
   it("refuses to run twice", async () => {
     await expect(db.pg.exec(SEED)).rejects.toThrow(/already here/);
   });

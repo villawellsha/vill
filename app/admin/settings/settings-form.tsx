@@ -44,7 +44,7 @@ export function SettingsForm({ groups }: { groups: { title: string; fields: Sett
                         ))}
                       </select>
                     ) : field.multiline ? (
-                      <textarea id={field.key} name={field.key} rows={3} defaultValue={value} key={value} className={`${inputClass} py-2`} />
+                      <textarea id={field.key} name={field.key} rows={field.key === "business_privacy_notice" ? 12 : 3} defaultValue={value} key={value} className={`${inputClass} py-2`} />
                     ) : (
                       <input
                         id={field.key}

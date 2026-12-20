@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
@@ -28,7 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <footer className="border-t border-line bg-paper">
           <div className="mx-auto w-full max-w-5xl px-4 py-4 text-sm text-muted">
-            Triple R Rentals. No tracking or advertising scripts on this site.
+            Triple R Rentals. No tracking or advertising scripts on this site.{" "}
+            <Link href="/privacy" className="underline underline-offset-2">
+              Privacy notice
+            </Link>
           </div>
         </footer>
       </body>

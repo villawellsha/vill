@@ -255,6 +255,16 @@ export const SETTINGS = {
     isPublic: true,
     multiline: true,
   }),
+  business_privacy_notice: define({
+    kind: "text",
+    schema: z.string().max(20000),
+    default: "",
+    label: "Privacy notice",
+    help: "The full text of your privacy notice, shown on the Privacy notice page that every form links to. Leave a blank line between paragraphs. While this is empty the page says the notice has not been supplied yet.",
+    group: "Business details",
+    isPublic: true,
+    multiline: true,
+  }),
   business_tax_details: define({
     kind: "text",
     schema: shortText,

@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { decideAccess, isProtectedPath, type Viewer } from "@/lib/auth/access";
+import { decideAccess, isImpossibleListingPath, isProtectedPath, type Viewer } from "@/lib/auth/access";
 import { isHrRole, isRole } from "@/lib/auth/roles";
 import { publicEnv, supabaseConfigured } from "@/lib/env";
 import type { Database } from "@/lib/supabase/database.types";
@@ -9,7 +9,8 @@ import { supabaseOptions } from "@/lib/supabase/options";
 /**
  * Runs before every page request:
  *  1. keeps the Supabase session cookie fresh;
- *  2. sends visitors away from /account, /admin, /staff and /admin/hr unless
+ *  2. answers 404 for a listing address whose id is not an id;
+ *  3. sends visitors away from /account, /admin, /staff and /admin/hr unless
  *     their role allows the area (lib/auth/access.ts).
  *
  * This is the first of three checks. The area layouts check again, and the
@@ -18,6 +19,15 @@ import { supabaseOptions } from "@/lib/supabase/options";
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const guarded = isProtectedPath(pathname);
+
+  // A listing address that cannot be a listing (its id is not an id) is answered
+  // here, before any page starts to stream, so that it is a real 404.
+  if (isImpossibleListingPath(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/__not-found";
+    url.search = "";
+    return NextResponse.rewrite(url);
+  }
 
   const signInUrl = () => {
     const url = request.nextUrl.clone();
